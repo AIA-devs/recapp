@@ -4,6 +4,7 @@ export interface LiveStatus {
   state: "asleep" | "waking" | "ready" | "failed";
   error: string | null;
   embed?: EmbedAddress;
+  signedIn?: { at: string; origin: string } | null;
 }
 
 export type LiveEvent = { type: "wake" } | { type: "woken" } | { type: "failed"; error: string } | { type: "slept" };

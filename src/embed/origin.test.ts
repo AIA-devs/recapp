@@ -51,6 +51,7 @@ const session: Watched = {
   sleep: async () => ({ ...ASLEEP }),
   keep: () => ({ ...ASLEEP }),
   putBack: async () => null,
+  signIn: async () => ({ status: { ...ASLEEP }, declared: null }),
   frames,
 };
 

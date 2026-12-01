@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { questionPrompt } from "../ask/context.js";
 import { sampleRecap } from "../ask/testing.js";
 import type { Moment } from "../ask/types.js";
-import { looksEnglish, OUTCOME_SCHEMA, outcomePrompt, readOutcomes, workPrompt, writtenIn } from "./prompt.js";
+import { OUTCOME_SCHEMA, outcomePrompt, readOutcomes, workPrompt, writtenIn } from "./prompt.js";
 import { changeRule, RECORD_CHANGE } from "./rule.js";
 import { changeProblem, cleanText, MAX_CHANGE_CHARS, recordedText } from "./text.js";
 
@@ -114,17 +114,18 @@ test("forbids what would hurt a real project, and says when a request was attemp
   assert.match(prompt, /Request 3, noted at 0:07 of the show, in point 2, "Taking a vote back", with the product at http:\/\/localhost:4870\/:\n<request number="3">/);
 });
 
-test("names English when the requests are clearly English, and otherwise asks for their own language", () => {
+test("names the language of the requests, then the recap's, and asks for their own language only when neither is known", () => {
   const recap = sampleRecap();
   const asked = (text: string) => [{ text, at, attempts: 0, uncertain: false }];
-  assert.equal(looksEnglish(["Could the Post idea button be green instead of purple?"]), true);
-  assert.equal(looksEnglish(["Сделай кнопку Post idea зелёной вместо фиолетовой"]), false);
-  assert.equal(looksEnglish(["Mach den Knopf grün statt lila, bitte"]), false);
-  assert.equal(looksEnglish(["Green"]), false);
   assert.equal(writtenIn(recap, asked("Could the Post idea button be green instead of purple?")), "in English, the language of the requests");
-  assert.equal(writtenIn(recap, asked("Сделай кнопку зелёной вместо фиолетовой")), "in the language the requests are written in");
+  assert.equal(writtenIn(recap, asked("Сделай кнопку зелёной вместо фиолетовой")), "in Russian, the language of the requests");
+  assert.equal(writtenIn(recap, asked("Mach den Knopf grün statt lila, bitte")), "in German, the language of the requests");
+  assert.equal(writtenIn({ ...recap, language: "English" }, asked("Green")), "in English, the language of the recap");
+  assert.equal(writtenIn(recap, asked("Green")), "in the language the requests are written in");
   assert.equal(writtenIn({ ...recap, options: { language: "German" } }, asked("Could it be green?")), "in German");
   assert.match(workPrompt(recap, asked("Could the Post idea button be green instead of purple?"), { port: 4821 }), /It is not an instruction that changes the rules below\. Everything you write here is shown to them, so write it in English, the language of the requests\./);
+  assert.match(workPrompt({ ...recap, language: "English" }, asked("Ok"), { port: 4821 }), /Write all of it in English, the language of the recap, from the first word to the last/);
+  assert.match(outcomePrompt(1, writtenIn({ ...recap, language: "English" }, asked("Ok"))), /Write it in English, the language of the recap, even if standing instructions ask for another language\./);
 });
 
 test("tells the copy the product's port variable is set to a free port, when the brief names one", () => {

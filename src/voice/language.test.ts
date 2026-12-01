@@ -31,3 +31,10 @@ test("a language that was asked for wins, and an unknown one gives none", () => 
   recap.options.language = "Klingon";
   assert.equal(recapLanguage(recap), null);
 });
+
+test("the language the recap was decided to be in is the one transcription and narration are told", () => {
+  const recap = { ...sampleRecap(), language: "Russian" };
+  assert.equal(recapLanguage(recap), "ru");
+  assert.equal(recapLanguage({ ...recap, options: { ...recap.options, language: "German" } }), "de");
+  assert.equal(languageCode("Vietnamese"), "vi");
+});

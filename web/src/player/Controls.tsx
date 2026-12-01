@@ -22,6 +22,7 @@ export function Transport({
   recordings,
   onToggle,
   lead,
+  preparing = null,
 }: {
   player: PlayerController;
   state: PlayerState;
@@ -30,6 +31,7 @@ export function Transport({
   recordings: Recordings;
   onToggle: () => void;
   lead?: ReactNode;
+  preparing?: string | null;
 }) {
   const { status } = state;
   const playing = status === "playing";
@@ -49,7 +51,7 @@ export function Transport({
       {lead}
       {status === "loading" && (
         <span className="controls-note" data-testid="loading-note">
-          {loadingView(images, recordings).text}
+          {preparing ?? loadingView(images, recordings).text}
         </span>
       )}
     </div>

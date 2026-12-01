@@ -6,7 +6,7 @@ import { after, test } from "node:test";
 import type { AgentAdapter } from "../agents/types.js";
 import type { Beat, ShowAnswer } from "../presentation.js";
 import type { Recap } from "../recap.js";
-import { stages, type Runtime, type StageContext } from "../pipeline/index.js";
+import { runtimeFor, stages, type Runtime, type StageContext } from "../pipeline/index.js";
 import { script } from "../pipeline/script.js";
 import { visuals } from "../pipeline/visuals.js";
 import { readIndex } from "./figure-index.js";
@@ -109,7 +109,7 @@ test("the show call lists the figures already asked for and keeps its requests, 
   const prompts: string[] = [];
   const notes: string[] = [];
   const answer = showAnswer("", [rawRequest("range"), rawRequest("graph-walk", { fallbackUsed: "flow" }), { slug: "bad" }]);
-  await inFolder(dir, () => script.run(contextOf(recap, copy(answer, prompts), { dir, app: null }, notes)));
+  await inFolder(dir, () => script.run(contextOf(recap, copy(answer, prompts), runtimeFor(recap, dir), notes)));
   assert.equal(recap.presentation?.points.length, 1);
   assert.match(prompts[0] ?? "", /\n\nFigures already requested:\n- graph-walk: A graph walked step by step\.$/);
   assert.match(notes.at(-1) ?? "", /^1 points, 1 beats, written in 3 s, 2 figure requests \(range, graph-walk\); figure request "bad" was dropped: "name" is missing$/);
@@ -122,7 +122,8 @@ test("the show call lists the figures already asked for and keeps its requests, 
 test("a show with no request keeps its note as it was, and writes nothing", async () => {
   const dir = join(await temporary(), "figure-requests");
   const notes: string[] = [];
-  await inFolder(dir, () => script.run(contextOf(recapOf(), copy(showAnswer(""), []), { dir, app: null }, notes)));
+  const recap = recapOf();
+  await inFolder(dir, () => script.run(contextOf(recap, copy(showAnswer(""), []), runtimeFor(recap, dir), notes)));
   assert.equal(notes.at(-1), "1 points, 1 beats, written in 3 s");
   assert.deepEqual(await readdir(join(dir, "..")), []);
 });
@@ -132,7 +133,7 @@ test("a folder that cannot be written does not stop the show or the visuals, and
   await writeFile(join(root, "file"), "not a folder");
   const dir = join(root, "file", "figure-requests");
   const recap = recapOf();
-  const runtime: Runtime = { dir: root, app: null };
+  const runtime = runtimeFor(recap, root);
   const notes: string[] = [];
   await inFolder(dir, async () => {
     await script.run(contextOf(recap, copy(showAnswer("flow", [rawRequest("range")]), []), runtime, notes));
@@ -147,7 +148,7 @@ test("a folder that cannot be written does not stop the show or the visuals, and
 test("the show and the visuals share the five requests a recap may keep", async () => {
   const dir = await temporary();
   const recap = recapOf();
-  const runtime: Runtime = { dir, app: null };
+  const runtime = runtimeFor(recap, dir);
   const notes: string[] = [];
   const names = (slugs: string[]) => slugs.map((slug) => rawRequest(slug));
   await inFolder(dir, async () => {

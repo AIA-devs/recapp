@@ -7,7 +7,7 @@ import type { Recap, RecapOptions } from "./recap.js";
 export const RECAP_ID = /^[a-f0-9]{8}$/;
 const RESTARTED = "RECAPP was restarted before this step finished";
 
-export function markInterrupted(recap: Recap): boolean {
+function markStages(recap: Recap): boolean {
   const running = recap.stages.filter((stage) => stage.status === "running");
   for (const stage of running) {
     stage.status = "failed";
@@ -20,6 +20,12 @@ export function markInterrupted(recap: Recap): boolean {
   next.status = "failed";
   next.error = RESTARTED;
   return true;
+}
+
+export function markInterrupted(recap: Recap): boolean {
+  const interrupted = markStages(recap);
+  if (interrupted && recap.timeline?.prepared !== undefined) recap.timeline = null;
+  return interrupted;
 }
 
 export class RecapStore {

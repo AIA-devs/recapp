@@ -19,6 +19,8 @@ const OWN_LINES = {
   guide: [
     { file: "pick.mp3", durationMs: 2100, text: pickedLine("Idea board") },
     { file: "inside.mp3", durationMs: 2300, text: insideLine("Votes API") },
+    { file: "cell.mp3", durationMs: 2600, text: pickedLine("Requests row 2, Status") },
+    { file: "column.mp3", durationMs: 1900, text: pickedLine("Status") },
   ],
 };
 const at: Moment = { time: 7300, pointIndex: 1, beatIndex: 1, snapshotId: 1, url: "http://localhost:4870/" };
@@ -180,6 +182,31 @@ test("a question is answered from the stream of /api/ask, with the events the se
   assert.deepEqual(listed.body, [done]);
   const changes = await call("GET", "/api/recaps/abcd1234/changes");
   assert.deepEqual(changes.body, [change]);
+});
+
+test("a question and a change request about a selected cell of a table carry the cell to /api/ask and the list, and one not in the table is refused in the viewer's words", async () => {
+  const recap = sampleRecap("abcd1234");
+  const point = recap.presentation?.points[1];
+  if (!point) throw new Error("The sample has no second point");
+  point.scene = {
+    visual: { template: "table", data: { tables: [{ id: "orders", label: "orders", columns: [{ id: "status", label: "status" }], rows: [{ id: "r1", cells: { status: "new" } }] }] }, steps: [{ apply: [{ table: "orders", update: "r1", cells: { status: "paid" } }] }] },
+    stepMs: [800],
+  };
+  const { backend, asked, call } = setup(() => streamed([sse([{ event: "done", data: { answer: "It was paid." } }])]), recap);
+  const { received } = await listen(backend, "abcd1234");
+  const selected = { id: "orders#r1.status", label: "orders row 1, status", type: "cell", text: 'Cell "orders row 1, status" (id orders#r1.status). Marked as changed.' };
+  const created = await call("POST", "/api/recaps/abcd1234/questions", { text: "Explain in few words what happened here?", at: { ...at, selected }, spoken: true });
+  assert.equal(created.status, 201);
+  await until(() => settled(received, (created.body as { id: string }).id));
+  assert.deepEqual(asked[0]?.question, { text: "Explain in few words what happened here?", at: { ...at, selected }, spoken: true });
+  const noted = await call("POST", "/api/recaps/abcd1234/changes", { text: "Show the old status too", at: { ...at, selected } });
+  assert.equal(noted.status, 201);
+  assert.deepEqual((noted.body as ChangeRequest).at.selected, selected);
+  const unknown = { ...selected, id: "orders#r2.status", label: "orders row 2, status" };
+  const refused = await call("POST", "/api/recaps/abcd1234/questions", { text: "And this?", at: { ...at, selected: unknown } });
+  assert.equal(refused.status, 400);
+  assert.deepEqual(refused.body, { error: '"orders row 2, status" is not in the picture at this moment of the show. Pick it again in the picture, or ask without it.' });
+  assert.equal((await call("POST", "/api/recaps/abcd1234/changes", { text: "And this", at: { ...at, selected: unknown } })).status, 400);
 });
 
 test("the next question carries the answered ones before it, and the stream replays them on open", async () => {
@@ -420,6 +447,19 @@ test("the agent's own lines are answered from the files the build carries: every
   assert.equal((await call("GET", "/api/recaps/abcd1234/voice/guide?point=1&pick=nowhere")).status, 400);
   assert.equal((await call("GET", "/api/recaps/abcd1234/voice/guide?point=x")).status, 400);
   assert.equal((await call("GET", "/api/recaps/abcd1234/voice/thinking")).status, 404);
+});
+
+test("a picked cell, row, column or table of a table visual gets its own line, as any other element does", async () => {
+  const recap = sampleRecap("abcd1234");
+  const point = recap.presentation?.points[1];
+  assert.ok(point);
+  const data = { tables: [{ id: "requests", label: "Requests", columns: [{ id: "asked", label: "Asked" }, { id: "status", label: "Status" }], rows: [{ id: "first", asked: "Board", status: "Done" }] }] };
+  point.scene = { visual: { template: "table", data, steps: [{ apply: [{ table: "requests", insert: { id: "second", asked: "Limit", status: "Open" } }] }] }, stepMs: [800] };
+  const { call } = setup(() => jsonResponse(503, {}), recap);
+  assert.deepEqual(await call("GET", "/api/recaps/abcd1234/voice/guide?point=1&pick=requests%23second.status"), { status: 200, body: { line: OWN_LINES.guide[2] } });
+  assert.deepEqual(await call("GET", "/api/recaps/abcd1234/voice/guide?point=1&pick=requests.status"), { status: 200, body: { line: OWN_LINES.guide[3] } });
+  assert.deepEqual(await call("GET", "/api/recaps/abcd1234/voice/guide?point=1&pick=requests%23first"), { status: 200, body: { line: null } });
+  assert.equal((await call("GET", "/api/recaps/abcd1234/voice/guide?point=1&pick=requests%23third")).status, 400);
 });
 
 test("the rest of the player's calls are answered from the static files", async () => {

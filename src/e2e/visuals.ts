@@ -177,8 +177,8 @@ async function open(browser: Browser, url: string, viewport: { width: number; he
     if (message.type() === "error") problems.push(`Console error: ${message.text()}`);
   });
   if (recap) {
-    const address = new URL(`/api/recaps/${recap.id}`, url).href;
-    await page.route(address, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...recap, status: "ready" }) }));
+    const address = new URL(`/api/recaps/${recap.id}`, url);
+    await page.route((asked) => asked.origin === address.origin && asked.pathname === address.pathname, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...recap, status: "ready" }) }));
   }
   await page.goto(url, { waitUntil: "load" });
   await page.locator(READY).waitFor({ state: "visible", timeout: 15_000 });

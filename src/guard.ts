@@ -1,9 +1,11 @@
 import type { BrowserContext, Page } from "playwright";
+import { signInProvider } from "./signin.js";
 
 export interface Refusal {
   kind: "navigation" | "frame" | "window" | "download" | "dialog";
   breaks: boolean;
   text: string;
+  signIn?: string;
 }
 
 export const GUARDED_LAUNCH = { args: ["--block-new-web-contents"] };
@@ -60,6 +62,15 @@ function shown(url: string): string {
 }
 
 export function refusedNavigation(url: string, productUrl: string): Refusal {
+  const provider = signInProvider(url);
+  if (provider !== null) {
+    return {
+      kind: "navigation",
+      breaks: true,
+      signIn: provider,
+      text: `The page tried to go to ${provider} to sign in, which only the person can do: they sign in from the recap page, and the product is signed in here after that. It stayed where it was.`,
+    };
+  }
   return { kind: "navigation", breaks: true, text: `The page tried to go to ${shown(url)}, which is outside the product at ${new URL(productUrl).origin}, so it stayed where it was.` };
 }
 

@@ -1,21 +1,29 @@
 import type { FigureHint } from "../figures/figure-index.js";
 import { requestsOf } from "../figures/request.js";
 import { figureRequestRule } from "../figures/rule.js";
-import { languageRule } from "../pipeline/language.js";
+import { languageRule, wrongLanguage } from "../pipeline/language.js";
 import { MAX_NARRATION_CHARACTERS } from "../pipeline/narration.js";
 import { CHAT_PHASES, type Beat, type ChatPhase, type Point, type PointScene, type Presentation, type SceneVisual, type ShowAnswer, type Turn, type VisualEntry } from "../presentation.js";
 import { turnFrom } from "../turns.js";
 import type { CatalogEntry, Issue, Library } from "./library.js";
 import { keptStaged } from "../staged.js";
+import type { RecapLength } from "../recap.js";
 
 export const MAX_REPAIRS = 2;
 export const MAX_VISUALS = 12;
 export const QUIET_MS = 8000;
 const SPOKEN_MS_PER_CHAR = 62;
 
-export function maxVisuals(raw: string | undefined = process.env.RECAPP_MAX_VISUALS): number {
+export const SHORT_VISUALS = 1;
+
+export function maxVisuals(length: RecapLength | null | undefined = null, raw: string | undefined = process.env.RECAPP_MAX_VISUALS): number {
   const parsed = Number(raw);
-  return raw !== undefined && raw.trim() !== "" && Number.isInteger(parsed) && parsed >= 0 ? parsed : MAX_VISUALS;
+  if (raw !== undefined && raw.trim() !== "" && Number.isInteger(parsed) && parsed >= 0) return parsed;
+  return length === "short" ? SHORT_VISUALS : MAX_VISUALS;
+}
+
+export function stepRule(length: RecapLength | null | undefined): string {
+  return length === "short" ? "two or three steps" : "as many steps as the change has parts worth seeing move, two or three for a small one and up to seven for a large one";
 }
 
 const STAND_INS: Record<string, string[]> = {
@@ -93,6 +101,7 @@ export interface FillOptions {
   library: Library;
   wanted: Wanted[];
   language: string | null;
+  length?: RecapLength | null;
   figures?: FigureHint[];
   onRepair?(points: number[], round: number): Promise<void>;
 }
@@ -123,7 +132,7 @@ export function selectWanted(presentation: Presentation, templates: CatalogEntry
     if (asked === "") return;
     const template = known.has(asked) ? asked : standIn(asked, known);
     if (template === null) skipped.push({ pointIndex, template: asked, reason: `there is no template "${asked}"` });
-    else if (point.ask === undefined && wanted.filter((entry) => entry.point.ask === undefined).length >= limit) skipped.push({ pointIndex, template, reason: `the show already has ${limit} visuals` });
+    else if (point.ask === undefined && wanted.filter((entry) => entry.point.ask === undefined).length >= limit) skipped.push({ pointIndex, template, reason: `the show already has ${limit === 1 ? "1 visual" : `${limit} visuals`}` });
     else {
       if (template !== asked) replaced.push({ pointIndex, asked, template });
       wanted.push({ pointIndex, point, template });
@@ -154,7 +163,7 @@ function pointBlock(wanted: Wanted): string {
   return `<point number="${wanted.pointIndex + 1}" template="${wanted.template}" title="${oneLine(wanted.point.title).replace(/"/g, "'")}">\n${beats}\n</point>`;
 }
 
-export function fillPrompt(wanted: Wanted[], files: Map<string, string>, language: string | null, figures: FigureHint[] = []): string {
+export function fillPrompt(wanted: Wanted[], files: Map<string, string>, language: string | null, length: RecapLength | null = null, figures: FigureHint[] = []): string {
   const templates = [...files.entries()].map(([name, file]) => `<template name="${name}">\n${file.trim()}\n</template>`).join("\n\n");
   return `Now fill in the animated visuals you asked for. RECAPP plays one step of each at its "show" beats, on the whole stage: from a "show" beat until the next "do" beat the visual takes the place of the page.
 
@@ -177,7 +186,7 @@ Answer with "points" as an empty list and one entry in "visuals" for each of the
 What makes a good visual:
 - It shows the real thing this work built or changed. Name the parts as they are in the code, such as the route, the function and the file where data is kept, and give "ref" with the file for the parts you can point to. Mark what this work added or changed with "change".
 - It is true. Numbers, ids, addresses, files and symbols come from the thread, the code or the commits; never invent a production number. Where the picture needs example data, mark the entry "illustrative" and label the made-up part as an example; real names may still be used for real things. What was not verified keeps its caveat on the picture, as a badge or a callout such as "not run here" or "compared file lists only".
-- It is small enough to read at a glance: three to eight nodes, labels of at most 28 characters, packet labels of at most 18, three to seven steps. An algorithm may use up to sixteen nodes and up to twenty steps, with camera moves to keep it readable.
+- It is small enough to read at a glance: three to eight nodes, labels of at most 28 characters, packet labels of at most 18, ${stepRule(length)}. An algorithm may use up to sixteen nodes and up to twenty steps, with camera moves to keep it readable.
 - Every number said aloud is on the picture at the step whose sentence says it: as a badge, a cell, a callout, a value on an axis or a tile.
 - The picture never stands still for long. No stretch of about eight seconds of narration, some two sentences, plays over an unchanged picture: put a show beat between them, even if its step only moves the eye with "focus", "pulse", "callout" or "camera". The first show beat comes within the first two beats of the point.
 - Each step shows one change worth seeing: a request that travels along the edges ("send", with "tone" "response" for an answer and "error" for a refusal), a status or a badge that changes ("set"), what to look at ("focus"), or a short note pinned to an object ("callout").
@@ -347,12 +356,18 @@ export function visualOf(entry: VisualEntry): SceneVisual {
   return { template: entry.template, data: entry.data, steps: entry.steps };
 }
 
-export function entryIssues(entry: VisualEntry, library: Library, original: Beat[]): { issues: Issue[]; warnings: Issue[] } {
+export function languageIssues(beats: Beat[], language: string | null): Issue[] {
+  const wrote = wrongLanguage(language, beats.map((beat) => beat.text));
+  if (!language || !wrote) return [];
+  return [{ path: "beats", message: `The beats are written in ${wrote}, but this recap is in ${language}.`, hint: `Write all the prose in ${language}: the beats and the labels, titles and notes in the picture.` }];
+}
+
+export function entryIssues(entry: VisualEntry, library: Library, original: Beat[], language: string | null = null): { issues: Issue[]; warnings: Issue[] } {
   const checked = library.validate(visualOf(entry));
   const steps = Array.isArray(entry.steps) ? entry.steps.length : 0;
   const kept = keptBeats(entry.beats, original);
   entry.beats = kept.beats;
-  return { issues: [...checked.issues, ...beatIssues(entry.beats, steps), ...kept.issues], warnings: [...checked.warnings, ...quietIssues(entry.beats)] };
+  return { issues: [...checked.issues, ...beatIssues(entry.beats, steps), ...kept.issues, ...languageIssues(entry.beats, language)], warnings: [...checked.warnings, ...quietIssues(entry.beats)] };
 }
 
 function entryOf(raw: unknown): VisualEntry | null {
@@ -369,7 +384,7 @@ function entryOf(raw: unknown): VisualEntry | null {
   };
 }
 
-function absorb(answer: ShowAnswer, attempts: Attempt[], library: Library): void {
+function absorb(answer: ShowAnswer, attempts: Attempt[], library: Library, language: string | null): void {
   const entries = Array.isArray(answer.visuals) ? answer.visuals.map(entryOf).filter((entry): entry is VisualEntry => entry !== null) : [];
   for (const attempt of attempts) {
     const entry = entries.find((candidate) => candidate.point === attempt.wanted.pointIndex + 1);
@@ -380,7 +395,7 @@ function absorb(answer: ShowAnswer, attempts: Attempt[], library: Library): void
       continue;
     }
     attempt.entry = entry;
-    const checked = entryIssues(entry, library, attempt.wanted.point.beats);
+    const checked = entryIssues(entry, library, attempt.wanted.point.beats, language);
     attempt.issues = checked.issues;
     attempt.warnings = checked.warnings;
   }
@@ -392,6 +407,7 @@ function message(error: unknown): string {
 
 export async function fillVisuals(options: FillOptions): Promise<FillResult> {
   const { library, language } = options;
+  const length = options.length ?? null;
   const figureRequests: unknown[] = [];
   const ask: AskCopy = async (prompt) => {
     const answer = await options.ask(prompt);
@@ -414,7 +430,7 @@ export async function fillVisuals(options: FillOptions): Promise<FillResult> {
   if (attempts.length > 0) {
     try {
       asks++;
-      absorb(await ask(fillPrompt(attempts.map((attempt) => attempt.wanted), files, language, options.figures)), attempts, library);
+      absorb(await ask(fillPrompt(attempts.map((attempt) => attempt.wanted), files, language, length, options.figures)), attempts, library, language);
       for (let round = 1; round <= MAX_REPAIRS; round++) {
         const failing = attempts.filter((attempt) => attempt.issues.length > 0);
         if (failing.length === 0) break;
@@ -424,7 +440,7 @@ export async function fillVisuals(options: FillOptions): Promise<FillResult> {
           round,
         );
         asks++;
-        absorb(await ask(repairPrompt(failing)), failing, library);
+        absorb(await ask(repairPrompt(failing)), failing, library, language);
       }
     } catch (caught) {
       error = message(caught);

@@ -73,6 +73,14 @@ export function speechLike(leadMs: number, speechMs: number, tailMs: number): Bu
   return audio;
 }
 
+function joinedWav(...parts: Buffer[]): Buffer {
+  const data = Buffer.concat(parts.map((part) => part.subarray(44)));
+  const head = Buffer.from(parts[0]?.subarray(0, 44) ?? Buffer.alloc(44));
+  head.writeUInt32LE(36 + data.length, 4);
+  head.writeUInt32LE(data.length, 40);
+  return Buffer.concat([head, data]);
+}
+
 interface ViewState {
   phase: string;
   mic: string;
@@ -83,6 +91,8 @@ interface ViewState {
   level: number;
   badge: string;
   look: string;
+  sign: string;
+  signLook: string;
   kind: string;
   text: string;
   words: number;
@@ -107,6 +117,8 @@ async function viewState(page: Page): Promise<ViewState> {
       level: Number(view?.dataset.level ?? "0"),
       badge: view?.querySelector<HTMLElement>('[data-testid="voice-status"]')?.innerText.trim() ?? "",
       look: view?.dataset.look ?? "",
+      sign: view?.querySelector<HTMLElement>('[data-testid="mic-sign"]')?.innerText.trim() ?? "",
+      signLook: view?.dataset.sign ?? "",
       kind: text?.dataset.kind ?? "",
       text: text?.querySelector<HTMLElement>(".caption-words")?.innerText.replace(/\s+/g, " ").trim() ?? text?.innerText.replace(/\s+/g, " ").trim() ?? "",
       words: words.length,
@@ -272,7 +284,8 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
     if (!(await ready(page, where))) return;
     expect(!(await page.locator(PANEL).isVisible()), `(${where}) the side panel is open when the page opens`);
     const start = await viewState(page);
-    expect(start.badge === "Listening", `(${where}) the open microphone says "${start.badge}" instead of Listening`);
+    expect(start.badge === "Idle", `(${where}) the agent of a paused show says "${start.badge}" instead of Idle, repeating the microphone's word`);
+    expect(start.sign === "Listening" && start.signLook === "listening", `(${where}) the open microphone is labelled "${start.sign}" (${start.signLook}) instead of Listening`);
     expect((await page.locator('[data-testid="voice-mic"]').count()) === 1, `(${where}) there is not exactly one microphone on the page`);
     expect(await page.locator('.controls [data-testid="voice-mic"]').isVisible(), `(${where}) the microphone is not in the player bar`);
     expect(await page.locator('[data-testid="window"] [data-testid="panel-toggle"]').isVisible(), `(${where}) the window's bar has no button for the panel`);
@@ -284,7 +297,9 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
     await page.locator('[data-testid="play"]').click();
     await page.locator(`${PLAYER}[data-status="playing"]`).waitFor({ timeout: 5000 });
     await page.waitForTimeout(1200);
-    expect((await viewState(page)).texts === 0, `(${where}) the conversation shows in the subtitles line while the show just plays`);
+    const showing = await viewState(page);
+    expect(showing.texts === 0, `(${where}) the conversation shows in the subtitles line while the show just plays`);
+    expect(showing.badge === "Speaking" && showing.sign === "Listening", `(${where}) while the show plays the agent says "${showing.badge}" and the microphone "${showing.sign}": nothing shows that the microphone listens`);
     await shoot(page, `voice-01-playing${suffix}.png`);
 
     let lastPlaying = await playerState(page);
@@ -548,7 +563,7 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
 
     if (!(await ready(page, "mute"))) return;
     const initial = await look();
-    expect(initial.badge === "Listening" && initial.look === "listening" && initial.muted === "false", `an old stored choice of hands-free off left the microphone at "${initial.badge}" (${initial.look}, muted ${initial.muted}) instead of Listening`);
+    expect(initial.sign === "Listening" && initial.look === "listening" && initial.muted === "false", `an old stored choice of hands-free off left the microphone at "${initial.sign}" (${initial.look}, muted ${initial.muted}) instead of Listening`);
     expect(initial.label === "Turn the microphone off" && initial.icon === "mic", `the unmuted microphone button is labelled "${initial.label}" with the icon ${initial.icon}`);
     expect((await page.locator(VIEW).getAttribute("data-hands-free")) === null, "the voice view still says whether it is hands-free");
     const kept = await page.evaluate((key) => window.localStorage.getItem(key), STORAGE_KEY);
@@ -574,20 +589,21 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
     await mic.click();
     const muted = await until(look, (state) => state.muted === "true" && state.mic === "starting", 3000);
     expect(muted !== null && muted.label === "Turn the microphone on" && muted.icon === "mic-off", `a click on the microphone did not mute it: ${JSON.stringify(muted ?? (await look()))}`);
+    expect(muted !== null && muted.sign === "Muted" && muted.signLook === "muted", `the muted microphone is not labelled Muted under the button: ${JSON.stringify(muted ?? (await look()))}`);
     await shoot(page, "voice-06-muted.png");
     expect((await page.evaluate((key) => window.localStorage.getItem(key), STORAGE_KEY)) === JSON.stringify({ muted: true }), "muting the microphone is not kept for the next visit");
 
     await page.reload({ waitUntil: "load" });
     await page.locator(READY).waitFor({ state: "visible", timeout: 20_000 });
     const reopened = await until(look, (state) => state.service === "ready", 8000);
-    expect(reopened !== null && reopened.muted === "true" && reopened.look === "muted" && reopened.badge === "Idle" && reopened.icon === "mic-off", `after a reload the muted microphone is ${JSON.stringify(reopened ?? (await look()))}`);
+    expect(reopened !== null && reopened.muted === "true" && reopened.look === "muted" && reopened.badge === "Idle" && reopened.sign === "Muted" && reopened.icon === "mic-off", `after a reload the muted microphone is ${JSON.stringify(reopened ?? (await look()))}`);
     await page.waitForTimeout(LEAD_MS + SPEECH_MS + 2000);
     const silent = await look();
     expect(silent.turn === 0 && silent.phase === "idle" && silent.mic === "starting" && recordings.length === 1, `the muted microphone opened or recorded: ${JSON.stringify(silent)}, ${recordings.length} recordings`);
 
     await mic.click();
     const unmuted = await until(look, (state) => state.muted === "false" && state.mic === "ready", 8000);
-    expect(unmuted !== null && unmuted.label === "Turn the microphone off" && unmuted.icon === "mic" && unmuted.badge === "Listening", `a second click on the microphone did not unmute it: ${JSON.stringify(unmuted ?? (await look()))}`);
+    expect(unmuted !== null && unmuted.label === "Turn the microphone off" && unmuted.icon === "mic" && unmuted.badge === "Idle" && unmuted.sign === "Listening", `a second click on the microphone did not unmute it: ${JSON.stringify(unmuted ?? (await look()))}`);
     expect((await page.evaluate((key) => window.localStorage.getItem(key), STORAGE_KEY)) === JSON.stringify({ muted: false }), "unmuting the microphone is not kept for the next visit");
     const again = await until(
       () => viewState(page),
@@ -627,9 +643,20 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
         8000,
       );
       expect(state !== null && state.badge === "No microphone", `(${where}) without a microphone the button says "${(await viewState(page)).badge}"`);
+      expect(state !== null && state.sign === "No mic" && state.signLook === "unavailable", `(${where}) a microphone that cannot work is labelled "${state?.sign}" (${state?.signLook}) instead of No mic, apart from the muted look`);
       await shoot(page, `voice-07-no-microphone${where === "phone" ? "-phone" : ""}.png`);
       await page.locator('[data-testid="voice-mic"]').click();
-      expect(await page.locator(PANEL).isVisible(), `(${where}) clicking the microphone that cannot work does not open the panel that says why`);
+      const popover = page.locator('[data-testid="mic-popover"]');
+      const told = await popover
+        .waitFor({ state: "visible", timeout: 3000 })
+        .then(() => true)
+        .catch(() => false);
+      expect(told && (await popover.getAttribute("data-reason")) === "insecure" && /not secure/.test(await popover.innerText()), `(${where}) clicking the microphone that cannot work does not open its popover that says why`);
+      expect(!(await page.locator(PANEL).isVisible()), `(${where}) clicking the microphone that cannot work opens the panel instead of its popover`);
+      await shoot(page, `voice-07-no-microphone-popover${where === "phone" ? "-phone" : ""}.png`);
+      await page.keyboard.press("Escape");
+      expect(await popover.waitFor({ state: "hidden", timeout: 3000 }).then(() => true).catch(() => false), `(${where}) Escape does not close the microphone's popover`);
+      await openPanel(page, "ask");
       const note = await page
         .locator('[data-testid="voice-problem"]')
         .innerText()
@@ -659,7 +686,15 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
     );
     expect(refused !== null && refused.badge === "No microphone", `a browser that gives no microphone leaves the button at "${(await viewState(page)).badge}"`);
     await page.locator('[data-testid="voice-mic"]').click();
-    expect(await page.locator('[data-testid="voice-retry"]').isVisible(), "a refused microphone offers no way to try again");
+    const reason = await page
+      .locator('[data-testid="mic-popover"]')
+      .waitFor({ state: "visible", timeout: 10_000 })
+      .then(() => page.locator('[data-testid="mic-popover"]').getAttribute("data-reason"))
+      .catch(() => null);
+    expect(reason === "denied" || reason === "missing" || reason === "failed", `a click on a refused microphone tried again without saying why it still cannot listen: ${reason}`);
+    await page.keyboard.press("Escape");
+    await openPanel(page, "ask");
+    expect(await page.locator('[data-testid="voice-retry"]').isVisible(), "a refused microphone offers no way to try again in the panel");
   };
 
   const nothingHeard = async (): Promise<void> => {
@@ -703,12 +738,56 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
     );
   };
 
+  const overtaken = async (): Promise<void> => {
+    const twice = join(runDir, "voice-two-questions.wav");
+    await writeFile(twice, joinedWav(speechLike(LEAD_MS, SPEECH_MS, 1500), speechLike(0, SPEECH_MS, 1000)));
+    const heardOut = async (where: string, recording: string, replies: { text: string; untilTurn?: number }[]): Promise<string[]> => {
+      const page = await open(recording, DESKTOP, where);
+      const asked: string[] = [];
+      let sent = 0;
+      await page.route(/\/voice\/transcribe$/, async (route) => {
+        const reply = replies[sent++] ?? { text: "" };
+        if (reply.untilTurn !== undefined) {
+          const wanted = reply.untilTurn;
+          await until(
+            () => viewState(page),
+            (state) => state.turn >= wanted && state.phase === "hearing",
+            LEAD_MS + 8000,
+            25,
+          );
+        }
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ text: reply.text, language: "en" }) });
+      });
+      await page.route(/\/api\/recaps\/[a-f0-9]{8}\/questions$/, async (route) => {
+        if (route.request().method() !== "POST") return route.continue();
+        asked.push(String((JSON.parse(route.request().postData() ?? "{}") as { text?: unknown }).text));
+        await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ id: `f00d000000${String(asked.length).padStart(2, "0")}` }) });
+      });
+      if (!(await ready(page, where))) return asked;
+      await until(
+        async () => sent,
+        (count) => count >= replies.length,
+        LEAD_MS + 3 * SPEECH_MS + 10_000,
+        50,
+      );
+      await page.waitForTimeout(1500);
+      return asked;
+    };
+    const film = await heardOut("overtaken speech", twice, [{ text: "Skywalker, have you lost your mind? He is the Sith Lord.", untilTurn: 2 }, { text: "I, I know what it's like." }]);
+    expect(film.length === 1 && film[0] === "I, I know what it's like.", `words that newer speech overtook while they were written down were asked: ${JSON.stringify(film)} instead of only the newest line`);
+    const cough = await heardOut("overtaken by noise", twice, [{ text: "What does the reset clear?", untilTurn: 2 }, { text: "Hmm." }]);
+    expect(cough.length === 1 && cough[0] === "What does the reset clear?", `a question overtaken by a sound that was only noise was asked as ${JSON.stringify(cough)} instead of on its own`);
+    const filler = await heardOut("filler sounds", once, [{ text: "Uh-huh." }]);
+    expect(filler.length === 0, `a transcript of filler sounds was asked as ${JSON.stringify(filler)}`);
+  };
+
   const steps: [string, () => Promise<void>][] = [
     ["the conversation at desktop width", () => conversation(DESKTOP, "desktop")],
     ["the conversation at phone width", () => conversation(PHONE, "phone")],
     ["a spoken change request", changeRequest],
     ["muting and unmuting the microphone", muting],
     ["an empty transcript", nothingHeard],
+    ["speech overtaken by newer speech, and filler sounds", overtaken],
     ["no microphone", withoutMicrophone],
     ["the routes", () => checkRoutes(base, recap.id, expect)],
   ];
@@ -727,7 +806,7 @@ export async function checkVoice({ base, recap, runDir, screensDir, screenshots,
   }
   log(
     problems.length === 0
-      ? "voice: speech pauses the show and becomes a question at its moment, the transcript gives way to the answer word by word in the subtitles line, the speech arrives in order and is played, the show goes on or stays where the copy put the viewer, a change request is announced and noted, the microphone button mutes and unmutes and a muted microphone records nothing, and the routes refuse what they must"
+      ? "voice: speech pauses the show and becomes a question at its moment, the transcript gives way to the answer word by word in the subtitles line, the speech arrives in order and is played, the show goes on or stays where the copy put the viewer, a change request is announced and noted, the microphone is labelled Listening, Muted or No mic and mutes and unmutes and a muted microphone records nothing, words overtaken by newer speech and filler sounds are not asked, and the routes refuse what they must"
       : "voice: problems found",
   );
   return problems;

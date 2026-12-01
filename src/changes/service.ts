@@ -12,6 +12,7 @@ import type { ToolResult } from "../ask/tools.js";
 import type { Moment, Question } from "../ask/types.js";
 import type { Recap, RecapOptions, RecapScope } from "../recap.js";
 import { recappHome } from "../config.js";
+import { languageOf } from "../pipeline/language.js";
 import { ChangeBook, MAX_REPORT_CHARS } from "./book.js";
 import { collecting, keepFeedback } from "./collect.js";
 import { COLLECT_MODE, COLLECT_SUMMARY, COLLECTED_RESULT, feedbackText } from "./feedback.js";
@@ -19,7 +20,7 @@ import { projectFingerprint } from "./fingerprint.js";
 import { agentPrompts, promptsOf, samePrompts, type Plan, type Route } from "./handoff.js";
 import { fallbackRoutes, PLAN_SCHEMA, planPrompt, readPlan } from "./plan.js";
 import { groupsOf, MARK_VARIABLE, markedProcesses, markOf, owner, ownerRuns, signalMarked, startTimeOf, stopMarked } from "./processes.js";
-import { OUTCOME_SCHEMA, outcomePrompt, portVariable, readOutcomes } from "./prompt.js";
+import { OUTCOME_SCHEMA, outcomePrompt, portVariable, readOutcomes, writtenIn } from "./prompt.js";
 import { MAX_CHANGES, MAX_SEND } from "./request.js";
 import { differences, type Reviewed, type WorkSettings } from "./review.js";
 import { isSendable } from "./shape.js";
@@ -499,7 +500,7 @@ export class ChangeService {
     const sessionId = worker?.id ?? recap.copyId;
     if (!sessionId) throw new ChangeRefusal(409, "RECAPP does not know which session carried out the changes, so there is nothing to recap.");
     const requests = done.filter((change) => (worker ? change.agent?.id === worker.id : true)).map((change) => change.text);
-    const created = await this.options.startRecap(sessionOf(recap, sessionId), { ...recap.options }, { kind: "changes", from: recapId, requests });
+    const created = await this.options.startRecap(sessionOf(recap, sessionId), { ...recap.options }, { kind: "changes", from: recapId, requests, language: languageOf(recap) });
     run.recapId = created.id;
     await this.persist(recapId, book);
     return { recap: created, created: true };
@@ -826,7 +827,7 @@ export class ChangeService {
     const projectChanged = before === null || after === null ? null : before !== after;
     const name = who(agent);
     const answer = await adapter
-      .ask(sessionOf(recap, sessionId), outcomePrompt(changes.length), OUTCOME_SCHEMA, {
+      .ask(sessionOf(recap, sessionId), outcomePrompt(changes.length, writtenIn(recap, changes)), OUTCOME_SCHEMA, {
         model: recap.options.model ?? undefined,
         timeoutMs: this.options.outcomeTimeoutMs ?? OUTCOME_TIMEOUT_MS,
         signal,

@@ -5,10 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
 import { chromium } from "playwright";
-import { stopAllApps } from "../app.js";
+import { freePort, stopAllApps } from "../app.js";
 import { embedProxies } from "../embed/index.js";
 import type { Beat, Presentation, Snapshot } from "../presentation.js";
 import type { Recap } from "../recap.js";
+import { SessionStore, signInKey } from "../signin-store.js";
 import { LiveSession, type SessionOptions } from "./session.js";
 
 const hasBrowser = await chromium.launch({ headless: true }).then(
@@ -293,4 +294,42 @@ test("a recap that is still being prepared, or has nothing to open, cannot be wo
   nothing.wake();
   await until("the wake to be refused", () => nothing.status().state === "failed");
   assert.match(nothing.status().error ?? "", /no browser steps/);
+});
+
+test("a sign-in the product's page hands over is kept for the project, given to every page after it, and the product moves to its own address for the next one", { skip }, async () => {
+  const own = await freePort();
+  const behind = recapWith([]);
+  behind.signIn = { provider: "https://idp.example.com", page: "/" };
+  if (behind.brief) behind.brief.run.url = `http://localhost:${own}`;
+  const store = new SessionStore(join(dir, "signin"));
+  const first = session(() => behind, { sessions: store });
+  const origin = await ready(first);
+  assert.equal(new URL(origin).port, String(own), "a recap that met a sign-in is served at the product's own address");
+  assert.equal(first.status().signedIn, null);
+  const hand = (body: object, cookie = ""): Promise<Response> => fetch(`${origin}/__recapp/session`, { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify(body) });
+  assert.equal((await hand({ local: {}, session: {} })).status, 204);
+  assert.equal(first.status().signedIn, null, "a page that holds nothing is not a sign-in");
+  assert.equal((await hand({ local: { theme: "dark" }, session: { token: "t-1" } }, "sid=abc; recapp_key_4821=secret")).status, 204);
+  assert.equal(first.status().signedIn?.origin, origin);
+  const key = signInKey(behind) ?? "";
+  await until("the sign-in to be kept", async () => (await store.read(key)) !== null);
+  assert.deepEqual({ ...(await store.read(key)), savedAt: "" }, { origin, savedAt: "", cookies: { sid: "abc" }, local: { theme: "dark" }, session: { token: "t-1" } });
+  assert.match(await (await fetch(`${origin}/__recapp/driver.js`)).text(), /"session":\{"token":"t-1"\}/);
+  assert.equal((await hand({ local: { theme: "dark", draft: "x" }, session: { token: "t-2" }, update: true })).status, 204);
+  await until("the renewed token to be kept", async () => (await store.read(key))?.session.token === "t-2");
+  assert.deepEqual((await store.read(key))?.local, { theme: "dark" }, "nothing else of the page is added");
+  assert.equal((await fetch(`${origin}/__recapp/session`, { method: "POST", headers: { "content-type": "application/json", origin: "http://evil.example" }, body: "{}" })).status, 400);
+  await first.sleep();
+
+  const plain = recapWith(SNAPSHOTS);
+  if (plain.brief) plain.brief.run.url = `http://localhost:${own}`;
+  await store.remove(signInKey(plain) ?? "");
+  const second = session(() => plain, { sessions: store });
+  const elsewhere = await ready(second);
+  assert.notEqual(new URL(elsewhere).port, String(own), "a recap that never met a sign-in keeps the frame away from the product's own address");
+  const address = await second.signIn();
+  assert.equal(address.declared, `http://localhost:${own}`);
+  assert.equal(address.status.embed?.port, own, "asked for a sign-in, the product moves to its own address");
+  assert.equal(await answers(elsewhere), false);
+  assert.match(await (await fetch(`http://127.0.0.1:${own}/`)).text(), /<h1>Counter<\/h1>/);
 });

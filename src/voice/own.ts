@@ -1,3 +1,4 @@
+import { tableElements } from "../ask/element.js";
 import { entries, openedPart, type Entry } from "../ask/scene.js";
 import type { SpokenPart } from "../ask/types.js";
 import type { Presentation } from "../presentation.js";
@@ -48,31 +49,6 @@ function visualTexts(data: Entry): string[] {
   return texts;
 }
 
-function tableIds(data: Entry, steps: readonly unknown[]): string[] {
-  const ids: string[] = [];
-  const grown = new Map<string, { columns: string[]; rows: string[] }>();
-  for (const step of steps) {
-    for (const entry of entries((step as Entry | null)?.apply)) {
-      if (typeof entry.table !== "string") continue;
-      const more = grown.get(entry.table) ?? { columns: [], rows: [] };
-      const column = (entry.addColumn as Entry | undefined)?.id;
-      const row = (entry.insert as Entry | undefined)?.id;
-      if (typeof column === "string") more.columns.push(column);
-      if (typeof row === "string") more.rows.push(row);
-      grown.set(entry.table, more);
-    }
-  }
-  for (const table of entries(data.tables)) {
-    if (typeof table.id !== "string") continue;
-    const more = grown.get(table.id) ?? { columns: [], rows: [] };
-    const columns = [...entries(table.columns).flatMap((column) => (typeof column.id === "string" ? [column.id] : [])), ...more.columns];
-    const rows = [...entries(table.rows).flatMap((row) => (typeof row.id === "string" ? [row.id] : [])), ...more.rows];
-    ids.push(table.id, ...columns.map((column) => `${table.id}.${column}`), ...rows.map((row) => `${table.id}#${row}`));
-    for (const row of rows) for (const column of columns) ids.push(`${table.id}#${row}.${column}`);
-  }
-  return ids;
-}
-
 export function pickedTexts(visual: SceneVisual, id: string, describe: Describe): string[] {
   const texts = new Set<string>();
   for (let step = -1; step < visual.steps.length; step++) {
@@ -89,7 +65,7 @@ export function pickedTexts(visual: SceneVisual, id: string, describe: Describe)
 
 function libraryTexts(visual: SceneVisual, describe: Describe): string[] {
   const data = visual.data as Entry;
-  const ids = [...new Set([...candidateIds(data), ...(visual.template === "table" ? tableIds(data, visual.steps) : [])])];
+  const ids = [...new Set([...candidateIds(data), ...(visual.template === "table" ? tableElements(data, visual.steps).keys() : [])])];
   return ids.flatMap((id) => pickedTexts(visual, id, describe));
 }
 

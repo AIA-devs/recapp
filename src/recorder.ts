@@ -2,8 +2,9 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
 import { GUARDED_CONTEXT, GUARDED_LAUNCH, guardPage, insideProduct, type Refusal } from "./guard.js";
+import { looksLikeLoginPage, mappedHost, pageSession, restoreSession, SESSION_MARK, signInWords, type ProductSession, type SignIn } from "./signin.js";
 import { aimScroll, changedSpan, resultScroll, watchChanges, type Span, type View } from "./player/scroll.js";
-import { beforeFileFor, VIEWPORT, type Beat, type Box, type PageShot, type Shot, type Snapshot, type SnapshotScroll } from "./presentation.js";
+import { beforeFileFor, COLOR_SCHEME, VIEWPORT, type Beat, type Box, type PageShot, type Shot, type Snapshot, type SnapshotScroll } from "./presentation.js";
 
 const TARGET_TIMEOUT_MS = 4000;
 const ACTION_TIMEOUT_MS = 6000;
@@ -48,6 +49,21 @@ export class StepError extends Error {
   ) {
     super(message);
   }
+}
+
+export class SignInNeeded extends StepError {
+  constructor(
+    readonly signIn: SignIn,
+    url: string,
+    aria: string,
+  ) {
+    super(`${signInWords(signIn)}, so this step could not be recorded`, url, aria);
+  }
+}
+
+export interface RecorderSession {
+  session: ProductSession;
+  actualUrl: string;
 }
 
 function firstLine(error: unknown): string {
@@ -181,6 +197,12 @@ export async function runBeat(page: Page, beat: Beat, baseUrl: string, step: Ste
   }
 }
 
+function pathOf(url: string): string | null {
+  if (!URL.canParse(url)) return null;
+  const address = new URL(url);
+  return address.pathname + address.search;
+}
+
 const openRecorders = new Set<Recorder>();
 
 export async function closeAllRecorders(): Promise<void> {
@@ -205,11 +227,19 @@ export class Recorder {
     });
   }
 
-  static async open(dir: string, productUrl: string, alsoKnownAs: string[] = [], limitMs: number = STEP_LIMIT_MS): Promise<Recorder> {
+  static async open(dir: string, productUrl: string, alsoKnownAs: string[] = [], limitMs: number = STEP_LIMIT_MS, signedIn: RecorderSession | null = null): Promise<Recorder> {
     await mkdir(dir, { recursive: true });
-    const browser = await chromium.launch({ headless: true, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false, ...GUARDED_LAUNCH });
+    const mapped = signedIn ? mappedHost(productUrl, signedIn.actualUrl) : null;
+    const launch = mapped ? { args: [...GUARDED_LAUNCH.args, `--host-resolver-rules=${mapped}`] } : GUARDED_LAUNCH;
+    const browser = await chromium.launch({ headless: true, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false, ...launch });
     try {
-      const context = await browser.newContext({ viewport: { ...VIEWPORT }, deviceScaleFactor: 2, ...GUARDED_CONTEXT });
+      const context = await browser.newContext({ viewport: { ...VIEWPORT }, deviceScaleFactor: 2, colorScheme: COLOR_SCHEME, ...GUARDED_CONTEXT });
+      if (signedIn) {
+        const origin = new URL(productUrl).origin;
+        const cookies = Object.entries(signedIn.session.cookies).map(([name, value]) => ({ name, value, url: origin }));
+        if (cookies.length > 0) await context.addCookies(cookies).catch(() => {});
+        await context.addInitScript(`(${restoreSession.toString()})(${JSON.stringify(pageSession(signedIn.session))}, ${JSON.stringify(origin)}, ${JSON.stringify(SESSION_MARK)});`);
+      }
       const page = await context.newPage();
       const recorder = new Recorder(browser, page, dir, alsoKnownAs, limitMs);
       await guardPage(context, page, productUrl, (refusal) => recorder.refusals.push(refusal));
@@ -261,7 +291,21 @@ export class Recorder {
       if (error instanceof PageHung) this.hung = true;
       await Promise.all([beforeFile, file, ariaFileOf(file), pageFileFor(beforeFile), pageFileFor(file)].map((name) => rm(join(this.dir, name), { force: true })));
       const refused = this.refusals.find((refusal) => refusal.breaks);
-      throw refused && error instanceof StepError ? new StepError(refused.text, error.url, error.aria) : error;
+      if (!(error instanceof StepError)) throw error;
+      const provider = this.refusals.find((refusal) => refusal.signIn !== undefined)?.signIn;
+      if (provider !== undefined) throw new SignInNeeded({ provider, page: pathOf(error.url) }, error.url, error.aria);
+      throw refused ? new StepError(refused.text, error.url, error.aria) : error;
     }
+  }
+
+  async loginPage(): Promise<{ page: string; form: boolean } | null> {
+    if (this.hung) return null;
+    const url = this.page.url();
+    const asks = this.page.locator('input[type="password"]:visible').count();
+    const form = await within(asks, ARIA_TIMEOUT_MS, () => new Error("The page did not answer")).then(
+      (found) => found > 0,
+      () => false,
+    );
+    return form || looksLikeLoginPage(url) ? { page: pathOf(url) ?? "/", form } : null;
   }
 }

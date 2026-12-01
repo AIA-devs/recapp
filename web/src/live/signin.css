@@ -1,0 +1,12 @@
+.live-banner.live-signin {
+  z-index: 5;
+  justify-content: space-between;
+  border-color: var(--color-accent);
+  cursor: default;
+  pointer-events: auto;
+}
+
+.live-signin-text {
+  flex: 1 1 0;
+  min-width: 0;
+}

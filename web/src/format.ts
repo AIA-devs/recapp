@@ -1,4 +1,4 @@
-import type { RecapStatus, StageStatus } from "../../src/recap.js";
+import type { ItemStatus, RecapStatus, StageStatus } from "../../src/recap.js";
 
 export type Tone = "ok" | "warn" | "bad" | "idle" | "accent";
 
@@ -22,8 +22,17 @@ export const STAGE_STATUS: Record<StageStatus, Label> = {
 
 export const NOT_RUN: Label = { text: "Not run", tone: "idle" };
 
+export const ITEM_STATUS: Record<ItemStatus, Label> = {
+  done: { text: "Done", tone: "ok" },
+  done_differently: { text: "Done differently", tone: "warn" },
+  partly_done: { text: "Partly done", tone: "warn" },
+  not_done: { text: "Not done", tone: "bad" },
+  not_verified: { text: "Not checked", tone: "idle" },
+};
+
 const STAGE_NAMES: Record<string, string> = {
   brief: "Brief",
+  choice: "What to cover",
   script: "Show script",
   visuals: "Visuals",
   app: "Product start",
@@ -32,6 +41,12 @@ const STAGE_NAMES: Record<string, string> = {
 
 export function stageName(name: string): string {
   return STAGE_NAMES[name] ?? name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+export function stagesLabel(numbers: number[]): string {
+  const [only] = numbers;
+  if (numbers.length <= 1) return `Stage ${only ?? 1}`;
+  return `Stages ${numbers.slice(0, -1).join(", ")} and ${numbers[numbers.length - 1]}`;
 }
 
 export function clock(ms: number): string {

@@ -7,7 +7,7 @@ import { recordFigureRequests } from "../figures/collect.js";
 import { figureRequestRule } from "../figures/rule.js";
 import { rawRequest } from "../figures/testing.js";
 import type { Beat, Point, Presentation, ShowAnswer, VisualEntry } from "../presentation.js";
-import { applyFill, bareLongPoints, beatIssues, fillNote, keptBeats, fillPrompt, fillVisuals, MAX_REPAIRS, MAX_VISUALS, maxVisuals, normalBeat, quietIssues, repairPrompt, selectWanted, standIn, type Wanted } from "./fill.js";
+import { applyFill, bareLongPoints, beatIssues, fillNote, keptBeats, fillPrompt, fillVisuals, MAX_REPAIRS, MAX_VISUALS, maxVisuals, normalBeat, quietIssues, repairPrompt, selectWanted, SHORT_VISUALS, standIn, type Wanted } from "./fill.js";
 import { LIBRARY_ROOT, openLibrary, type Library } from "./library.js";
 
 const say = (text: string): Beat => ({ kind: "say", text, action: "", find: "", role: "", query: "", value: "" });
@@ -107,6 +107,21 @@ test("a valid visual is taken at the first answer, with its beats and the time o
   assert.match(copy.prompts[0] ?? "", /<template name="flow">\n\{"name":"flow"/);
   assert.match(copy.prompts[0] ?? "", /<point number="2" template="flow" title="Limit">\n1\. say: Posting is now limited\./);
   assert.match(fillNote(result, [], 12), /^1 visual drawn in 12 s: point 2 \(flow, 3 steps\)\.$/);
+});
+
+test("a visual whose beats are in another language than the recap's goes back to the copy to be written in the recap's", async () => {
+  const presentation: Presentation = { points: [point("Limit", "flow")] };
+  const russian = entry(1, { beats: [say("Теперь публикация идей ограничена."), show(0, "Идея уходит на сервер."), say("Первые идеи проходят."), show(1, "Счётчик растёт."), show(2, "Четвёртая отклоняется."), say("Четвёртая идея за минуту отклоняется.")] });
+  const copy = new FakeCopy([answer(russian), answer(entry(1))]);
+  const result = await fillVisuals({ ask: copy.ask, library: await library(), wanted: wantedOf(presentation, 0), language: "English" });
+  assert.equal(result.asks, 2);
+  assert.match(copy.prompts[1] ?? "", /The beats are written in Russian, but this recap is in English\./);
+  assert.match(copy.prompts[1] ?? "", /Write all the prose in English: the beats and the labels, titles and notes in the picture\./);
+  assert.deepEqual(result.filled[0]?.beats, drawn);
+  const kept = new FakeCopy([answer(russian)]);
+  const asIs = await fillVisuals({ ask: kept.ask, library: await library(), wanted: wantedOf({ points: [point("Limit", "flow")] }, 0), language: "Russian" });
+  assert.equal(asIs.asks, 1);
+  assert.equal(asIs.filled.length, 1);
 });
 
 test("problems go back to the copy with the issue list, and a repaired visual is kept", async () => {
@@ -225,10 +240,11 @@ test("a point that names an unbuilt template gets the closest built one, and the
 test("the budget of visuals comes from RECAPP_MAX_VISUALS, twelve by default", () => {
   assert.equal(maxVisuals(undefined), MAX_VISUALS);
   assert.equal(MAX_VISUALS, 12);
-  assert.equal(maxVisuals("20"), 20);
-  assert.equal(maxVisuals("0"), 0);
-  assert.equal(maxVisuals("lots"), 12);
-  assert.equal(maxVisuals(" "), 12);
+  assert.equal(maxVisuals(null, "20"), 20);
+  assert.equal(maxVisuals("short", "5"), 5);
+  assert.equal(maxVisuals(null, "0"), 0);
+  assert.equal(maxVisuals(null, "lots"), 12);
+  assert.equal(maxVisuals(null, " "), 12);
 });
 
 test("a stand-in is the closest built template, then flow or table", () => {
@@ -253,6 +269,37 @@ test("a long stretch of narration over an unchanged picture and a late first ste
   assert.match(warned[0]?.message ?? "", /The first show beat is beat 4/);
   assert.match(warned[1]?.message ?? "", /Beats 5 to 5 are about 9 s of narration over a picture that does not change\./);
   assert.deepEqual(quietIssues([say("Hi."), show(0), say("x".repeat(60)), show(1), say("x".repeat(60))]), []);
+});
+
+test("a short recap gets one visual, and the others as many as a full one", () => {
+  assert.equal(maxVisuals("short"), SHORT_VISUALS);
+  assert.equal(SHORT_VISUALS, 1);
+  assert.equal(maxVisuals("full"), MAX_VISUALS);
+  assert.equal(maxVisuals(null), MAX_VISUALS);
+  assert.equal(maxVisuals(undefined), MAX_VISUALS);
+  const presentation: Presentation = { points: [point("A", "flow"), point("B", "flow"), point("C", "flow")] };
+  const { wanted, skipped } = selectWanted(presentation, [{ name: "flow", summary: "Systems" }], maxVisuals("short"));
+  assert.deepEqual(
+    wanted.map((item) => item.pointIndex),
+    [0],
+  );
+  assert.deepEqual(
+    skipped.map((item) => [item.pointIndex, item.reason]),
+    [
+      [1, "the show already has 1 visual"],
+      [2, "the show already has 1 visual"],
+    ],
+  );
+});
+
+test("asks for as many steps as the change has parts worth seeing move", async () => {
+  const file = await readFile(join(LIBRARY_ROOT, "catalog", "flow.json"), "utf8");
+  const presentation: Presentation = { points: [point("Limit", "flow", [say("First")])] };
+  const sized = fillPrompt(wantedOf(presentation, 0), new Map([["flow", file]]), null);
+  assert.doesNotMatch(sized, /three to seven steps/);
+  assert.match(sized, /as many steps as the change has parts worth seeing move, two or three for a small one and up to seven for a large one\./);
+  assert.equal(fillPrompt(wantedOf(presentation, 0), new Map([["flow", file]]), null, "full"), sized);
+  assert.match(fillPrompt(wantedOf(presentation, 0), new Map([["flow", file]]), null, "short"), /packet labels of at most 18, two or three steps\./);
 });
 
 test("the prompts carry the beats as written and the issues with their hints", async () => {
@@ -370,7 +417,7 @@ test("the fill prompt grows only by the figure request rule and the list of figu
   const presentation: Presentation = { points: [point("Limit", "flow", [say("First")])] };
   const figures = Array.from({ length: 50 }, (_, number) => ({ slug: `figure-${number}`, summary: `Figure number ${number}, ${"drawn with many words ".repeat(12)}` }));
   const plain = fillPrompt(wantedOf(presentation, 0), new Map([["flow", file]]), "Russian");
-  const listed = fillPrompt(wantedOf(presentation, 0), new Map([["flow", file]]), "Russian", figures);
+  const listed = fillPrompt(wantedOf(presentation, 0), new Map([["flow", file]]), "Russian", null, figures);
   assert.ok(plain.endsWith(` The labels, titles and notes in the pictures are prose too.\n\n${figureRequestRule([])}`));
   assert.ok(listed.endsWith(`\n\n${figureRequestRule(figures)}`));
   assert.equal(listed.length - plain.length, figureRequestRule(figures).length - figureRequestRule([]).length);

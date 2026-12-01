@@ -18,6 +18,7 @@ export interface AskOptions {
   tools?: string[];
   timeoutMs?: number;
   copyId?: string;
+  fork?: boolean;
   signal?: AbortSignal;
 }
 

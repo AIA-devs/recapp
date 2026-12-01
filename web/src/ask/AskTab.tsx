@@ -2,9 +2,10 @@ import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyn
 import { isGoOn } from "../../../src/conversation/goOn.js";
 import type { Question, QuestionAction } from "../../../src/ask/types.js";
 import { aheadOf, answering } from "../../../src/conversation/conversation.js";
-import { aboutOf, placeOf } from "../../../src/conversation/moment.js";
+import { insideOf, placeOf } from "../../../src/conversation/moment.js";
 import { DENIED } from "../../../src/conversation/readiness.js";
 import type { Show } from "../../../src/player/frame.js";
+import type { SelectedElement } from "../../../src/player/visual.js";
 import { answerPictureUrl } from "../api";
 import { Chip } from "../Chip";
 import { Icon } from "../Icon";
@@ -48,7 +49,13 @@ function pointTag(show: Show | null, pointIndex: number): string {
   return place.number === null ? place.title : `${place.number} · ${place.title}`;
 }
 
-function AskingAt() {
+interface Choices {
+  pointIndex: number;
+  selected: SelectedElement | null;
+  inside: string | null;
+}
+
+function useChoices(): Choices {
   const moment = useMoment();
   const controls = useShowControls();
   const pointIndex = moment?.frame.pointIndex ?? -1;
@@ -57,12 +64,18 @@ function AskingAt() {
   const selected = useSyncExternalStore(selection ? (listener) => selection.subscribe(listener) : noSubscription, selection ? () => selection.at(pointIndex) : nothing);
   const opened = useSyncExternalStore(place ? (listener) => place.subscribe(listener) : noSubscription, place ? () => place.at(pointIndex) : nothing);
   const shown = useShownLayout();
+  const seen = Boolean(moment?.frame.scene) && shown === "diagram";
+  return { pointIndex, selected: seen ? selected : null, inside: seen ? insideOf(opened) : null };
+}
+
+function AskingAt({ inside }: { inside: string | null }) {
+  const moment = useMoment();
+  const controls = useShowControls();
   if (!moment || !controls) return null;
-  const about = moment.frame.scene && shown === "diagram" ? aboutOf(selected, opened) : null;
   return (
     <span data-testid="asking-at">
       Asks at {clock(moment.frame.time)} · {pointName(controls.show, moment.frame.pointIndex)}
-      {about !== null && <span data-testid="asking-about"> · {about}</span>}
+      {inside !== null && <span data-testid="asking-inside"> · {inside}</span>}
     </span>
   );
 }
@@ -289,6 +302,7 @@ export function AskTab() {
   const value = useConversation();
   const controls = useShowControls();
   const questions = useQuestions();
+  const choices = useChoices();
   const { end, follow, unfollow } = useFollowNewest(questions.map((question) => `${question.status}:${question.answer.length}:${question.actions.length}`).join(","));
   const ask = value?.ask;
   const goOn = value?.goOn;
@@ -318,6 +332,8 @@ export function AskTab() {
   const show = controls?.show ?? null;
   const latestActed = [...questions].reverse().find((question) => question.actions.length > 0)?.id ?? null;
   const disabledReason = value.readiness.ready ? null : value.readiness.reason;
+  const selection = controls?.selection ?? null;
+  const subject = choices.selected && selection ? { label: choices.selected.label, remove: () => selection.clear(choices.pointIndex) } : null;
 
   return (
     <div className="ask" data-testid="ask" data-connection={value.connection}>
@@ -333,7 +349,7 @@ export function AskTab() {
       )}
       <div className="ask-dock" data-testid="ask-dock">
         <Notices />
-        <QuestionField send={send} begin={value.begin} cancel={value.cancel} disabledReason={disabledReason} context={<AskingAt />} />
+        <QuestionField send={send} begin={value.begin} cancel={value.cancel} disabledReason={disabledReason} subject={subject} context={<AskingAt inside={choices.inside} />} />
       </div>
       <Announcer />
       <div className="ask-end" ref={end} aria-hidden="true" />

@@ -59,6 +59,7 @@ export interface EmbedHost {
   wake(): void;
   putBack(): Promise<string | null>;
   key(press: ViewerPress): void;
+  outside(url: string): void;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -174,6 +175,7 @@ export class EmbeddedFrame {
     const base = running ? frameBase(status?.embed) : this.driver.base;
     if (origin !== null && !this.state.offered) this.set({ ...this.state, offered: true });
     const waking = running && !this.up;
+    const held = this.state.control ? this.state.place : null;
     const moved = this.driver.setOrigin(origin, base);
     if (moved) {
       this.loads++;
@@ -193,6 +195,7 @@ export class EmbeddedFrame {
         }
       }
     }
+    if (moved && up && this.state.control) this.loadAgain(held);
     this.pump();
   }
 
@@ -294,6 +297,24 @@ export class EmbeddedFrame {
       this.armWait();
     }
     this.pump();
+  }
+
+  signedIn(): void {
+    if (this.state.control) this.loadAgain(this.state.place);
+    else this.revive();
+  }
+
+  private loadAgain(place: string | null): void {
+    const ticket = ++this.loads;
+    this.dirty = true;
+    void this.driver.load(place ?? START_PLACE, LOAD_LIMIT_MS).then(
+      (page) => {
+        if (ticket === this.loads) this.set({ ...this.state, frame: "ready", place: page.place, note: null });
+      },
+      (error: unknown) => {
+        if (ticket === this.loads) this.giveUp(messageOf(error));
+      },
+    );
   }
 
   giveBack(): void {
@@ -653,6 +674,10 @@ export class EmbeddedFrame {
   }
 
   private readonly onEvent = (event: FrameEvent): void => {
+    if (event.kind === "outside") {
+      this.host.outside(event.url);
+      return;
+    }
     if (event.kind === "lost") {
       this.dirty = true;
       if (this.working) return;

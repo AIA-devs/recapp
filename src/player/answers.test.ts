@@ -176,6 +176,9 @@ test("the closing line waits on a black screen before it is said, and the rest o
   assert.deepEqual(signOf(outro, outro.start + OUTRO_LEAD_IN_MS - 1), { lead: "", named: false, caret: false }, "nothing is on the screen during the lead-in");
   assert.equal(signOf(outro, outro.start + OUTRO_LEAD_IN_MS)?.lead, "That\u2019s");
   assert.equal(leadIn(led), led, "a show already led is left alone");
+  const early = timeline.points[1]?.start ?? 0;
+  assert.equal(leadIn({ ...source, timeline: { ...timeline, prepared: early } }).timeline.prepared, early, "what is prepared before the outro stays where it is");
+  assert.equal(leadIn({ ...source, timeline: { ...timeline, prepared: timeline.duration } }).timeline.prepared, timeline.duration + OUTRO_LEAD_IN_MS);
   const asking = points.map((point, index) => (index === 1 ? { ...point, beats: point.beats.map((beat) => ({ ...beat, mic: true as const })) } : point));
   const kept = { ...source, presentation: { points: asking } };
   assert.equal(leadIn(kept), kept, "an outro that invites questions starts at once");

@@ -31,7 +31,7 @@ Type `/recapp` in that thread instead. You get a show: a voice walks you through
 You need Node 20 or newer and Claude Code. RECAPP is not on npm yet, so it is installed from this repository:
 
 ```sh
-git clone https://github.com/akireev13/recapp.git
+git clone https://github.com/AIA-devs/recapp.git
 cd recapp
 npm install
 npx playwright install --with-deps chromium
@@ -54,12 +54,17 @@ and open a new shell. `/recapp` works without it.
 1. In the Claude Code thread you want to look back on, type `/recapp`.
 2. Open the link the agent gives you, such as `http://localhost:4821/r/1a2b3c4d`.
 3. The page shows the preparation as it goes. A normal thread takes a couple of minutes; a long night of work can take ten or more.
-4. Press play.
+4. Press play. The show can be played as soon as its first point is ready, while the rest is still being prepared.
 
 Write something after `/recapp` to recap only part of the thread:
 
-- `/recapp https://github.com/you/app/pull/12 make a recap for this PR` covers only that pull request, with the thread as the context for why. RECAPP reads it with the GitHub CLI (`gh`, signed in). When the show needs the product on screen, RECAPP checks the pull request's code out into a folder of its own and starts it from there, so your checkout is not touched.
+- `/recapp https://github.com/you/app/pull/12 make a recap for this PR` covers only what that pull request changes, with the thread as the context for why, and words after the link narrow it further. RECAPP reads it from GitHub; for a private repository it needs `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth login`. The product starts from your project folder as it is. Up to five links can go in one recap.
+- `/recapp run https://github.com/you/app/pull/12 the new popover` does the same, but starts the product from that pull request's code: RECAPP checks it out into a folder of its own, so your checkout is not touched. Only one link can have `run` in front of it.
 - `/recapp only the microphone popover` covers only that feature or part of the work.
+
+The show is as long as the work: a one-line change takes well under a minute. `/recapp short` keeps any recap to about a minute, and `/recapp full` goes through every request, decision and check.
+
+When nothing after `/recapp` says what to cover (a length alone does not), the page lists what it found in the thread once it has read it: untick what to leave out and press Write the show. A second `/recapp` in the same thread starts with only what happened since the last recap ticked; Take the whole thread ticks the rest again. If you do not choose within a minute, or the page is not open, the recap goes on with what is ticked.
 
 Work with nothing to click, such as logic or an algorithm, is explained with diagrams, and nothing is started.
 
@@ -79,7 +84,7 @@ echo "your-key" > ~/.recapp/elevenlabs.key
 chmod 600 ~/.recapp/elevenlabs.key
 ```
 
-Reload the page and talk. Every sentence is recorded once and kept, so playing a show again costs nothing. For a recap made before the key was there, `recapp narrate <id>` adds the voice.
+Reload the page and talk. The microphone in the player bar listens all the time and says so under it; click it to mute it. Every sentence is recorded once and kept, so playing a show again costs nothing. For a recap made before the key was there, `recapp narrate <id>` adds the voice.
 
 Without a key everything else still works: the show plays with subtitles and you type your questions.
 
@@ -108,6 +113,9 @@ The browser lets a page use the microphone only on `localhost` or https. If RECA
 
 - Claude Code is the only agent supported for now. RECAPP sits above the agent, with an adapter for each, so others can follow.
 - The product in the show has to run in a browser, over http. Native and mobile apps are not supported.
+- A product behind a sign-in, with an identity provider or a login page of its own, is shown signed in: the recap page says when the product asks for one, you sign in once in a window of its own, and the show is recorded again, signed in. Anyone you give the recap's link with its key opens the live app signed in as you. See [the reference](docs/REFERENCE.md#products-behind-a-sign-in).
+- The live app is shown in its light colour scheme, the same as the recorded show, whatever your system uses.
+- A recap is in the language of the thread, the one most of your messages are written in, even when your `CLAUDE.md` asks the agent to answer in another; `recapp start --language <name>` picks another. See [the reference](docs/REFERENCE.md#how-it-works).
 - The voice is tuned for English.
 
 ## More

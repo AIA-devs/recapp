@@ -1,4 +1,5 @@
 import { isGoOn } from "../conversation/goOn.js";
+import { noiseLike } from "./noise.js";
 
 export type MicState = "starting" | "ready" | "blocked" | "insecure" | "unsupported" | "denied" | "missing" | "failed";
 export type ServiceState = "unknown" | "ready" | "off" | "unreachable";
@@ -15,6 +16,7 @@ export interface VoiceState {
   phase: Phase;
   turn: number;
   said: string;
+  held: string;
   questionId: string | null;
   note: string | null;
 }
@@ -64,6 +66,7 @@ export function initialVoice(preferences: { muted?: boolean } = {}): VoiceState 
     phase: "idle",
     turn: 0,
     said: "",
+    held: "",
     questionId: null,
     note: null,
   };
@@ -84,6 +87,15 @@ export function usable(state: VoiceState): boolean {
 
 export function listening(state: VoiceState): boolean {
   return usable(state) && !state.muted;
+}
+
+function asks(text: string): boolean {
+  return text !== "" && !isGoOn(text) && !noiseLike(text);
+}
+
+function nothingAsked(state: VoiceState, note: string): Step {
+  if (state.held !== "") return { state: { ...state, phase: "thinking", said: state.held, held: "" }, effects: [{ type: "ask", turn: state.turn, text: state.held }] };
+  return { state: { ...state, phase: "idle", note }, effects: [{ type: "backToShow", exact: true }] };
 }
 
 function settle(before: VoiceState, state: VoiceState): Step {
@@ -110,30 +122,33 @@ export function voiceStep(state: VoiceState, event: VoiceEvent): Step {
     case "typed": {
       const turn = state.turn + 1;
       return {
-        state: { ...state, phase: "thinking", turn, said: event.text.trim(), questionId: null, note: null },
+        state: { ...state, phase: "thinking", turn, said: event.text.trim(), held: "", questionId: null, note: null },
         effects: [{ type: "cancelResume" }, { type: "stopAnswer" }, { type: "leaveShow", turn }, { type: "ask", turn, text: event.text.trim() }],
       };
     }
     case "stagedStopped":
       if (state.phase !== "hearing" && state.phase !== "transcribing") return { state, effects: [] };
-      return { state: { ...state, phase: "idle", said: "", questionId: null, note: null }, effects: [] };
+      return { state: { ...state, phase: "idle", said: "", held: "", questionId: null, note: null }, effects: [] };
     case "speechDropped":
       if (state.phase !== "hearing") return { state, effects: [] };
-      return { state: { ...state, phase: "idle", note: TOO_SHORT }, effects: [{ type: "backToShow", exact: true }] };
+      return nothingAsked(state, TOO_SHORT);
     case "speechEnd":
       if (state.phase !== "hearing") return { state, effects: [] };
       return { state: { ...state, phase: "transcribing" }, effects: [{ type: "transcribe", turn: state.turn }] };
     case "transcript": {
       const text = event.text.trim();
-      if (event.turn !== state.turn) return { state, effects: text === "" || isGoOn(text) ? [] : [{ type: "ask", turn: event.turn, text }] };
+      if (event.turn !== state.turn) {
+        const undecided = event.turn < state.turn && (state.phase === "hearing" || state.phase === "transcribing");
+        return { state: undecided && asks(text) ? { ...state, held: text } : state, effects: [] };
+      }
       if (state.phase !== "transcribing") return { state, effects: [] };
-      if (text === "") return { state: { ...state, phase: "idle", note: NOTHING_HEARD }, effects: [{ type: "backToShow", exact: true }] };
-      if (isGoOn(text)) return { state: { ...state, phase: "idle", said: text }, effects: [{ type: "goOn" }] };
-      return { state: { ...state, phase: "thinking", said: text }, effects: [{ type: "ask", turn: event.turn, text }] };
+      if (isGoOn(text)) return { state: { ...state, phase: "idle", said: text, held: "" }, effects: [{ type: "goOn" }] };
+      if (asks(text)) return { state: { ...state, phase: "thinking", said: text, held: "" }, effects: [{ type: "ask", turn: event.turn, text }] };
+      return nothingAsked(state, NOTHING_HEARD);
     }
     case "transcribeFailed":
       if (event.turn !== state.turn || state.phase !== "transcribing") return { state, effects: [] };
-      return { state: { ...state, phase: "idle", note: event.reason }, effects: [] };
+      return { state: { ...state, phase: "idle", note: event.reason, held: "" }, effects: [] };
     case "asked":
       if (event.turn !== state.turn || state.phase !== "thinking") return { state, effects: [] };
       return { state: { ...state, questionId: event.id }, effects: [] };
@@ -151,7 +166,7 @@ export function voiceStep(state: VoiceState, event: VoiceEvent): Step {
     case "showPlaying":
     case "goingOn":
       if (state.phase === "hearing" || state.phase === "transcribing") return { state, effects: [{ type: "cancelResume" }] };
-      return { state: { ...state, phase: "idle", said: "", questionId: null, note: null }, effects: [{ type: "cancelResume" }, { type: event.type === "goingOn" ? "silence" : "stopAnswer" }] };
+      return { state: { ...state, phase: "idle", said: "", held: "", questionId: null, note: null }, effects: [{ type: "cancelResume" }, { type: event.type === "goingOn" ? "silence" : "stopAnswer" }] };
     case "stay":
       if (state.phase !== "answered") return { state, effects: [] };
       return { state: { ...state, phase: "idle" }, effects: [{ type: "cancelResume" }] };
@@ -268,6 +283,23 @@ export function micBadge(state: VoiceState, ready = true, activity: ActivityKind
   if (state.mic === "blocked") return { text: "Tap to listen", look: "off", problem: false };
   if (hint !== null && state.phase === "idle") return { text: hint, look: "listening", problem: false };
   return { text: "Listening", look: "listening", problem: false };
+}
+
+export type MicSignLook = "listening" | "muted" | "unavailable" | "off";
+
+export interface MicSign {
+  text: string;
+  look: MicSignLook;
+}
+
+export function micSign(state: VoiceState, ready = true): MicSign {
+  if (!ready) return { text: "Off", look: "off" };
+  if (serviceProblem(state.service)) return { text: "No voice", look: "unavailable" };
+  if (state.muted) return { text: "Muted", look: "muted" };
+  if (micProblem(state.mic)) return { text: "No mic", look: "unavailable" };
+  if (state.service === "unknown" || state.mic === "starting") return { text: "Opening…", look: "off" };
+  if (state.mic === "blocked") return { text: "Off", look: "off" };
+  return { text: "Listening", look: "listening" };
 }
 
 export type ConversationCaption = { kind: "hearing" | "said" | "answer" | "note"; text: string };

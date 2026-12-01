@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { optionalFlag, optionsFrom, overallStatus } from "./daemon.js";
+import { optionalFlag, optionalLength, optionsFrom, overallStatus } from "./daemon.js";
 import type { Recap, StageStatus } from "./recap.js";
 
 function recapWith(statuses: StageStatus[]): Recap {
@@ -42,6 +42,16 @@ test("the reset permission in a request is true, false or left out", () => {
   for (const value of ["true", 1, "", {}]) assert.throws(() => optionalFlag(value, "reset"), /"reset" must be true or false/);
 });
 
+test("the length of a recap is short, full or left out", () => {
+  assert.equal(optionalLength("short"), "short");
+  assert.equal(optionalLength("full"), "full");
+  assert.equal(optionalLength(undefined), null);
+  assert.equal(optionalLength(null), null);
+  assert.equal(optionalLength(""), null);
+  for (const value of ["long", "Short", 1, true, {}]) assert.throws(() => optionalLength(value), /"length" must be short or full/);
+  assert.throws(() => optionsFrom({ length: "medium" }), /"length" must be short or full/);
+});
+
 test("the reset permission comes from the request alone, whatever the local process has in its own environment", () => {
   const before = process.env.RECAPP_ALLOW_RESET;
   process.env.RECAPP_ALLOW_RESET = "1";
@@ -50,6 +60,9 @@ test("the reset permission comes from the request alone, whatever the local proc
     assert.deepEqual(optionsFrom({ reset: false }), { model: null, language: null, reset: false });
     assert.deepEqual(optionsFrom({ reset: true, language: "English" }), { model: null, language: "English", reset: true });
     assert.deepEqual(optionsFrom(null), { model: null, language: null, reset: false });
+    assert.deepEqual(optionsFrom({ length: "short" }), { model: null, language: null, reset: false, length: "short" });
+    assert.deepEqual(optionsFrom({ length: "full", model: "sonnet" }), { model: "sonnet", language: null, reset: false, length: "full" });
+    assert.deepEqual(optionsFrom({ length: null }), { model: null, language: null, reset: false });
   } finally {
     if (before === undefined) delete process.env.RECAPP_ALLOW_RESET;
     else process.env.RECAPP_ALLOW_RESET = before;

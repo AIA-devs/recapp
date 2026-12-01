@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { scopeLabel, type RecapView, type StageState } from "../../../src/recap.js";
-import { NOT_RUN, STAGE_STATUS, clock, runningFor, stageName, took } from "../format";
+import { NOT_RUN, STAGE_STATUS, clock, runningFor, stageName, stagesLabel, took } from "../format";
 import { Icon } from "../Icon";
 import { Sphere } from "../Sphere";
+import { ItemChoice, waitsForChoice } from "./ItemChoice";
 import "./preparation.css";
 
 function useNow(ticking: boolean): number {
@@ -25,9 +26,9 @@ function progress(recap: RecapView, now: number): string {
     const failed = recap.stages.findIndex((stage) => stage.status === "failed");
     return `Stopped at stage ${(failed === -1 ? lastIndex(recap.stages, "done") : failed) + 1} of ${total}`;
   }
-  const running = recap.stages.findIndex((stage) => stage.status === "running");
-  const current = Math.max(1, (running === -1 ? lastIndex(recap.stages, "done") : running) + 1);
-  return `Stage ${current} of ${total} · ${clock(now - Date.parse(recap.createdAt))}`;
+  const running = recap.stages.flatMap((stage, index) => (stage.status === "running" ? [index + 1] : []));
+  const current = running.length > 0 ? running : [Math.max(1, lastIndex(recap.stages, "done") + 1)];
+  return `${stagesLabel(current)} of ${total} · ${clock(now - Date.parse(recap.createdAt))}`;
 }
 
 function StageRow({ stage, failed, now }: { stage: StageState; failed: boolean; now: number }) {
@@ -84,13 +85,14 @@ export function Preparation({ recap, compact = false }: { recap: RecapView; comp
         <div className="prep-card">
           <div className="prep-head">
             <h2 className="prep-title">{failed ? "The recapp could not be prepared" : "Preparing the recapp"}</h2>
-            <p className="prep-lead">{failed ? "A stage failed. Its error is below." : "The show plays here as soon as it is ready. This page follows along by itself."}</p>
+            <p className="prep-lead">{failed ? "A stage failed. Its error is below." : "The show starts playing here as soon as its first part is ready, while the rest is prepared. This page follows along by itself."}</p>
             {focus !== null && (
               <p className="prep-focus" data-testid="recap-focus">
                 {focus}
               </p>
             )}
           </div>
+          {waitsForChoice(recap) && <ItemChoice key={recap.choice?.until} recap={recap} now={now} />}
           {stages}
           {!failed && (
             <div className="prep-foot">

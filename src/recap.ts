@@ -2,6 +2,7 @@ import type { RecapBridge } from "./voice/bridge.js";
 import type { RecapGuide } from "./voice/guide.js";
 import type { SessionRef, UserRequest } from "./agents/types.js";
 import type { ClipWord, Failure, Presentation, Snapshot, Timeline } from "./presentation.js";
+import type { SignIn } from "./signin.js";
 
 export type StageStatus = "pending" | "running" | "done" | "failed";
 
@@ -35,10 +36,19 @@ export interface Brief {
   risks: string[];
 }
 
+export type RecapLength = "short" | "full";
+
+export const RECAP_LENGTHS: readonly RecapLength[] = ["short", "full"];
+
+export function recapLength(value: unknown): RecapLength | null {
+  return RECAP_LENGTHS.find((length) => length === value) ?? null;
+}
+
 export interface RecapOptions {
   model: string | null;
   language: string | null;
   reset: boolean;
+  length?: RecapLength;
 }
 
 export interface Product {
@@ -65,12 +75,39 @@ export interface PullRequest {
 }
 
 export type RecapScope =
-  | { kind: "changes"; from: string; requests: string[] }
-  | { kind: "focus"; text: string; pr: PullRequest | null };
+  | { kind: "changes"; from: string; requests: string[]; language?: string | null }
+  | { kind: "focus"; text: string; prs: PullRequest[]; run: string | null }
+  | { kind: "items"; kept: string[]; left: string[]; since: boolean };
+
+export interface EarlierRecap {
+  id: string;
+  createdAt: string;
+}
+
+export interface Choice {
+  ticked: number[];
+  earlier: number[];
+  until: string;
+  done: boolean;
+}
+
+export function runPullRequest(scope: RecapScope | null | undefined): PullRequest | null {
+  if (!scope || scope.kind !== "focus" || scope.run === null) return null;
+  return scope.prs.find((pr) => pr.url === scope.run) ?? null;
+}
 
 export function scopeLabel(scope: RecapScope | null | undefined): string | null {
+  if (scope?.kind === "items") {
+    const count = `${scope.kept.length} of ${scope.kept.length + scope.left.length} items`;
+    return scope.since ? `Since the last recap: ${count}` : `Chosen: ${count}`;
+  }
   if (!scope || scope.kind !== "focus") return null;
-  if (scope.pr) return `Pull request #${scope.pr.number}${scope.pr.title ? `: ${scope.pr.title}` : ""}`;
+  const [only] = scope.prs;
+  if (only && scope.prs.length === 1) return `Pull request #${only.number}${only.title ? `: ${only.title}` : ""}`;
+  if (scope.prs.length > 1) {
+    const repos = new Set(scope.prs.map((pr) => `${pr.owner}/${pr.repo}`.toLowerCase()));
+    return `Pull requests ${scope.prs.map((pr) => (repos.size > 1 ? `${pr.owner}/${pr.repo}#${pr.number}` : `#${pr.number}`)).join(", ")}`;
+  }
   return `Focus: ${scope.text}`;
 }
 
@@ -99,6 +136,7 @@ export interface Recap {
   createdAt: string;
   session: SessionRef;
   options: RecapOptions;
+  language?: string | null;
   stages: StageState[];
   requests: UserRequest[];
   brief: Brief | null;
@@ -109,7 +147,10 @@ export interface Recap {
   failures: Failure[];
   timeline: Timeline | null;
   scope?: RecapScope | null;
+  earlier?: EarlierRecap | null;
+  choice?: Choice | null;
   workdir?: string | null;
+  signIn?: SignIn | null;
   narration?: Narration | null;
   bridge?: RecapBridge | null;
   guide?: RecapGuide | null;
@@ -125,7 +166,6 @@ export interface RecapSummary {
   agent: string;
   cwd: string;
   title: string | null;
-  /** What the recap was narrowed to, such as a pull request, or null for the whole thread. */
   focus: string | null;
   status: RecapStatus;
   durationMs: number | null;

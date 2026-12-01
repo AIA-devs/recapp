@@ -16,15 +16,21 @@ function keepInView(field: HTMLTextAreaElement): void {
   field.scrollIntoView({ block: "nearest" });
 }
 
+export interface QuestionSubject {
+  label: string;
+  remove: () => void;
+}
+
 export interface QuestionFieldProps {
   send: (text: string) => Promise<AskOutcome>;
   begin?: () => void;
   cancel?: () => void;
   disabledReason: string | null;
+  subject?: QuestionSubject | null;
   context: ReactNode;
 }
 
-export function QuestionField({ send, begin, cancel, disabledReason, context }: QuestionFieldProps) {
+export function QuestionField({ send, begin, cancel, disabledReason, subject = null, context }: QuestionFieldProps) {
   const controls = useShowControls();
   const field = useRef<HTMLTextAreaElement>(null);
   const release = useRef<(() => void) | null>(null);
@@ -33,7 +39,10 @@ export function QuestionField({ send, begin, cancel, disabledReason, context }: 
   const [error, setError] = useState<string | null>(null);
   const hintId = useId();
   const errorId = useId();
+  const subjectId = useId();
   const disabled = disabledReason !== null;
+  const attached = disabled ? null : subject;
+  const described = [attached ? subjectId : null, error ? errorId : null, hintId].filter((id) => id !== null).join(" ");
 
   useLayoutEffect(() => {
     if (field.current) fit(field.current);
@@ -124,6 +133,28 @@ export function QuestionField({ send, begin, cancel, disabledReason, context }: 
 
   return (
     <form className="ask-form" data-testid="ask-form" onSubmit={onSubmit} aria-busy={sending}>
+      {attached && (
+        <div className="chip ask-subject" data-tone="accent" data-testid="ask-subject">
+          <span className="ask-subject-text" id={subjectId} title={`About: ${attached.label}`}>
+            About: {attached.label}
+          </span>
+          <button
+            type="button"
+            className="ask-subject-remove"
+            data-testid="ask-subject-remove"
+            aria-label={`Do not ask about ${attached.label}`}
+            title="Do not ask about it"
+            onMouseDown={keepFocus}
+            onClick={(event) => {
+              const focused = document.activeElement === event.currentTarget;
+              attached.remove();
+              if (focused) field.current?.focus();
+            }}
+          >
+            <Icon name="close" />
+          </button>
+        </div>
+      )}
       <div className="ask-field-row">
         <textarea
           ref={field}
@@ -134,7 +165,7 @@ export function QuestionField({ send, begin, cancel, disabledReason, context }: 
           disabled={disabled}
           placeholder="Ask about this moment"
           aria-label="Your question"
-          aria-describedby={error ? `${errorId} ${hintId}` : hintId}
+          aria-describedby={described}
           aria-invalid={error !== null || undefined}
           enterKeyHint="send"
           onChange={(event) => {

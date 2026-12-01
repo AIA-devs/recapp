@@ -5,7 +5,7 @@ import { accessProblem, type Gate } from "./access.js";
 import { readPageAnswer, type FrameHost, type FrameRoom } from "./frames.js";
 import type { LiveStatus } from "./status.js";
 
-const ROUTE = /^\/api\/recaps\/([a-f0-9]{8})\/live(?:\/(wake|sleep|frame|keep|reset|paged))?$/;
+const ROUTE = /^\/api\/recaps\/([a-f0-9]{8})\/live(?:\/(wake|sleep|frame|keep|reset|paged|signin))?$/;
 const MAX_MESSAGE_BYTES = 64 * 1024;
 const MAX_PAGED_BYTES = 8 * 1024 * 1024;
 const HEARTBEAT_MS = 30_000;
@@ -17,6 +17,7 @@ export interface Watched {
   sleep(): Promise<LiveStatus>;
   keep(): LiveStatus;
   putBack(): Promise<string | null>;
+  signIn(): Promise<{ status: LiveStatus; declared: string | null }>;
   readonly frames: FrameRoom;
 }
 
@@ -85,6 +86,14 @@ async function answer(req: IncomingMessage, res: ServerResponse, sessions: Sessi
     const paged = readPageAnswer(parsed);
     if (!paged) return sendJson(res, 400, { error: "This is not an answer of the page" });
     return sendJson(res, 200, { taken: session.frames.answer(paged) });
+  }
+  if (action === "signin") {
+    const address = await session.signIn().catch((error: unknown) => {
+      sendJson(res, 409, { error: error instanceof Error ? error.message : String(error) });
+      return undefined;
+    });
+    if (address !== undefined) sendJson(res, 200, address);
+    return;
   }
   if (action === "reset") {
     const note = await session.putBack().catch((error: unknown) => {

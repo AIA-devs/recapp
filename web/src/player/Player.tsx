@@ -4,7 +4,7 @@ import type { RecapView } from "../../../src/recap.js";
 import { diagramOf, sceneOfPoint, shownLayout, stageSwitchTo, type StageChoice } from "../../../src/player/frame.js";
 import { chatAt, chatIntroOf, NO_CHAT } from "../../../src/player/chat.js";
 import { introAt, introOf, NO_INTRO, type IntroView } from "../../../src/player/intro.js";
-import { loadingView } from "../../../src/player/loading.js";
+import { loadingView, preparingNote } from "../../../src/player/loading.js";
 import { NO_OUTRO, OUTRO_HOLD_MS, outroAt, outroOf } from "../../../src/player/outro.js";
 import { marksOf, playablePoints } from "../../../src/player/timeline.js";
 import { answerView, dockMode } from "../../../src/player/answers.js";
@@ -14,6 +14,7 @@ import { useQuestions } from "../ask/ConversationProvider";
 import { projectName } from "../format";
 import { useLive } from "../live/LiveProvider";
 import { LiveStage } from "../live/LiveStage";
+import { SignInBanner } from "../live/SignInBanner";
 import { VoiceRow } from "../voice/MicButton";
 import { useSaidWords, useVoice } from "../voice/VoiceProvider";
 import { Captions, type CaptionLine } from "./Captions";
@@ -200,6 +201,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
 
   const { player, images } = controls;
   const { frame } = moment;
+  const preparing = state.preparing ? preparingNote(player.timeline, chapters) : null;
   const viewport = controls.show.timeline.viewport;
   const onLive = live?.view === "live";
   const asked = voice?.state.questionId ? (questions.find((question) => question.id === voice.state.questionId) ?? null) : null;
@@ -274,9 +276,10 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
                 {veil?.title ?? ""}
               </span>
             </div>
-            {state.status === "loading" && !onLive && <StageLoading images={images} recordings={controls.recordings} />}
+            {state.status === "loading" && !onLive && <StageLoading images={images} recordings={controls.recordings} preparing={preparing} />}
             {state.status !== "loading" && !ended && <TurnLayer hands={hands} onPage={layout === "browser"} />}
             {tag !== null && <StageTag text={tag} />}
+            <SignInBanner />
             <ShowWait show={controls.show} player={player} state={state} away={onLive} onDiagram={frame.layout === "diagram"} lifted={answers.length > 0} />
             {beatNow?.asked && !onLive && state.status === "playing" && dock === "hidden" && <AskedBubble text={beatNow.text} share={frame.progress} />}
             {beatNow?.card && !onLive && <ChangeCard text={beatNow.card} agent={chatIntro?.scene.agent ?? "the agent"} next={`Next: ${chatIntro?.scene.agent ?? "the agent"} makes it, and your next recap shows you the result.`} />}
@@ -328,6 +331,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
               last={chapters[chapters.length - 1]?.pointIndex === frame.pointIndex}
               images={images}
               recordings={controls.recordings}
+              preparing={preparing}
               onToggle={() => toggleShow.current()}
               lead={<BackToShowButton hidden={live?.reason != null || answering !== null || stagedNow} />}
             />

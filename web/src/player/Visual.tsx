@@ -147,6 +147,12 @@ export function VisualView({ scene, time, playing }: { scene: SceneFrame; time: 
           lastTime.current = null;
           stops.push(
             viz.on("select", (payload) => act(() => watched?.onSelection(selectionReportOf(payload)) ?? [])),
+            shared.selection.subscribe(() => {
+              if (shared.selection.at(pointIndex) !== null) return;
+              guarded(() => {
+                if ((selectionReportOf(viz.getSelection?.() ?? null)?.items.length ?? 0) > 0) viz.clearSelection?.();
+              });
+            }),
             viz.on("interact", (payload) => {
               controlsRef.current?.player.pause();
               engineRef.current?.dispatch({ type: "stay" });

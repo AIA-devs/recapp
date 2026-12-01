@@ -145,10 +145,19 @@ process.stdin.on("end", () => {
     assert.equal(schemaOf(seen[0]?.args ?? []), schemaOf(seen[1]?.args ?? []));
     assert.deepEqual(JSON.parse(schemaOf(seen[0]?.args ?? []) ?? "{}").required, ["answer"]);
     assert.deepEqual(seen[0]?.args.slice(1, 4), ["--resume", SESSION, "--fork-session"]);
-    assert.deepEqual(seen[1]?.args.slice(1, 3), ["--resume", "copy-7"]);
+    assert.deepEqual(seen[1]?.args.slice(1, 4), ["--resume", "copy-7", "--output-format"]);
     assert.ok(seen[0]?.input.startsWith(markPrompt("Give the beats.")) && seen[0].input.includes(JSON.stringify(schema)));
     assert.ok(seen[1]?.input.startsWith(markPrompt("RECAPP checked your answer")));
     assert.match(seen[1]?.input ?? "", /answer\.beats\[0\]\.text is missing/);
+
+    await writeFile(calls, "");
+    await claudeCode.ask<{ beats: unknown[] }>(session, "Give the beats.", schema, { copyId: "copy-7", fork: true });
+    const forked = (await readFile(calls, "utf8"))
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as { args: string[] });
+    assert.deepEqual(forked[0]?.args.slice(1, 4), ["--resume", "copy-7", "--fork-session"], "a question beside the others is asked of a copy of the copy");
+    assert.deepEqual(forked[1]?.args.slice(1, 4), ["--resume", "copy-7", "--output-format"], "its repair goes on in that copy, which the fake names copy-7 too");
   } finally {
     delete process.env.RECAPP_CLAUDE_BIN;
   }

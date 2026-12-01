@@ -1,8 +1,9 @@
 import { fromPerson } from "../agents/automatic.js";
 import type { UserRequest } from "../agents/types.js";
-import { BRIEF_SCHEMA, type Brief, type PullRequest, type RecapScope } from "../recap.js";
+import { BRIEF_SCHEMA, runPullRequest, type Brief, type PullRequest, type RecapScope } from "../recap.js";
+import { firstAfter } from "./choice.js";
 import type { Stage } from "./index.js";
-import { languageRule } from "./language.js";
+import { askedLanguage, languageNote, languageRule, rewritePrompt, threadLanguage, wrongLanguage } from "./language.js";
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 export const SHOWN_CHARACTERS = 300;
@@ -74,19 +75,29 @@ ${fenced(diff)}${cut}
 </pull_request>`;
 }
 
+export const RUN_FROM_PROJECT =
+  'RECAPP starts the product from the project folder as it is now, not from a pull request\'s own code, so a pull request\'s change can be seen there only if that folder already holds it. Show in the product only what can be seen there, and explain the rest with diagrams.';
+
+export function runFromPullRequest(pr: PullRequest): string {
+  return `To show the product, RECAPP starts it from a separate folder that holds the code of pull request #${pr.number}, with the project's installed dependencies linked in, so "start" and "url" are the same as for the project.`;
+}
+
 export function focusPart(scope: Extract<RecapScope, { kind: "focus" }>): string {
   const words = `<focus>\n${fenced(scope.text)}\n</focus>`;
-  if (scope.pr) {
-    const pr = scope.pr;
-    return `They asked for a recap of one pull request, not of the whole thread. When they started RECAPP they wrote:
+  const [only] = scope.prs;
+  if (only) {
+    const several = scope.prs.length > 1;
+    const which = several ? `pull requests ${scope.prs.map((pr) => `#${pr.number}`).join(", ")}` : `pull request #${only.number}`;
+    const run = runPullRequest(scope);
+    return `They asked for a recap of ${several ? "these pull requests" : "one pull request"}, not of the whole thread. When they started RECAPP they wrote:
 
 ${words}
 
-The pull request is #${pr.number}. Cover only what it changes: the items are the requests from this thread that it carries out, the decisions and risks are those inside it, and the demo shows only what it changed. The rest of the thread is context, for why things are the way they are: leave out work that is not in this pull request, even when it was done. If the pull request holds something this thread never mentions, recap it too and say that it did not come from this thread. Where their words above narrow it further, follow them. The title names the pull request.
+It covers ${which}. Cover only what ${several ? "they change" : "it changes"}: the items are the requests from this thread that ${several ? "they carry" : "it carries"} out, the decisions and risks are those inside ${several ? "them" : "it"}, and the demo shows only what ${several ? "they" : "it"} changed. The rest of the thread is context, for why things are the way they are: leave out work that is not in ${several ? "these pull requests" : "this pull request"}, even when it was done. If ${several ? "a pull request" : "the pull request"} holds something this thread never mentions, recap it too and say that it did not come from this thread. Where their words above narrow it further, follow them. The title names ${several ? "the pull requests" : "the pull request"}.
 
-${pullRequestBlock(pr)}
+${scope.prs.map(pullRequestBlock).join("\n\n")}
 
-To show the product, RECAPP starts it from a separate folder that holds the pull request's code, with the project's installed dependencies linked in, so "start" and "url" are the same as for the project. ${FOCUS_RUN}`;
+${run ? runFromPullRequest(run) : RUN_FROM_PROJECT} ${FOCUS_RUN}`;
   }
   return `They asked for a recap of only part of this thread, not of all of it. When they started RECAPP they wrote:
 
@@ -95,7 +106,11 @@ ${words}
 Cover only that part: the items, decisions, demo scenes, questions and risks are about it, and the title and summary name it. Leave the rest of the thread out, even what was done. Where their words could mean more than one thing, go by what in this thread they most likely point at. If nothing in the thread matches them, say so plainly in the summary. ${FOCUS_RUN}`;
 }
 
-export function prompt(requests: UserRequest[], language: string | null, scope: RecapScope | null = null): string {
+export function earlierPart(from: number): string {
+  return `An earlier recap of this thread was made before message [${from}]. Still write the items for the whole thread, one for each thing they asked before [${from}] too: they pick from your items what this recap covers, and only those from [${from}] on are picked unless they take the rest. So keep the two apart: no item joins a message from before [${from}] with one from [${from}] on.`;
+}
+
+export function prompt(requests: UserRequest[], language: string | null, scope: RecapScope | null = null, from: number | null = null): string {
   const focus = scope?.kind === "focus" ? scope : null;
   const changes = scope?.kind === "changes" ? scope : null;
   const opening = changes
@@ -110,19 +125,31 @@ ${opening}
 
 <user_messages>
 ${list}
-</user_messages>${changes ? "" : `\n\nMost of these the person wrote. But a thread driven by tools also gets user turns that nobody typed: a notification that a delegated task or a background job finished, a prompt that a scheduler or a loop posts on a timer (such as "Scheduled check, every 30 minutes"), an update from CI or on a pull request, a handoff or a report from another agent, or a message RECAPP itself sent. Put the numbers of those in "notWrittenByPerson", leave them out of "sourceMessages" and "shows", and write no item for them: the recap is about what the person asked for. What such turns made happen is still work done in this thread. A message the person could have typed themselves is theirs.`}${focus ? `\n\n${focusPart(focus)}` : ""}
+</user_messages>${changes ? "" : `\n\nMost of these the person wrote. But a thread driven by tools also gets user turns that nobody typed: a notification that a delegated task or a background job finished, a prompt that a scheduler or a loop posts on a timer (such as "Scheduled check, every 30 minutes"), an update from CI or on a pull request, a handoff or a report from another agent, or a message RECAPP itself sent. Put the numbers of those in "notWrittenByPerson", leave them out of "sourceMessages" and "shows", and write no item for them: the recap is about what the person asked for. What such turns made happen is still work done in this thread. A message the person could have typed themselves is theirs.`}${focus ? `\n\n${focusPart(focus)}` : ""}${from !== null ? `\n\n${earlierPart(from)}` : ""}
 
 Fill in the recap from what happened in this thread:
 
 - title and summary: a short name for the work and two or three sentences on where it stands.
 - items: one entry per thing they asked for. "request" says it in plain words. "status" is done, done_differently, partly_done, not_done or not_verified. "result" says what exists now, in words a non-developer can follow. "evidence" says how it was checked (a test run, opening the page, reading the output) or says plainly that it was not checked.
-- decisions: choices that were made without asking them, each with the reason. These are what they most need to hear about.
-- run: how RECAPP starts the product to record the show. "start" is one shell command that RECAPP runs with bash in the project folder: it starts the product and stays in the foreground until it is stopped, and it must not install, reset, migrate or delete anything. "url" is the address that command serves, starting with http://localhost. "portEnv" is the name of the environment variable that sets the product's port, such as PORT, or an empty string when the port cannot be set that way. When there is one, "url" carries the port the product uses when that variable is not set, RECAPP picks a free port and sets the variable, and "start" leaves the port out. "reset" is one shell command, run in the project folder, that puts the product's data back to a known starting state, so the show starts from the same data every time. RECAPP runs it by itself, with nobody watching, each time it shows the product, and only when the person allowed that. So give it only when all of this holds: the project already has the command for exactly this purpose, for example an npm script that restores seed data; it runs without asking for anything, no prompt, no confirmation, no password; and it touches only the product's own data on this machine, such as a local file or a local development database, never a shared, staging, production or remote database and never anything outside the project. If any of that is not certain, leave "reset" an empty string. Never make a command up, never combine or adapt commands for it, and never put it into "start". "install" and "notes" are for the person only: what to install first, and anything else worth knowing. Use kind "none" and empty strings when there is nothing to run.
+- decisions: choices that were made without asking them and that matter to them, each with the reason. These are what they most need to hear about. Leave out choices too small to matter: a small change may have none.
+- run: how RECAPP starts the product to record the show. "start" is one shell command that RECAPP runs with bash in the project folder: it starts the product and stays in the foreground until it is stopped, and it must not install, reset, migrate or delete anything. "url" is the address that command serves, starting with http://localhost. "portEnv" is the name of the environment variable that sets the product's port, such as PORT, or an empty string when the port cannot be set that way. When there is one, "url" carries the port the product uses when that variable is not set, RECAPP picks a free port and sets the variable, and "start" leaves the port out. "reset" is one shell command, run in the project folder, that puts the product's data back to a known starting state, so the show starts from the same data every time. RECAPP runs it by itself, with nobody watching, each time it shows the product, and only when the person allowed that. So give it only when all of this holds: the project already has the command for exactly this purpose, for example an npm script that restores seed data; it runs without asking for anything, no prompt, no confirmation, no password; and it touches only the product's own data on this machine, such as a local file or a local development database, never a shared, staging, production or remote database and never anything outside the project. If any of that is not certain, leave "reset" an empty string. Never make a command up, never combine or adapt commands for it, and never put it into "start". "install" and "notes" are for the person only: what to install first, and anything else worth knowing. The run is about the product alone: a tool that ran beside it in this thread, such as Storybook, a test runner or a debugger, is not part of it, so leave its command out of "start" and its port out of "url" and "notes". Use kind "none" and empty strings when there is nothing to run.
 - demo: the scenes worth showing, in order. Each has the steps a person would take in the product and, in "shows", the numbers of the messages it answers.
 - questions: what they are likely to ask after seeing this, each with the answer you would give.
 - risks: what may be broken, unfinished or surprising.
 
 ${languageRule(language)} Be exact about what was not done or not checked: a recap that hides it is useless to them. You can read files in the project to confirm details. Do not change anything.`;
+}
+
+export function briefProse(brief: Partial<Brief>): string[] {
+  return [
+    brief.title ?? "",
+    brief.summary ?? "",
+    ...(brief.items ?? []).flatMap((item) => [item.request, item.result, item.evidence]),
+    ...(brief.decisions ?? []).flatMap((decision) => [decision.decision, decision.reason]),
+    ...(brief.demo ?? []).flatMap((scene) => [scene.title, ...scene.steps]),
+    ...(brief.questions ?? []).flatMap((question) => [question.question, question.answer]),
+    ...(brief.risks ?? []),
+  ];
 }
 
 export function onlyPerson(brief: Brief, dropped: readonly number[]): Brief {
@@ -154,11 +181,20 @@ export const brief: Stage = {
     const turns = changes ? changes.requests.map((text, index) => ({ index: index + 1, text, timestamp: null })) : await adapter.userRequests(recap.session);
     if (turns.length === 0) throw new Error("No requests from the user were found in this thread");
 
-    await context.note(`Copying the thread and reading it: ${plural(turns.length, "message", "messages")} from the user. A long thread takes ten minutes or more.`);
-    const answer = await adapter.ask<BriefAnswer>(recap.session, prompt(turns, recap.options.language, scope), changes ? BRIEF_SCHEMA : BRIEF_ANSWER_SCHEMA, {
-      model: recap.options.model ?? undefined,
-      signal: context.signal,
-    });
+    recap.language = askedLanguage(recap) ?? threadLanguage(turns.map((turn) => turn.text)) ?? changes?.language ?? null;
+    const language = recap.language;
+    await context.note(`Copying the thread and reading it: ${plural(turns.length, "message", "messages")} from the user, ${languageNote(recap)}. A long thread takes ten minutes or more.`);
+    const from = !scope && recap.earlier ? firstAfter(turns, recap.earlier.createdAt) : null;
+    const schema = changes ? BRIEF_SCHEMA : BRIEF_ANSWER_SCHEMA;
+    const model = recap.options.model ?? undefined;
+    let answer = await adapter.ask<BriefAnswer>(recap.session, prompt(turns, language, scope, from), schema, { model, signal: context.signal });
+    let took = answer.durationMs;
+    const wrote = wrongLanguage(language, briefProse(answer.data));
+    if (language && wrote) {
+      await context.note(`The copy wrote the brief in ${wrote}, so it is asked to write it again in ${language}`);
+      answer = await adapter.ask<BriefAnswer>(recap.session, rewritePrompt(language, wrote), schema, { copyId: answer.copyId, model, signal: context.signal });
+      took += answer.durationMs;
+    }
     const { notWrittenByPerson, ...written } = answer.data;
     const person = fromPerson(turns, !changes && Array.isArray(notWrittenByPerson) ? notWrittenByPerson : []);
     recap.requests = person.kept;
@@ -166,6 +202,6 @@ export const brief: Stage = {
     recap.copyId = answer.copyId;
     const left = person.dropped.length > 0 ? `, ${plural(person.dropped.length, "message", "messages")} that the person did not write left out` : "";
     const ignored = person.ignored ? ", the copy said no message was the person's, so all are kept" : "";
-    await context.note(`Read in ${Math.round(answer.durationMs / 1000)} s: ${plural(person.kept.length, "message", "messages")} from the person${left}${ignored}`);
+    await context.note(`Read in ${Math.round(took / 1000)} s: ${plural(person.kept.length, "message", "messages")} from the person${left}${ignored}; ${languageNote(recap)}`);
   },
 };

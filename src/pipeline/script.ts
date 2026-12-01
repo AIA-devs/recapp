@@ -1,15 +1,15 @@
+import { figureRequestsDir } from "../config.js";
 import { recordFigureRequests } from "../figures/collect.js";
 import { indexSummary, type FigureHint } from "../figures/figure-index.js";
 import { requestsOf } from "../figures/request.js";
 import { figureRequestRule } from "../figures/rule.js";
-import { figureRequestsDir } from "../config.js";
-import { SHOW_SCHEMA, type Beat, type Presentation, type ShowAnswer } from "../presentation.js";
-import type { Brief, RecapScope } from "../recap.js";
+import { SHOW_SCHEMA, type Beat, type Point, type Presentation, type ShowAnswer } from "../presentation.js";
+import type { Brief, RecapLength, RecapScope } from "../recap.js";
 import { handsFrom } from "../turns.js";
 import { maxVisuals, normalBeat, templateList } from "../visuals/fill.js";
 import { openLibrary, type CatalogEntry } from "../visuals/library.js";
 import type { Stage } from "./index.js";
-import { languageRule } from "./language.js";
+import { languageOf, languageRule, rewritePrompt, wrongLanguage } from "./language.js";
 import { MAX_NARRATION_CHARACTERS } from "./narration.js";
 
 type Run = Brief["run"];
@@ -31,10 +31,10 @@ const DO = `- A "do" beat is one action in the browser. Its "text" is said aloud
   - action "press": "value" is the key, such as Enter.
   Leave the fields a beat does not use as empty strings.`;
 
-const DIAGRAMS = `For work that has nothing to click, such as server logic, data or infrastructure, set "visual" to a mermaid diagram of how it works with a one-line caption, and explain it with say beats. Otherwise set the visual kind to "none" with empty strings. Leave "template" as an empty string.`;
+const DIAGRAMS = `For work that has nothing to click and takes more than a sentence or two to explain, such as server logic, data or infrastructure, set "visual" to a mermaid diagram of how it works with a one-line caption, and explain it with say beats. Otherwise set the visual kind to "none" with empty strings. Leave "template" as an empty string.`;
 
-function animated(templates: CatalogEntry[]): string {
-  return `RECAPP plays an animated visual for what has nothing to click, such as server logic, an algorithm, a limit or a check, stored data, numbers before and after, or how a request travels through the system. A visual is the default: every point that has no "do" beats gets one, unless it is a pure transition of one short sentence. A point with "do" beats keeps the page, and gets a visual beside it only where the logic behind the page is what the point is about. At most ${maxVisuals()} in the show. Put the name of a template from this list in "template":
+function animated(templates: CatalogEntry[], length: RecapLength | null): string {
+  return `RECAPP plays an animated visual for what has nothing to click, such as server logic, an algorithm, a limit or a check, stored data, numbers before and after, or how a request travels through the system. A visual is the default: every point that has no "do" beats gets one, unless it is a pure transition of one short sentence. A point with "do" beats keeps the page, and gets a visual beside it only where the logic behind the page is what the point is about. At most ${maxVisuals(length)} in the show. Put the name of a template from this list in "template":
 
 <templates>
 ${templateList(templates)}
@@ -45,8 +45,8 @@ One point tells one mechanism, so that its picture can show that mechanism: when
 You fill the visual in right after the show, with the full description of the template in front of you, and then place its steps between the beats, each with a short sentence said while it plays. For now tell such a point with say beats that make sense with or without a picture, and set its "visual" to a mermaid diagram of the same thing with a one-line caption: the diagram is shown only if the animated visual cannot be drawn. Leave "template" as an empty string on a point without a visual, and set its visual kind to "none" with empty strings.`;
 }
 
-function screen(mode: ShowMode, run: Run | null | undefined, templates: CatalogEntry[]): string {
-  const visuals = templates.length > 0 ? animated(templates) : DIAGRAMS;
+function screen(mode: ShowMode, run: Run | null | undefined, templates: CatalogEntry[], length: RecapLength | null): string {
+  const visuals = templates.length > 0 ? animated(templates, length) : DIAGRAMS;
   const where = run ? `The brief says the product is of kind "${run.kind}"${run.url ? ` and runs at ${run.url}` : ""}.` : "There is no brief to say how the product runs.";
   if (mode === "browser") {
     return `${where} RECAPP starts it, and the "do" beats run in a real browser against it, so name the elements exactly as they are in the code, which you can read. Put the product on screen from the start: the first point opens it with a goto as its very first beat, or right after one short opening sentence. From then on the screen shows the product's latest state, so whenever a point talks about something that can be seen, show it instead of describing it over a still screen. Later points continue on the page the previous one left.
@@ -99,21 +99,53 @@ export function writtenShow(answer: ShowAnswer): Presentation {
   };
 }
 
+export function showProse(points: readonly Pick<Point, "title" | "beats" | "visual">[]): string[] {
+  return points.flatMap((point) => [point.title, ...point.beats.map((beat) => beat.text), point.visual?.caption ?? ""]);
+}
+
 export const CHANGES_SHOW = "This show covers only the changes in the brief, which they asked for while watching an earlier recap. Open the product where each change can be seen and show it as it is now. Do not go through the rest of the thread again.";
 
 export const FOCUS_SHOW =
   "This show covers only what the brief covers: the part of the thread they asked to see, not the whole of it. Show that and nothing else, and do not go through the rest of the thread.";
 
 export const PR_SHOW =
-  "This show covers only the pull request in the brief. Show what it changes, as it behaves with the pull request's code, and do not go through the rest of the thread.";
+  "This show covers only the pull requests in the brief. Show what they change, as it behaves with the code the product runs from, and do not go through the rest of the thread.";
+
+export function itemsShow(scope: Extract<RecapScope, { kind: "items" }>): string {
+  const list = (items: string[]) => items.map((item) => `- ${item}`).join("\n");
+  const before = scope.since ? ", which an earlier recap of this thread already showed" : "";
+  return `They chose what this show covers. Show only these items of the brief:
+${list(scope.kept)}
+
+Leave these out, even though they are in the brief${before}:
+${list(scope.left)}
+
+Do not show them or go through them: mention one only where what you show cannot be followed without it, and bring up decisions, questions and risks only where they belong to what you show.`;
+}
 
 export function scopeShow(scope: RecapScope | null | undefined): string {
   if (!scope) return "";
   if (scope.kind === "changes") return CHANGES_SHOW;
-  return scope.pr ? PR_SHOW : FOCUS_SHOW;
+  if (scope.kind === "items") return itemsShow(scope);
+  return scope.prs.length > 0 ? PR_SHOW : FOCUS_SHOW;
 }
 
-export function prompt(language: string | null, run: Run | null | undefined, scope: RecapScope | null = null, templates: CatalogEntry[] = [], figures: FigureHint[] = []): string {
+export const SIZED =
+  "Size the show to the work, never to a set number of points. It is spoken at about 1,000 characters a minute. A small change, such as a word, a line, a label or one fix, is one point said in well under a minute, at most about 500 characters, with no visual. A feature or a few related changes takes two to four points. Only a long piece of work with many requests takes more, up to seven. Within that, give each thing the time it is worth: what they can see on the screen needs a sentence, not an explanation, and a beat that does not earn its place goes.";
+
+export const SHORT =
+  "They asked for a short recap. Keep the whole show to about a minute, at most about 1,000 characters, in one to three points, however large the work, and shorter when the work is small. Say what they have now, what differs from what they asked and what is still open or unchecked, a sentence each, and leave out how it was built.";
+
+export const FULL =
+  "They asked for a full recap. Go through every thing they asked for, every decision made without them and how each thing was checked, in up to seven points, and take the time that needs. Do not stretch a small change to fill it: it stays a point or two.";
+
+export function sizeRule(length: RecapLength | null | undefined): string {
+  if (length === "short") return SHORT;
+  if (length === "full") return FULL;
+  return SIZED;
+}
+
+export function prompt(language: string | null, run: Run | null | undefined, scope: RecapScope | null = null, templates: CatalogEntry[] = [], length: RecapLength | null = null, figures: FigureHint[] = []): string {
   const narrowed = scopeShow(scope);
   const mode = showMode(run);
   const intro =
@@ -123,11 +155,11 @@ export function prompt(language: string | null, run: Run | null | undefined, sco
   const opening = mode === "browser" ? "Open with where things stand, with the product already on screen: what works and what does not." : "Open with where things stand: what works and what does not.";
   return `Now prepare the show. ${intro} They can stop you at any point to ask a question.${narrowed ? `\n\n${narrowed}` : ""}
 
-Split it into points, the few places worth stopping at. Each point is a list of beats in the order they happen:
+Split it into points, the places worth stopping at, as few as the work needs. Each point is a list of beats in the order they happen:
 
 ${mode === "diagrams" ? `${SAY}\n  Every beat is a "say" beat: leave "action", "find", "role", "query" and "value" as empty strings.` : `${SAY}\n${DO}`}
 
-${screen(mode, run, templates)}
+${screen(mode, run, templates, length)}
 
 Set "step" to 0 on every beat and leave "visuals" as an empty list: both are for a later step.
 
@@ -135,8 +167,9 @@ How to tell it:
 - You did this work and you are showing it to them: speak as the one who built the product and knows it, never as if you were seeing it for the first time or only now finding out how it looks.
 - ${opening}
 - Then show each thing they asked for, as it behaves now. In "relatesTo", give the numbers of their messages that the point answers.
-- Show what was decided without them and anything that differs from what they asked. Do not skip what is unfinished or unchecked: say it where that thing is shown or among what is still open, as a fact about how you checked it, such as "I checked this with requests to the server, not by clicking through the page".
-- Keep it short: three to seven points, or up to ten when a part of the story is split into one point per mechanism, and no beat that does not earn its place. Everything in say and do beats is spoken, at most ${MAX_NARRATION_CHARACTERS.toLocaleString("en-US")} characters for the whole show; what goes beyond that plays without voice.
+- Show what was decided without them that matters to them and anything that differs from what they asked. Do not skip what is unfinished or unchecked: say it where that thing is shown or among what is still open, as a fact about how you checked it, such as "I checked this with requests to the server, not by clicking through the page".
+- ${sizeRule(length)}${length === "short" ? "" : " A part of the story split into one point per mechanism may take the show up to ten points."}
+- Everything in say and do beats is spoken, at most ${MAX_NARRATION_CHARACTERS.toLocaleString("en-US")} characters for the whole show; what goes beyond that plays without voice.
 
 ${languageRule(language)}
 
@@ -145,6 +178,7 @@ ${figureRequestRule(figures)}`;
 
 export const script: Stage = {
   name: "script",
+  after: ["brief", "choice"],
 
   async run(context) {
     const { recap, adapter } = context;
@@ -152,22 +186,31 @@ export const script: Stage = {
     await context.note("The copy is writing the show");
     const library = await openLibrary().catch(() => null);
     const templates = library?.templates ?? [];
+    const language = languageOf(recap);
     const figures = await indexSummary(figureRequestsDir());
-    const answer = await adapter.ask<ShowAnswer>(recap.session, prompt(recap.options.language, recap.brief?.run, recap.scope ?? null, templates, figures), SHOW_SCHEMA, {
-      copyId: recap.copyId,
-      model: recap.options.model ?? undefined,
-      signal: context.signal,
-    });
+    const copyId = recap.copyId;
+    const write = (text: string) => adapter.ask<ShowAnswer>(recap.session, text, SHOW_SCHEMA, { copyId, model: recap.options.model ?? undefined, signal: context.signal });
+    let answer = await write(prompt(language, recap.brief?.run, recap.scope ?? null, templates, recap.options.length ?? null, figures));
+    const requests = requestsOf(answer.data);
+    let took = answer.durationMs;
+    const wrote = wrongLanguage(language, showProse(answer.data.points));
+    if (language && wrote) {
+      await context.note(`The copy wrote the show in ${wrote}, so it is asked to write it again in ${language}`);
+      answer = await write(rewritePrompt(language, wrote));
+      took += answer.durationMs;
+      requests.push(...requestsOf(answer.data));
+    }
     const show = writtenShow(answer.data);
     const dropped = showMode(recap.brief?.run) === "diagrams" ? withoutBrowserBeats(show) : 0;
     if (show.points.length === 0) throw new Error("The copy returned a show with no points");
     recap.presentation = show;
+    context.runtime.progress.showWritten();
     const beats = show.points.reduce((total, point) => total + point.beats.length, 0);
     const removed = dropped > 0 ? `, ${dropped} browser steps left out because there is nothing to open` : "";
     const asked = show.points.filter((point) => point.template !== "").length;
     const visuals = asked > 0 ? `, ${asked === 1 ? "1 point asks" : `${asked} points ask`} for a visual` : "";
-    const requested = await recordFigureRequests(requestsOf(answer.data), recap.id, (context.runtime.figures ??= new Set()));
+    const requested = await recordFigureRequests(requests, recap.id, (context.runtime.figures ??= new Set()));
     const figureNote = requested === "" ? "" : `, ${requested}`;
-    await context.note(`${show.points.length} points, ${beats} beats, written in ${Math.round(answer.durationMs / 1000)} s${removed}${visuals}${figureNote}`);
+    await context.note(`${show.points.length} points, ${beats} beats, written in ${Math.round(took / 1000)} s${removed}${visuals}${figureNote}`);
   },
 };

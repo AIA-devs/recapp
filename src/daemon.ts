@@ -14,10 +14,11 @@ import { changeRoutes } from "./changes/index.js";
 import type { SessionRef } from "./agents/types.js";
 import { appendLog, LOG_FILE, logLines } from "./debug/narration-log.js";
 import { daemonHost, daemonPort, embedOrigins, pageFramers, publicBaseUrl, recappHome, VERSION } from "./config.js";
-import { closeAllLive, registerLiveRoutes } from "./live/index.js";
-import { runPipeline, stages } from "./pipeline/index.js";
+import { closeAllLive, registerLiveRoutes, sleepLive } from "./live/index.js";
+import { ChoiceRefused, choose, earlierRecap, viewed } from "./pipeline/choice.js";
+import { RECORDING_STAGES, runPipeline, stages, startOver } from "./pipeline/index.js";
 import { narrationRoutes } from "./pipeline/narration-route.js";
-import type { Recap, RecapOptions, RecapScope, RecapStatus, RecapSummary, RecapView } from "./recap.js";
+import { RECAP_LENGTHS, recapLength, type Recap, type RecapLength, type RecapOptions, type RecapScope, type RecapStatus, type RecapSummary, type RecapView } from "./recap.js";
 import { focusScopeFrom, scopeLabel } from "./pr.js";
 import { closeAllRecorders } from "./recorder.js";
 import { RecapStore } from "./store.js";
@@ -27,6 +28,7 @@ import { bundlePath } from "./visuals/library.js";
 import { libraryFile, WEB_ROOT, WebAppMissing, webFile } from "./webapp.js";
 
 const MAX_BODY_BYTES = 64 * 1024;
+export const MAX_START_BODY_BYTES = 1024 * 1024;
 const SHUTDOWN_LIMIT_MS = 15_000;
 const SESSION_ID = /^[A-Za-z0-9_-]{8,80}$/;
 
@@ -49,7 +51,7 @@ function requireLocal(req: IncomingMessage, access: Access): void {
   if (!verdict.allowed) throw new HttpError(verdict.status, verdict.message);
 }
 
-async function readJson(req: IncomingMessage): Promise<unknown> {
+async function readJson(req: IncomingMessage, limit = MAX_BODY_BYTES): Promise<unknown> {
   if (!(req.headers["content-type"] ?? "").startsWith("application/json")) {
     throw new HttpError(415, "Send the request as application/json");
   }
@@ -58,7 +60,7 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
   for await (const chunk of req) {
     const buffer = chunk as Buffer;
     size += buffer.length;
-    if (size > MAX_BODY_BYTES) throw new HttpError(413, "The request is too large");
+    if (size > limit) throw new HttpError(413, "The request is too large");
     chunks.push(buffer);
   }
   try {
@@ -75,12 +77,21 @@ function optionalString(value: unknown, name: string): string | null {
 }
 
 export function optionsFrom(body: unknown): RecapOptions {
-  const asked = (body ?? {}) as { model?: unknown; language?: unknown; reset?: unknown };
+  const asked = (body ?? {}) as { model?: unknown; language?: unknown; reset?: unknown; length?: unknown };
+  const length = optionalLength(asked.length);
   return {
     model: optionalString(asked.model, "model"),
     language: optionalString(asked.language, "language"),
     reset: optionalFlag(asked.reset, "reset"),
+    ...(length ? { length } : {}),
   };
+}
+
+export function optionalLength(value: unknown): RecapLength | null {
+  if (value === undefined || value === null || value === "") return null;
+  const length = recapLength(value);
+  if (!length) throw new HttpError(400, `"length" must be ${RECAP_LENGTHS.join(" or ")}`);
+  return length;
 }
 
 export function optionalFlag(value: unknown, name: string): boolean {
@@ -179,6 +190,7 @@ export async function serve(): Promise<void> {
       stages.map((stage) => stage.name),
     );
     if (scope) recap.scope = scope;
+    else recap.earlier = earlierRecap(store.list(), recap);
     await store.save(recap);
     preparing.add(recap.id);
     const controller = new AbortController();
@@ -208,7 +220,7 @@ export async function serve(): Promise<void> {
 
     if (method === "POST" && path === "/api/recaps") {
       requireLocal(req, access);
-      const body = await readJson(req);
+      const body = await readJson(req, MAX_START_BODY_BYTES);
       const session = await sessionFrom(body);
       const options = optionsFrom(body);
       const recap = await begin(session, options, scopeFrom(body));
@@ -250,12 +262,52 @@ export async function serve(): Promise<void> {
       return sendJson(res, 200, await appendLog(join(recappHome(), LOG_FILE), lines));
     }
 
+    const choiceMatch = /^\/api\/recaps\/([a-f0-9]{8})\/choice$/.exec(path);
+    if (method === "POST" && choiceMatch) {
+      const recap = store.get(choiceMatch[1] ?? "");
+      if (!recap) throw new HttpError(404, "No such recap");
+      const body = await readJson(req);
+      if (!preparing.has(recap.id)) throw new HttpError(409, "The recap is not waiting for a choice now");
+      try {
+        const choice = choose(recap, body);
+        await store.save(recap);
+        return sendJson(res, 200, choice);
+      } catch (error) {
+        if (error instanceof ChoiceRefused) throw new HttpError(error.status, error.message);
+        throw error;
+      }
+    }
+
     const recapMatch = /^\/api\/recaps\/([a-f0-9]{8})$/.exec(path);
     if (method === "GET" && recapMatch) {
       const recap = store.get(recapMatch[1] ?? "");
       if (!recap) throw new HttpError(404, "No such recap");
+      if (url.searchParams.has("watching")) viewed(recap.id);
       const view: RecapView = { ...recap, status: overallStatus(recap, preparing.has(recap.id)) };
       return sendJson(res, 200, view);
+    }
+
+    const recordMatch = /^\/api\/recaps\/([a-f0-9]{8})\/record$/.exec(path);
+    if (method === "POST" && recordMatch) {
+      await readJson(req);
+      const recap = store.get(recordMatch[1] ?? "");
+      if (!recap) throw new HttpError(404, "No such recap");
+      const adapter = adapterFor(recap.session.agent);
+      if (!adapter) throw new HttpError(400, "Unknown agent");
+      if (preparing.has(recap.id)) throw new HttpError(409, "The recap is still being prepared");
+      if (!recap.presentation) throw new HttpError(409, "The recap has no show to record");
+      preparing.add(recap.id);
+      const controller = new AbortController();
+      pipelines.add(controller);
+      startOver(recap, RECORDING_STAGES);
+      await store.save(recap);
+      void sleepLive(recap.id)
+        .then(() => runPipeline(recap, adapter, store.dirFor(recap.id), (updated) => store.save(updated), controller.signal, RECORDING_STAGES))
+        .finally(() => {
+          pipelines.delete(controller);
+          preparing.delete(recap.id);
+        });
+      return sendJson(res, 202, { id: recap.id });
     }
 
     if (await voice(req, res)) return;

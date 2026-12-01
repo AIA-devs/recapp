@@ -4,7 +4,7 @@ import { buildTimeline, type Presentation } from "../presentation.js";
 import { frameAt, showOf } from "../player/frame.js";
 import { at, sampleShow, say, segmentOf } from "../player/testing.js";
 import { swapTime } from "../player/timeline.js";
-import { aboutOf, momentOf, placeOf } from "./moment.js";
+import { insideOf, momentOf, placeOf, withChoices } from "./moment.js";
 
 test("a moment on a line of narration carries the snapshot on screen", () => {
   const show = sampleShow();
@@ -108,15 +108,22 @@ test("a question asked while the page has the stage is about the page, not about
   assert.deepEqual(momentOf(drawn, frame, selected, inside, "diagram", true), { time: 2000, pointIndex: 0, beatIndex: 1, snapshotId: null, url: null, openPath: ["api"], selected }, "back on the diagram with the page still changed, the question is about the diagram");
 });
 
-test("names in a few words what a question is about in the visual", () => {
-  const mailer = { id: "mailer", label: "Mailer", type: "node", text: "" };
-  const api = { id: "api", label: "Orders API", type: "node", text: "" };
+test("names in a few words where in the visual the viewer has opened", () => {
   const inApi = { openPath: [{ id: "api", label: "Orders API" }], byViewer: true };
-  assert.equal(aboutOf(null, null), null);
-  assert.equal(aboutOf(mailer, null), "Mailer");
-  assert.equal(aboutOf(null, inApi), "inside Orders API");
-  assert.equal(aboutOf(api, inApi), "inside Orders API");
-  assert.equal(aboutOf(mailer, inApi), "Mailer, inside Orders API");
-  assert.equal(aboutOf(null, { openPath: [...inApi.openPath, { id: "queue", label: "Queue" }], byViewer: false }), "inside Orders API › Queue");
-  assert.equal(aboutOf(null, { openPath: [], byViewer: false }), null);
+  assert.equal(insideOf(null), null);
+  assert.equal(insideOf(inApi), "inside Orders API");
+  assert.equal(insideOf({ openPath: [...inApi.openPath, { id: "queue", label: "Queue" }], byViewer: false }), "inside Orders API › Queue");
+  assert.equal(insideOf({ openPath: [], byViewer: false }), null);
+});
+
+test("a question keeps the moment where typing began and takes what is chosen in it when it is sent", () => {
+  const build = { id: "build", label: "Build", type: "stage", text: "The viewer selected 1 object." };
+  const began = { time: 98_000, pointIndex: 2, beatIndex: 1, snapshotId: 4, url: "http://localhost:4870/" };
+  const later = { ...began, time: 99_000, beatIndex: 2, snapshotId: 5 };
+  assert.deepEqual(withChoices(began, { ...later, selected: build }), { ...began, selected: build }, "an element selected after typing began goes with the question");
+  assert.deepEqual(withChoices({ ...began, selected: build }, later), began, "a selection cleared before sending is not sent");
+  assert.deepEqual(withChoices({ ...began, openPath: ["api"] }, { ...later, openPath: ["api", "queue"], selected: build }), { ...began, openPath: ["api", "queue"], selected: build });
+  assert.deepEqual(withChoices({ ...began, onPage: true }, { ...later, selected: build }), { ...began, selected: build }, "back on the diagram, the question is about the diagram");
+  assert.deepEqual(withChoices({ ...began, selected: build, onPage: true }, { ...later, pointIndex: 3, selected: build }), { ...began, onPage: true }, "what is chosen at another point does not go with a question about this one");
+  assert.deepEqual(withChoices({ ...began, selected: build, openPath: ["api"] }, null), began);
 });

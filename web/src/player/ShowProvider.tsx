@@ -5,7 +5,8 @@ import { PlayerController, type PlayerState } from "../../../src/player/controll
 import { frameAt, showOf, StageChoices, type Frame, type Show } from "../../../src/player/frame.js";
 import { leadIn } from "../../../src/player/outro.js";
 import { actionForKey, runAction, togglesOnSpace, typedInto, type KeyTarget } from "../../../src/player/keys.js";
-import { queryWithTime, timeFromQuery } from "../../../src/player/timeline.js";
+import { shownPart } from "../../../src/player/prepared.js";
+import { queryWithTime, segmentIndexAt, timeFromQuery } from "../../../src/player/timeline.js";
 import { VisualPlace, VisualPointer, VisualSelection } from "../../../src/player/visual.js";
 import type { RecapView } from "../../../src/recap.js";
 import { hasLivePage } from "../live/page";
@@ -60,7 +61,7 @@ function hash(text: string): string {
 }
 
 export function showKey(recap: PlayableRecap): string {
-  return `${recap.id}-${hash(JSON.stringify([recap.presentation, recap.timeline, recap.snapshots, recap.failures]))}`;
+  return `${recap.id}-${hash(JSON.stringify(shownPart(recap)))}`;
 }
 
 export function useShowControls(): ShowControls | null {
@@ -86,20 +87,25 @@ function useController(recapId: string, timeline: Timeline | null, ready: boolea
   const readyNow = useRef(ready);
   readyNow.current = ready;
   const playWhenReady = useRef(false);
+  const left = useRef<{ recapId: string; time: number; playing: boolean } | null>(null);
 
   useEffect(() => {
     if (!timeline) {
       setPlayer(null);
       return;
     }
-    const resume = takeResume(recapId, timeline);
+    const resume = takeResume(recapId, timeline) ?? (left.current?.recapId === recapId ? left.current : null);
+    left.current = null;
     playWhenReady.current = resume?.playing ?? false;
     const created = new PlayerController(timeline, new FrameClock(animationFrames()), {
       time: resume ? resume.time : timeFromQuery(window.location.search, timeline),
       loading: !readyNow.current,
     });
     setPlayer(created);
-    return () => created.destroy();
+    return () => {
+      if (timeline.prepared !== undefined) left.current = { recapId, time: created.getState().time, playing: created.goesOn };
+      created.destroy();
+    };
   }, [recapId, timeline]);
 
   useEffect(() => {
@@ -188,15 +194,35 @@ function noSubscription(): () => void {
 
 const NO_SNAPSHOTS: PlayableRecap["snapshots"] = [];
 
-export function ShowProvider({ recap, children }: { recap: PlayableRecap | null; children: ReactNode }) {
+function growsUnder(shown: PlayableRecap | null, next: PlayableRecap | null): boolean {
+  return shown !== null && next !== null && shown.id === next.id && shown.timeline.prepared !== undefined;
+}
+
+export function ShowProvider({ recap: latest, preparing = false, children }: { recap: PlayableRecap | null; preparing?: boolean; children: ReactNode }) {
+  const [recap, setRecap] = useState(latest);
+  const playing = useRef<PlayerController | null>(null);
+  useEffect(() => {
+    if (latest === recap) return;
+    const player = playing.current;
+    if (!player || player.getState().status !== "playing" || !growsUnder(recap, latest)) {
+      setRecap(latest);
+      return;
+    }
+    const saying = segmentIndexAt(player.timeline, player.getState().time);
+    return player.subscribe(() => {
+      const state = player.getState();
+      if (state.status !== "playing" || segmentIndexAt(player.timeline, state.time) !== saying) setRecap(latest);
+    });
+  }, [latest, recap]);
   const show = useMemo(() => (recap ? showOf(leadIn(recap)) : null), [recap]);
   const selection = useMemo(() => new VisualSelection(), [show]);
   const place = useMemo(() => new VisualPlace(), [show]);
   const stage = useMemo(() => new StageChoices(), [show]);
-  const images = useSnapshots(recap?.id ?? "", recap && !hasLivePage(recap) ? recap.snapshots : NO_SNAPSHOTS);
+  const images = useSnapshots(recap?.id ?? "", recap && (preparing || !hasLivePage(recap)) ? recap.snapshots : NO_SNAPSHOTS);
   const recordings = useRecordings(recap?.id ?? "", show?.timeline ?? null);
   const player = useController(recap?.id ?? "", show?.timeline ?? null, images.ready && recordings.ready);
   const live = player !== null && show !== null && player.timeline === show.timeline ? player : null;
+  playing.current = live;
   const [pointer, setPointer] = useState<VisualPointer | null>(null);
   useEffect(() => {
     if (!live) {

@@ -71,7 +71,7 @@ function RecapLayout({ recap, status, playable, embed }: { recap: RecapView; sta
 }
 
 export function RecapPage({ id }: { id: string }) {
-  const polled = usePolled<RecapView>(`/api/recaps/${encodeURIComponent(id)}`, POLL_MS, settled);
+  const polled = usePolled<RecapView>(`/api/recaps/${encodeURIComponent(id)}?watching`, POLL_MS, settled);
   const replaced = useReplacedRecap(id);
   const loaded = replaced && polled.state === "ready" ? { state: "ready" as const, data: replaced } : polled;
   const title = loaded.state === "ready" ? loaded.data.brief?.title : undefined;
@@ -111,7 +111,7 @@ export function RecapPage({ id }: { id: string }) {
   const status = RECAP_STATUS[recap.status] ?? RECAP_STATUS.preparing;
 
   return (
-    <ShowProvider recap={playable?.recap ?? null}>
+    <ShowProvider recap={playable?.recap ?? null} preparing={recap.status === "preparing"}>
       <ReturnProvider recapId={recap.id} live={hasLivePage(playable?.recap ?? null)}>
         <LiveProvider recap={playable?.recap ?? null}>
           <ConversationProvider recap={recap}>

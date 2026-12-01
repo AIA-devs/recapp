@@ -23,6 +23,7 @@
   border: 0;
   transform-origin: 0 0;
   background: var(--color-screen);
+  color-scheme: light;
 }
 
 .live-surface[data-framed] {

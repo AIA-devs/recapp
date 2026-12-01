@@ -800,6 +800,7 @@ test("a job that cannot start marks its requests failed and lets them be sent ag
 test("starts the recap of the changes once, scoped to the confirmed requests, and again only after it failed", async () => {
   const { json, confirm, events, started, recap, recaps, port } = await setup();
   recap.copyId = "copy-now";
+  recap.language = "English";
   assert.equal((await json("/changes/recap", "POST", {})).status, 409);
   const stream = await events();
   const change = (await json("/changes", "POST", { text: "Green", at })).body as ChangeRequest;
@@ -812,7 +813,7 @@ test("starts the recap of the changes once, scoped to the confirmed requests, an
   );
   assert.deepEqual(made.body, { id: "ffff0001", url: `http://localhost:${port}/r/ffff0001` });
   assert.deepEqual(twice.body, made.body);
-  assert.deepEqual(started, [{ session: { agent: "claude-code", sessionId: ORIGIN, cwd: recap.session.cwd }, options: { ...recap.options }, scope: { kind: "changes", from: "abcd1234", requests: ["Green"] } }], "the new recap is of the session that did the work, the thread itself");
+  assert.deepEqual(started, [{ session: { agent: "claude-code", sessionId: ORIGIN, cwd: recap.session.cwd }, options: { ...recap.options }, scope: { kind: "changes", from: "abcd1234", requests: ["Green"], language: "English" } }], "the new recap is of the session that did the work, the thread itself, in the language of the recap it came from");
   assert.equal((await json("/changes/recap", "POST", {})).status, 200);
   const first = recaps.get("ffff0001") as Recap;
   first.stages = [{ name: "brief", status: "failed", note: null, error: "RECAPP was restarted before this step finished", startedAt: null, finishedAt: null }];
@@ -849,6 +850,19 @@ test("refuses sends it cannot carry out", async () => {
   );
   assert.equal(adapter.streams.length + adapter.deliveries.length, 0);
   assert.equal((await json("/changes/send", "GET")).status, 405);
+});
+
+test("a change added by hand about a selected stage of a pipeline keeps the stage as its subject, and one about a stage not in the picture is refused in the viewer's words", async () => {
+  const { json, recap } = await setup();
+  const point = recap.presentation?.points[1];
+  if (!point) throw new Error("The sample has no second point");
+  point.scene = { visual: { template: "pipeline", data: { stages: [{ id: "build", label: "Build", sublabel: "npm run build" }] }, steps: [{ at: "build" }] }, stepMs: [800] };
+  const added = await json("/changes", "POST", { text: "Run the build twice", at: { ...at, selected: { id: "build", label: "Build", type: "stage", text: 'Stage "Build".' } } });
+  assert.equal(added.status, 201);
+  assert.deepEqual((added.body as ChangeRequest).at.selected, { id: "build", label: "Build", type: "stage", text: 'Stage "Build".' });
+  const refused = await json("/changes", "POST", { text: "Run the deploy twice", at: { ...at, selected: { id: "deploy", label: "Deploy", type: "stage", text: "" } } });
+  assert.equal(refused.status, 400);
+  assert.deepEqual(refused.body, { error: '"Deploy" is not in the picture at this moment of the show. Pick it again in the picture, or ask without it.' });
 });
 
 test("a change added by hand takes the live picture only when the viewer is on the live page", async () => {

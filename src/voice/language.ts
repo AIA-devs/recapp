@@ -1,30 +1,12 @@
+import { LANGUAGE_CODES, languageOf } from "../pipeline/language.js";
 import type { Recap } from "../recap.js";
 
 const NAMES: Record<string, string> = {
-  english: "en",
-  russian: "ru",
+  ...LANGUAGE_CODES,
   русский: "ru",
-  ukrainian: "uk",
-  belarusian: "be",
-  german: "de",
   deutsch: "de",
-  french: "fr",
   français: "fr",
-  spanish: "es",
   español: "es",
-  italian: "it",
-  portuguese: "pt",
-  polish: "pl",
-  dutch: "nl",
-  turkish: "tr",
-  czech: "cs",
-  swedish: "sv",
-  japanese: "ja",
-  chinese: "zh",
-  korean: "ko",
-  hindi: "hi",
-  arabic: "ar",
-  hebrew: "he",
 };
 const CODE = /^[a-z]{2,3}$/;
 const ENGLISH_WORDS = new Set(["the", "and", "of", "to", "is", "a", "in", "that", "it", "for", "with", "on", "are", "this", "you"]);
@@ -47,10 +29,9 @@ export function looksEnglish(text: string): boolean {
   return words.filter((word) => ENGLISH_WORDS.has(word)).length / words.length >= ENGLISH_SHARE;
 }
 
-export function recapLanguage(recap: Pick<Recap, "options" | "presentation" | "brief">): string | null {
-  const asked = languageCode(recap.options.language);
-  if (asked) return asked;
-  if (recap.options.language) return null;
+export function recapLanguage(recap: Pick<Recap, "options" | "presentation" | "brief" | "language">): string | null {
+  const named = languageOf(recap);
+  if (named) return languageCode(named);
   const said = (recap.presentation?.points ?? []).flatMap((point) => [point.title, ...point.beats.map((beat) => beat.text)]).join(" ");
   return looksEnglish(`${recap.brief?.summary ?? ""} ${said}`) ? "en" : null;
 }
