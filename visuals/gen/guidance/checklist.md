@@ -2,7 +2,7 @@
 
 ## Summary
 
-What the person asked for set against what the agent did: each ask with its result (done, partly, not done, done differently, dropped), the pieces of work linked to the asks they answer, work nobody asked for, and the risks still open, ticked one by one under a running tally. For the end of a piece of work whose request had several parts. Usually the last visual, after one that shows how the work behaves; the first only when the person asks what was done. Not for how the built thing works (flow, sequence, states), which files changed (tree) or what changed in them (code), or a number before and after (chart).
+What the person asked for set against what the agent did: each ask with its result (done, partly, not done, done differently, dropped), the pieces of work linked to the asks they answer, work nobody asked for, and the risks still open, ticked one by one under a running tally; for the end of a piece of work whose request had several parts, usually as the last visual, after one that shows how the work behaves, and as the first only when the person asks what was done. Not for how the built thing works (flow, sequence, states), which files changed (tree) or what changed in them (code), or a number before and after (chart).
 
 ## Objects
 

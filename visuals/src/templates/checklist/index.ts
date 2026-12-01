@@ -11,7 +11,7 @@ import type { ChecklistScene } from "./types.js";
 export const checklist = defineTemplate<ChecklistSceneInput, ChecklistScene, ChecklistFrame>({
   name: "checklist",
   summary:
-    "What the person asked for set against what the agent did: each ask ticked with its result (done, partly, not done, done differently, dropped), the work linked to the asks it answers, work nobody asked for, and the risks still open, under a running tally; for the end of a piece of work whose request had several parts. Not for how the built thing works (flow, sequence, states), which files changed (tree) or what changed in them (code), or a number before and after (chart).",
+    "What the person asked for set against what the agent did: each ask with its result (done, partly, not done, done differently, dropped), the pieces of work linked to the asks they answer, work nobody asked for, and the risks still open, ticked one by one under a running tally; for the end of a piece of work whose request had several parts, usually as the last visual, after one that shows how the work behaves, and as the first only when the person asks what was done. Not for how the built thing works (flow, sequence, states), which files changed (tree) or what changed in them (code), or a number before and after (chart).",
   example: "checklist-order-emails.json",
   schema: checklistSceneSchema,
   css: CHECKLIST_CSS,

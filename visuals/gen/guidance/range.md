@@ -2,7 +2,7 @@
 
 ## Summary
 
-How much sits along a continuous range: bars over bands of a numeric axis, such as response times, sizes, ages or price ticks, with a cursor at the current position, the two sides of it drawn in two fills, the band the cursor stands in highlighted or the gap it stands in, and a drain that sweeps one side into a result tile, checked against another number within a tolerance. Use it when where a position falls in a distribution explains the behaviour: a timeout that cuts off the slow requests, a size limit that rejects the large files, a price that sits between ranges. Not for bars over named categories (chart), one value per iteration judged against thresholds (threshold-rails), or items that move between containers (buckets).
+How much sits along a continuous range: bars over bands of a numeric axis, such as response times, sizes, ages or price ticks, with a cursor at the current position, the two sides of it drawn in two fills, the band the cursor stands in highlighted or the gap it stands in, and a drain that sweeps one side into a result tile, checked against another number within a tolerance; use it when where a position falls in a distribution explains the behaviour: a timeout that cuts off the slow requests, a size limit that rejects the large files, a price that sits between ranges. Not for bars over named categories (chart), one value per iteration judged against thresholds (threshold-rails), or items that move between containers (buckets).
 
 ## Objects
 
@@ -55,4 +55,4 @@ How to cut a range into steps:
 
 Good: the work raised an upload size limit from 10 MB to 25 MB, and the upload log gives files per size range. Axis `file size` in `MB` from 0 to 40; bands of 5 MB with their counts; the cursor `upload limit` at 10; sides `accepted` and `rejected`. Steps: drain `above` into the tile `rejected at 10 MB`, 312 a day; a comparison with the tile `413 errors in the log`, within 1 %; a chapter "After" that restores the side, moves the cursor to 25 and drains into `rejected at 25 MB`, 9 a day.
 
-Bad: a range whose bands are the days of a week, with the cursor on today: the axis is a list of names, not a continuous range, and a `chart` or a `timeline` says it better.
+Bad: a range whose bands are the days of a week, with the cursor on today: the axis is a list of names, not a continuous range, and a plot of named categories or a time axis says it better.

@@ -11,7 +11,7 @@ import type { TreeScene } from "./types.js";
 export const tree = defineTemplate<TreeSceneInput, TreeScene, TreeFrame>({
   name: "tree",
   summary:
-    "A hierarchy: the files and folders a change touched as an indented list, or a component tree or call tree as a top-down diagram of boxes; steps expand and collapse nodes, mark what the work changed, annotate nodes and bring attention to a part. Not for what changed inside one file (code), how the parts call each other at run time (flow, sequence), how long each call takes (timeline) or the nested regions of a screen (layout).",
+    "A hierarchy as it stands in the code: the files and folders a change moved, split or touched, as an indented list, or a component tree or a call tree, as boxes, with what the work added, changed or removed and counts or times as badges, such as a call made once per row. Choose `flow` instead when several parts call one shared part, such as a helper that three handlers now call, or a class split in two whose parts different callers now use, or when requests or data travel between parts and the order of the hops matters, and `code` when the lines inside one file are the point.",
   example: "tree-refund-files.json",
   schema: treeSceneSchema,
   css: TREE_CSS,

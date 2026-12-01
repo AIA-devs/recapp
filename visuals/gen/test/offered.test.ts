@@ -33,8 +33,8 @@ function section(prompt: string, heading: string): string {
 }
 
 describe("a catalog that offers fewer templates than the kit knows", () => {
-  it("knows all thirteen templates, whatever the catalog lists", () => {
-    expect([...KIT_TEMPLATES].sort()).toEqual(["buckets", "chart", "checklist", "code", "flow", "layout", "pipeline", "schema", "sequence", "states", "table", "timeline", "tree"]);
+  it("knows all twenty templates, whatever the catalog lists", () => {
+    expect([...KIT_TEMPLATES].sort()).toEqual(["anatomy", "branch-map", "buckets", "chart", "checklist", "code", "flow", "formula", "graph-walk", "layout", "pipeline", "range", "ruler", "schema", "sequence", "states", "table", "threshold-rails", "timeline", "tree"]);
     expect(standIn.known).toEqual([...KIT_TEMPLATES].sort());
   });
 
@@ -127,6 +127,26 @@ describe("what the kit tells the model per template", () => {
     expect(reachedText("flow")).toBe("in focus, moving, pulsing or called out");
     expect(limitsText("states")).toContain("up to 16 characters");
     expect(sizesText(["flow", "code"])).toBe("twelve nodes for a `flow`, two panes of thirty lines for `code`");
+  });
+
+  it("knows the fields, limits, sources and place of the story of the seven newer templates", () => {
+    expect(preparesText("graph-walk")).toBe("`show`, `hide`, `set`, `mark`, `write` and `fail`");
+    expect(preparesText("anatomy")).toBe("`show`, `hide`, `set`, `mark`, `figures`, `evaluate` and `decide`");
+    expect(preparesText("range")).toBe("`show`, `hide`, `set`, `mark` and `drain`");
+    expect(preparesText("ruler")).toBe("`show`, `hide`, `set`, `mark` and `place`");
+    expect(preparesText("formula")).toBe("`show`, `hide`, `set`, `mark`, `put` and `strike`");
+    expect(preparesText("threshold-rails")).toBe(preparesText("branch-map"));
+    expect(reachedText("graph-walk")).toContain("reached by the walk");
+    expect(reachedText("range")).toContain("under the cursor");
+    expect(reachedText("threshold-rails")).toContain("reached by the cursor");
+    for (const name of ["anatomy", "ruler", "formula", "branch-map"]) expect(reachedText(name)).toBe("in focus, moving, pulsing or called out");
+    expect(limitsText("graph-walk")).toContain("a value and a `weight` up to 10");
+    expect(limitsText("range")).toContain("every band at least a hundredth of the axis wide");
+    expect(limitsText("branch-map")).toContain("ten commits on one branch");
+    expect(sizesText(["graph-walk", "branch-map"])).toBe("sixteen nodes for a `graph-walk`, four branches for a `branch-map`");
+    expect(sourcesText(["range", "formula"])).toContain("a measured number, with the part of the context that gives it, for a `range`; a number, with the part of the context that gives it, for a `formula`");
+    expect(sourcesText(["branch-map"])).toBe("");
+    for (const name of KIT_TEMPLATES) expect(stepCountsText(name)).toBe(name === "flow" ? "at most four packets and three callouts in a step" : "at most three callouts in a step");
   });
 });
 

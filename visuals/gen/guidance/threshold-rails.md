@@ -2,7 +2,7 @@
 
 ## Summary
 
-One value per iteration, such as a pass, a run, a check or a rollout wave, judged against an enter rail and a looser stay rail: the rail that applies at each iteration is highlighted, the standing after each is a band under the plot, a failed iteration is a gap that resets or keeps the standing, the same iterations are replayed under the other rule on the same picture, and the consequences that did not happen are ghosts. Use it when a rule with a memory decides something from a measured value: hysteresis, qualify and stay qualified, a circuit breaker, an autoscaler, a promotion gate. Not for measured numbers without a rule that judges them (chart), a quantity along a continuous range (range), or named statuses that change for other reasons (states).
+One value per iteration, such as a pass, a run, a check or a rollout wave, judged against an enter rail and a looser stay rail: the rail that applies at each iteration is highlighted, the standing after each is a band under the plot, a failed iteration is a gap that resets or keeps the standing, the same iterations are replayed under the other rule on the same picture, and the consequences that did not happen are ghosts; use it when a rule with a memory decides something from a measured value: hysteresis, qualify and stay qualified, a circuit breaker, an autoscaler, a promotion gate. Not for measured numbers without a rule that judges them (chart), a quantity along a continuous range (range), or named statuses that change for other reasons (states).
 
 ## Objects
 
@@ -52,4 +52,4 @@ How to cut threshold-rails into steps:
 
 Good: the work fixed an autoscaler that dropped its extra instances when one reading of the load failed. Iterations are minutes, the value the load in `%`; rails `scale up ≥ 80 %` as enter and `stay up ≥ 60 %` as stay; standing `scaled up` and `normal`. Minute 1 at 86 % scales up; the reading of minute 2 fails. Before: the gap resets the standing, so minute 3 at 72 % is judged against 80 % and the extra instances go, with a badge `scaled down`. After: `carry` true, replayed from minute 1; minute 3 is judged against 60 % and they stay, and a ghost at minute 3 says `scaled down` with `up again a minute later` while the narration says what the old rule did.
 
-Bad: a threshold-rails of build times with one rail and no rule that remembers anything, where every iteration only meets or misses one budget: that is a `chart` line plot with a threshold.
+Bad: a threshold-rails of build times with one rail and no rule that remembers anything, where every iteration only meets or misses one budget: that is a line plot with a threshold, not a rule with a memory.

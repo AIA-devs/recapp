@@ -34,7 +34,7 @@ function checkAnatomy(_input: AnatomySceneInput, scene: AnScene, ctx: CheckConte
 export const anatomy = defineTemplate<AnatomySceneInput, AnScene, AnFrame>({
   name: "anatomy",
   summary:
-    "One composite object opened to its parts, each with an amount, a unit price, a value and a status, then the rule that combines them, evaluated with the values put in, the total beside the stored value, a threshold and the decision taken, with what would have happened otherwise shown as a ghost; also what opens inside a node or an edge of a graph. Not for rows compared column by column (table), a derivation without parts (formula), or components that call each other (flow).",
+    "One composite object opened to its parts, each with an amount, a unit price, a value and a status, then the rule that combines them, evaluated with the values put in, the total beside the stored value, a threshold, and the decision taken; what would have happened otherwise is shown as a ghost and cleared; use it for \"what is inside this one thing, and why it was treated this way\": an invoice and its meters, an order and its lines, a score and its checks, an account and its allowances; it can also be what opens inside a node or an edge of a graph. Not for rows compared column by column (table), a derivation without parts (formula), or components that call each other (flow).",
   example: "anatomy-pool-uncertain-side.json",
   schema: anatomySceneSchema,
   css: ANATOMY_CSS,

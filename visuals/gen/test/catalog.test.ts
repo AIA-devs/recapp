@@ -50,7 +50,7 @@ describe("catalog", () => {
     for (const section of ["Choosing visuals", "Objects", "Steps", "Narration"]) expect(general[section]?.length ?? 0, section).toBeGreaterThan(100);
   });
 
-  it("has a guidance file with every section for each of the thirteen templates the kit knows", async () => {
+  it("has a guidance file with every section for each of the twenty templates the kit knows", async () => {
     for (const name of KIT_TEMPLATES) {
       const file = join(packageRoot(), "guidance", `${name}.md`);
       expect(existsSync(file), file).toBe(true);

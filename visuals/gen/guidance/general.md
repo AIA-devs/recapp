@@ -21,7 +21,14 @@ This file is read by the model. The generation code puts each section into the p
   - the shape of stored or exchanged data: tables or types, their fields, keys and relations: `schema`;
   - the files a change moved, split or touched, a component tree, a call tree: `tree`;
   - what piles up in a queue, a cache, a rate window or a batch and moves on, such as messages that go to a retry queue and end in a dead-letter list: `buckets`;
-  - the structure of a screen and the states the live page does not show now, such as an error, a dialog, or a panel folded or dismissed: `layout`.
+  - the structure of a screen and the states the live page does not show now, such as an error, a dialog, or a panel folded or dismissed: `layout`;
+  - a walk over a graph from its seeds, such as dependency resolution, pricing tokens through the pools that link them, or a setting that spreads through groups, with the queue, the values written at the nodes and the links that fail: `graph-walk`;
+  - what is inside one composite thing, such as an invoice and its meters or an order and its lines, the rule that adds the parts up and the decision taken from the total: `anatomy`;
+  - arithmetic that is the point, such as a window, a budget, a size or a cost computed from a rate or a count, revealed term by term with its units: `formula`;
+  - where a position falls along a continuous range, such as a timeout that cuts off the slow requests or a size limit that rejects the large files, from a measured distribution: `range`;
+  - one value per iteration judged by a rule with a memory, such as an enter rail and a looser stay rail, a circuit breaker or a promotion gate: `threshold-rails`;
+  - one stretch measured on two scales in different units, tied by a rate, such as time and blocks, time and log lines, or seconds and frames: `ruler`;
+  - the branches and commits of a repository, how far a branch is ahead of or behind the one it forks from, and which commits landed or were replaced: `branch-map`.
 - A bug fix: show the path where the bug happened, then the same path with the fix. A template without a time axis of its own fits before and after in one visual: chapters "Before" and "After" on the same objects, with marks, statuses and badges telling them apart.
   - Where a template differs:
     - `sequence` is itself a time axis: every message is drawn below the one before it, and the cursor cannot skip. A second chapter would be drawn after the first, as if the fixed calls ran after the bug. So before and after in a sequence are two visuals: one sequence of how it went wrong, one of how it goes now. One sequence is enough only when the two differ in a few messages, which are then marked removed and added in that one order.

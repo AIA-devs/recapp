@@ -11,7 +11,7 @@ import type { RangeScene } from "./types.js";
 export const range = defineTemplate<RangeSceneInput, RangeScene, RangeFrame>({
   name: "range",
   summary:
-    "How much sits along a continuous range, as bars over bands of a numeric axis such as price ticks, response times or sizes, with a cursor at the current position, the two sides of it in two fills, the band at the cursor or the gap there, and a drain that sweeps one side into a result tile checked against another number within a tolerance. Not for bars over named categories (chart), one value per iteration against thresholds (threshold-rails), or items moving between containers (buckets).",
+    "How much sits along a continuous range: bars over bands of a numeric axis, such as response times, sizes, ages or price ticks, with a cursor at the current position, the two sides of it drawn in two fills, the band the cursor stands in highlighted or the gap it stands in, and a drain that sweeps one side into a result tile, checked against another number within a tolerance; use it when where a position falls in a distribution explains the behaviour: a timeout that cuts off the slow requests, a size limit that rejects the large files, a price that sits between ranges. Not for bars over named categories (chart), one value per iteration judged against thresholds (threshold-rails), or items that move between containers (buckets).",
   example: "range-pool-gap.json",
   schema: rangeSceneSchema,
   css: RANGE_CSS,

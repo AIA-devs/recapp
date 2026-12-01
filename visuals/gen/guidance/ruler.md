@@ -32,7 +32,7 @@ How to cut a ruler into steps:
 - Then the pins that matter, and the gap between them in the next step. Say the distance as it is drawn, in words: the gap reads `≈ 10.6 min`, so say "about ten and a half minutes", not "about eleven minutes".
 - The fix: a chapter "After" that shows the new window on the other scale, or moves the old one with `place`, and hides the gap that no longer exists.
 - A camera that names a window, a pin or a gap fits where it is drawn at that step, and follows it: when a later step changes the rate or moves it with `place`, the camera moves with it, without a `camera` of its own. So a camera on a window of the lower scale stays on it while a rate change shrinks or stretches it. A step that sets the camera and changes the rate zooms first, then follows.
-- When the arithmetic itself is the point, put a `formula` scene before the ruler in one deck; a ruler and a formula do not share a scene. When the arithmetic is one line, the window's measures and `say` are enough.
+- When the arithmetic itself is the point, plan it as a visual of its own before the ruler, which holds no derivation. When the arithmetic is one line, the window's measures and `say` are enough.
 - A window that reaches past an end of the picture is cut there with a sign; say how far it reaches, which its length on the other scale shows.
 
 ## Mistakes

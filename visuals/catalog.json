@@ -31,11 +31,11 @@
     },
     {
       "name": "tree",
-      "summary": "A hierarchy: the files and folders a change touched as an indented list, or a component tree or call tree as a top-down diagram of boxes; steps expand and collapse nodes, mark what the work changed, annotate nodes and bring attention to a part. Not for what changed inside one file (code), how the parts call each other at run time (flow, sequence), how long each call takes (timeline) or the nested regions of a screen (layout)."
+      "summary": "A hierarchy as it stands in the code: the files and folders a change moved, split or touched, as an indented list, or a component tree or a call tree, as boxes, with what the work added, changed or removed and counts or times as badges, such as a call made once per row. Choose `flow` instead when several parts call one shared part, such as a helper that three handlers now call, or a class split in two whose parts different callers now use, or when requests or data travel between parts and the order of the hops matters, and `code` when the lines inside one file are the point."
     },
     {
       "name": "checklist",
-      "summary": "What the person asked for set against what the agent did: each ask ticked with its result (done, partly, not done, done differently, dropped), the work linked to the asks it answers, work nobody asked for, and the risks still open, under a running tally; for the end of a piece of work whose request had several parts. Not for how the built thing works (flow, sequence, states), which files changed (tree) or what changed in them (code), or a number before and after (chart)."
+      "summary": "What the person asked for set against what the agent did: each ask with its result (done, partly, not done, done differently, dropped), the pieces of work linked to the asks they answer, work nobody asked for, and the risks still open, ticked one by one under a running tally; for the end of a piece of work whose request had several parts, usually as the last visual, after one that shows how the work behaves, and as the first only when the person asks what was done. Not for how the built thing works (flow, sequence, states), which files changed (tree) or what changed in them (code), or a number before and after (chart)."
     },
     {
       "name": "graph-walk",
@@ -43,19 +43,19 @@
     },
     {
       "name": "anatomy",
-      "summary": "One composite object opened to its parts, each with an amount, a unit price, a value and a status, then the rule that combines them, evaluated with the values put in, the total beside the stored value, a threshold and the decision taken, with what would have happened otherwise shown as a ghost; also what opens inside a node or an edge of a graph. Not for rows compared column by column (table), a derivation without parts (formula), or components that call each other (flow)."
+      "summary": "One composite object opened to its parts, each with an amount, a unit price, a value and a status, then the rule that combines them, evaluated with the values put in, the total beside the stored value, a threshold, and the decision taken; what would have happened otherwise is shown as a ghost and cleared; use it for \"what is inside this one thing, and why it was treated this way\": an invoice and its meters, an order and its lines, a score and its checks, an account and its allowances; it can also be what opens inside a node or an edge of a graph. Not for rows compared column by column (table), a derivation without parts (formula), or components that call each other (flow)."
     },
     {
       "name": "range",
-      "summary": "How much sits along a continuous range, as bars over bands of a numeric axis such as price ticks, response times or sizes, with a cursor at the current position, the two sides of it in two fills, the band at the cursor or the gap there, and a drain that sweeps one side into a result tile checked against another number within a tolerance. Not for bars over named categories (chart), one value per iteration against thresholds (threshold-rails), or items moving between containers (buckets)."
+      "summary": "How much sits along a continuous range: bars over bands of a numeric axis, such as response times, sizes, ages or price ticks, with a cursor at the current position, the two sides of it drawn in two fills, the band the cursor stands in highlighted or the gap it stands in, and a drain that sweeps one side into a result tile, checked against another number within a tolerance; use it when where a position falls in a distribution explains the behaviour: a timeout that cuts off the slow requests, a size limit that rejects the large files, a price that sits between ranges. Not for bars over named categories (chart), one value per iteration judged against thresholds (threshold-rails), or items that move between containers (buckets)."
     },
     {
       "name": "formula",
-      "summary": "A short derivation of one to four lines of math, revealed term by term: a formula with symbols, values put in at the sentence that says them, a result with its unit, and a wrong assumption struck through; also a narrow side panel beside another picture. Not for measured numbers before and after (chart), the parts of one object and the decision from their total (anatomy), or source lines (code)."
+      "summary": "A short derivation of one to four lines of math, revealed term by term while the narration says it: a formula with symbols, each value put in at the sentence that says it, the result with its unit, and an assumption shown to be wrong struck through; also a narrow side panel beside another picture; use it when the arithmetic itself is the point: a window, a budget, a size or a cost computed from a rate or a count. Not for measured numbers before and after (chart), the parts of one object and the decision taken from their total (anatomy), or source lines (code)."
     },
     {
       "name": "threshold-rails",
-      "summary": "One value per iteration, such as a pass, a run or a rollout wave, judged against an enter rail and a looser stay rail, with the rail that applies at each iteration highlighted, the standing after each in a band, failed iterations as gaps that reset or keep the standing, a replay of the same iterations under the other rule, and the consequences that did not happen as ghosts. Not for measured numbers without a rule that judges them (chart), a quantity along a continuous range (range), or named statuses that change for other reasons (states)."
+      "summary": "One value per iteration, such as a pass, a run, a check or a rollout wave, judged against an enter rail and a looser stay rail: the rail that applies at each iteration is highlighted, the standing after each is a band under the plot, a failed iteration is a gap that resets or keeps the standing, the same iterations are replayed under the other rule on the same picture, and the consequences that did not happen are ghosts; use it when a rule with a memory decides something from a measured value: hysteresis, qualify and stay qualified, a circuit breaker, an autoscaler, a promotion gate. Not for measured numbers without a rule that judges them (chart), a quantity along a continuous range (range), or named statuses that change for other reasons (states)."
     },
     {
       "name": "ruler",

@@ -2,7 +2,7 @@
 
 ## Summary
 
-One composite object opened to its parts, each with an amount, a unit price, a value and a status, then the rule that combines them, evaluated with the values put in, the total beside the stored value, a threshold, and the decision taken; what would have happened otherwise is shown as a ghost and cleared. Use it for "what is inside this one thing, and why it was treated this way": an invoice and its meters, an order and its lines, a score and its checks, an account and its allowances. It can also be what opens inside a node or an edge of a graph. Not for rows compared column by column (table), a derivation without parts (formula), or components that call each other (flow).
+One composite object opened to its parts, each with an amount, a unit price, a value and a status, then the rule that combines them, evaluated with the values put in, the total beside the stored value, a threshold, and the decision taken; what would have happened otherwise is shown as a ghost and cleared; use it for "what is inside this one thing, and why it was treated this way": an invoice and its meters, an order and its lines, a score and its checks, an account and its allowances; it can also be what opens inside a node or an edge of a graph. Not for rows compared column by column (table), a derivation without parts (formula), or components that call each other (flow).
 
 ## Objects
 
@@ -13,7 +13,7 @@ An anatomy is one card. Its content is `whole`, `captions`, `parts`, `rule`, `st
 - **`parts`**: one to four, best two or three, drawn side by side. Each has a `label` and up to three figures, each a short text or a number: `amount` (`1.2M calls`, `820 GB`), `price` (`$0.02 / GB`) and `value` (`$16.40`). A part without one of them shows `—` there. A figure is an object with the id `"<part id>.amount"`, `".price"` or `".value"`.
 - **`captions`**: the words before the three figures, defaults `amount`, `unit price`, `value`; rename them to the context's words (`usage`, `unit price`, `cost`), at most ten characters.
 - **An unknown figure** is the text `"?"`. Give its part a badge that says why, such as `uncertain`, and a `note`.
-- **`rule`**: how the parts combine, `{ "id", "label", "terms" }`. The `label` says it in words, at most 28 characters (`total = sum of the meters`). The `terms` are written as for `formula`: strings for operators, `{ "sym": "V", "sub": "calls", "figure": "calls.value" }` for a symbol that stands for a figure. When a step evaluates the rule, a second row shows it with every such figure's text put in, then `=` and the total.
+- **`rule`**: how the parts combine, `{ "id", "label", "terms" }`. The `label` says it in words, at most 28 characters (`total = sum of the meters`). The `terms` are a list of math terms: strings for operators, `{ "sym": "V", "sub": "calls", "figure": "calls.value" }` for a symbol that stands for a figure. When a step evaluates the rule, a second row shows it with every such figure's text put in, then `=` and the total.
 - **`stored`** and **`total`**: `{ "id", "label", "value" }`: what was kept from before (`last month`, `stored`) and the new value (`this month`, `new`).
 - **`threshold`**: `{ "id", "label", "op", "value" }`, `op` one of `">="`, `">"`, `"<="`, `"<"`: the bound the total is checked against. It needs `total`. Its status is the verdict, set by steps: `ok` met, `error` not met, `off` not checked, as when the total is unknown.
 - **`decision`**: `{ "id", "label", "outcomes": [{ "id", "label", "sublabel" }] }`, two outcomes as a rule (`charge the card`, `hold for review`). Steps choose one with `decide`; before that the box shows `?`.
@@ -56,4 +56,4 @@ How to cut an anatomy into steps:
 
 Good: the work fixed a free-shipping check that compared the order total before a discount. The whole is one order; three parts are its lines, each `qty`, `unit price`, `cost`; the rule `T = (V_1 + V_2 + V_3) × 0.9` for the 10 % discount; the threshold `free shipping ≥ $50` and the decision `free shipping` or `charge $5.90`. Before: the check read the total before the discount, $54.00, which meets the threshold. After: `figures` gives the total after it, $48.60, the threshold is set `error`, the decision changes, and a ghost beside the decision says `free shipping` with `$5.90 lost per order` while the narration says what the old check did.
 
-Bad: an anatomy of a service with "parts" that are its modules and figures that are file counts, no rule and no decision: nothing is combined, and a `flow` or a `tree` says it better.
+Bad: an anatomy of a service with "parts" that are its modules and figures that are file counts, no rule and no decision: nothing is combined, and a picture of how the modules call each other or of how the files are laid out says it better.
