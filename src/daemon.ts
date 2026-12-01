@@ -108,10 +108,10 @@ export function scopeFrom(body: unknown): RecapScope | null {
   }
 }
 
-async function sessionFrom(body: unknown): Promise<SessionRef> {
+export async function sessionFrom(body: unknown): Promise<SessionRef> {
   const raw = (body as { session?: Record<string, unknown> } | null)?.session;
   if (typeof raw !== "object" || raw === null) throw new HttpError(400, 'The request needs a "session"');
-  const { agent, sessionId, cwd, agentBin, agentPid } = raw;
+  const { agent, sessionId, cwd, agentBin, agentPid, configDir } = raw;
   if (typeof agent !== "string" || !adapterFor(agent)) {
     throw new HttpError(400, `Unknown agent. Supported: ${agentNames().join(", ")}`);
   }
@@ -128,7 +128,15 @@ async function sessionFrom(body: unknown): Promise<SessionRef> {
   if (agentPid !== undefined && (typeof agentPid !== "number" || !Number.isInteger(agentPid) || agentPid <= 0)) {
     throw new HttpError(400, "The agent process id is not valid");
   }
-  return { agent, sessionId, cwd, agentBin, agentPid };
+  if (configDir !== undefined) {
+    if (typeof configDir !== "string" || !isAbsolute(configDir)) throw new HttpError(400, "The agent's config directory must be an absolute path");
+    const isConfig = await stat(configDir).then(
+      (info) => info.isDirectory(),
+      () => false,
+    );
+    if (!isConfig) throw new HttpError(400, `The agent's config directory does not exist: ${configDir}`);
+  }
+  return { agent, sessionId, cwd, agentBin, agentPid, configDir };
 }
 
 export function overallStatus(recap: Recap, running: boolean): RecapStatus {

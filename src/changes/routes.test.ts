@@ -134,7 +134,7 @@ class FakeAdapter implements AgentAdapter {
     if (delivered instanceof Error) throw delivered;
     return delivered;
   }
-  async peerTurn(sessionId: string, msgId: string): Promise<PeerTurn> {
+  async peerTurn(_session: SessionRef, sessionId: string, msgId: string): Promise<PeerTurn> {
     this.polls.push({ sessionId, msgId });
     return this.turns.get(msgId) ?? { seen: false, finished: false, reply: null };
   }

@@ -4,7 +4,7 @@ import { accessSync, constants, mkdirSync, openSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { agentNames, detectSession } from "./agents/index.js";
+import { agentNames, detectSession, namedSession } from "./agents/index.js";
 import type { SessionRef } from "./agents/types.js";
 import { daemonPort, figureRequestsDir, recappHome, VERSION } from "./config.js";
 import { focusScope, github, projectRemote, scopeLabel } from "./pr.js";
@@ -100,9 +100,7 @@ async function start(args: string[]): Promise<void> {
   if (values.length !== undefined && !length) fail(`--length takes ${RECAP_LENGTHS.join(" or ")}, not "${values.length}"`);
   const cwd = resolve(values.cwd ?? process.cwd());
   const detected = detectSession(process.env, cwd);
-  const session: SessionRef | null = values.session
-    ? { agent: values.agent ?? detected?.agent ?? "claude-code", sessionId: values.session, cwd, agentBin: detected?.agentBin }
-    : detected;
+  const session: SessionRef | null = values.session ? namedSession(values.session, values.agent, detected, cwd) : detected;
   if (!session) {
     fail(
       `RECAPP could not tell which thread to recap. Run it from inside an agent thread, or pass --session <id>.\nSupported agents: ${agentNames().join(", ")}`,

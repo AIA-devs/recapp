@@ -2,7 +2,7 @@ import { execFile, spawn } from "node:child_process";
 import { createReadStream } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { createInterface } from "node:readline";
 import { withoutSessionVars } from "../env.js";
 import { startTimeOf } from "../changes/processes.js";
@@ -11,7 +11,7 @@ import { localAgents, parseAgentList, parseSessionFile, type Discovery, type Run
 import { PEER_MODEL, peerArgs, peerPrompt, peerTurnOf, readDelivery, type TurnEntry } from "./claude-peer.js";
 import { DeliveryError } from "./delivery.js";
 import { ClaudeStreamParser } from "./claude-stream.js";
-import { WORK_TOOLS, workPermissions } from "./claude-work.js";
+import { settingsPaths, WORK_TOOLS, workPermissions } from "./claude-work.js";
 import { isMarked, markPrompt } from "./mark.js";
 import { ENVELOPE_SCHEMA, enveloped, schemaProblems, shapeRepairPrompt, withShape } from "./schema.js";
 import type { AgentAdapter, AskOptions, AskResult, PeerTurn, SessionRef, StreamOptions, StreamResult, ToolServer, UserRequest } from "./types.js";
@@ -53,8 +53,18 @@ interface ResultMessage {
   session_id?: string;
 }
 
-export function configDir(): string {
-  return process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude");
+export function configDirOf(env: NodeJS.ProcessEnv): string | undefined {
+  const dir = env.CLAUDE_CONFIG_DIR;
+  return dir && isAbsolute(dir) ? dir : undefined;
+}
+
+export function configDir(session?: Pick<SessionRef, "configDir">): string {
+  return session?.configDir ?? process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude");
+}
+
+export function sessionEnv(session: Pick<SessionRef, "configDir">): NodeJS.ProcessEnv {
+  const env = withoutSessionVars(process.env);
+  return session.configDir ? { ...env, CLAUDE_CONFIG_DIR: session.configDir } : env;
 }
 
 function blockType(block: unknown): string | null {
@@ -112,8 +122,8 @@ async function* conversationEntries(path: string, boundaries = false): AsyncGene
   }
 }
 
-export async function findTranscript(sessionId: string): Promise<string> {
-  const root = join(configDir(), "projects");
+export async function findTranscript(sessionId: string, dir: string = configDir()): Promise<string> {
+  const root = join(dir, "projects");
   const projects = await readdir(root, { withFileTypes: true }).catch(() => []);
   for (const project of projects) {
     if (!project.isDirectory()) continue;
@@ -158,8 +168,8 @@ async function readEntries(path: string): Promise<Entry[]> {
   return entries;
 }
 
-export async function peerTurn(sessionId: string, msgId: string, quietMs = QUIET_MS): Promise<PeerTurn> {
-  const path = await findTranscript(sessionId);
+export async function peerTurn(sessionId: string, msgId: string, quietMs = QUIET_MS, dir: string = configDir()): Promise<PeerTurn> {
+  const path = await findTranscript(sessionId, dir);
   const { mtimeMs } = await stat(path);
   const turn = peerTurnOf(await readEntries(path), msgId);
   return turn.finished && Date.now() - mtimeMs < quietMs ? { ...turn, finished: false } : turn;
@@ -197,13 +207,13 @@ interface ProcessOutput {
   timedOut: boolean;
 }
 
-function run(bin: string, args: string[], cwd: string, input: string, timeoutMs: number, signal?: AbortSignal): Promise<ProcessOutput> {
+function run(bin: string, args: string[], cwd: string, env: NodeJS.ProcessEnv, input: string, timeoutMs: number, signal?: AbortSignal): Promise<ProcessOutput> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
       reject(new Error("Claude Code was stopped before it started"));
       return;
     }
-    const child = spawn(bin, args, { cwd, env: withoutSessionVars(process.env), stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(bin, args, { cwd, env, stdio: ["pipe", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
     let timedOut = false;
@@ -265,8 +275,8 @@ function gitLine(cwd: string, args: string[]): Promise<string | null> {
   });
 }
 
-async function sessionFiles(): Promise<RunningSession[]> {
-  const dir = join(configDir(), "sessions");
+async function sessionFiles(config: string): Promise<RunningSession[]> {
+  const dir = join(config, "sessions");
   const names = await readdir(dir).catch(() => [] as string[]);
   const found: RunningSession[] = [];
   for (const name of names) {
@@ -281,20 +291,21 @@ async function sessionFiles(): Promise<RunningSession[]> {
   return found;
 }
 
-export async function runningSessions(bin: string, cwd: string): Promise<RunningSession[]> {
-  const output = await run(bin, ["agents", "--json"], cwd, "", LIST_TIMEOUT_MS).catch(() => null);
+export async function runningSessions(bin: string, cwd: string, session: Pick<SessionRef, "configDir"> = {}): Promise<RunningSession[]> {
+  const output = await run(bin, ["agents", "--json"], cwd, sessionEnv(session), "", LIST_TIMEOUT_MS).catch(() => null);
   const listed = output && output.code === 0 && !output.timedOut ? parseAgentList(output.stdout) : null;
-  return listed ?? sessionFiles();
+  return listed ?? sessionFiles(configDir(session));
 }
 
-export function discovery(session: Pick<SessionRef, "agentBin" | "cwd">): Discovery {
+export function discovery(session: Pick<SessionRef, "agentBin" | "cwd" | "configDir">): Discovery {
   return {
-    running: () => runningSessions(claudeBin(session), session.cwd),
+    running: () => runningSessions(claudeBin(session), session.cwd, session),
     facts: async (sessionId) => {
-      const path = await findTranscript(sessionId).catch(() => null);
+      const path = await findTranscript(sessionId, configDir(session)).catch(() => null);
       return path ? transcriptFacts(path) : null;
     },
-    requests: async (sessionId) => (await claudeCode.userRequests({ agent: "claude-code", sessionId, cwd: session.cwd })).map((request) => request.text),
+    requests: async (sessionId) =>
+      (await claudeCode.userRequests({ agent: "claude-code", sessionId, cwd: session.cwd, configDir: session.configDir })).map((request) => request.text),
     gitDir: (cwd) => gitLine(cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir"]),
     branch: (cwd) => gitLine(cwd, ["rev-parse", "--abbrev-ref", "HEAD"]),
   };
@@ -345,7 +356,7 @@ function streamRun(session: SessionRef, prompt: string, options: StreamOptions):
     const group = options.work !== undefined;
     const child = spawn(bin, streamArgs(options), {
       cwd: session.cwd,
-      env: { ...withoutSessionVars(process.env), ...options.env },
+      env: { ...sessionEnv(session), ...options.env },
       stdio: ["pipe", "pipe", "pipe"],
       detached: group,
     });
@@ -447,7 +458,7 @@ async function askOnce(session: SessionRef, prompt: string, schema: object, opti
   ];
   if (options.model) args.push("--model", options.model);
   const started = Date.now();
-  const output = await run(bin, args, session.cwd, markPrompt(prompt), options.timeoutMs ?? DEFAULT_ASK_TIMEOUT_MS, options.signal);
+  const output = await run(bin, args, session.cwd, sessionEnv(session), markPrompt(prompt), options.timeoutMs ?? DEFAULT_ASK_TIMEOUT_MS, options.signal);
   const durationMs = Date.now() - started;
   if (output.timedOut) throw new Error(`Claude Code did not answer within ${Math.round(durationMs / 1000)} s`);
   const result = parseResult(output.stdout);
@@ -476,11 +487,12 @@ export const claudeCode: AgentAdapter = {
       cwd,
       agentBin: env.CLAUDE_CODE_EXECPATH,
       agentPid: Number.isInteger(pid) && pid > 0 ? pid : undefined,
+      configDir: configDirOf(env),
     };
   },
 
   async userRequests(session) {
-    const path = await findTranscript(session.sessionId);
+    const path = await findTranscript(session.sessionId, configDir(session));
     const requests: UserRequest[] = [];
     let compacted = 0;
     for await (const entry of conversationEntries(path, true)) {
@@ -496,7 +508,7 @@ export const claudeCode: AgentAdapter = {
   },
 
   async waitUntilIdle(session, timeoutMs) {
-    const path = await findTranscript(session.sessionId);
+    const path = await findTranscript(session.sessionId, configDir(session));
     const deadline = Date.now() + timeoutMs;
     let scanned = -1;
     let finished = false;
@@ -541,7 +553,7 @@ export const claudeCode: AgentAdapter = {
   },
 
   workPermissions(session) {
-    return workPermissions(session.cwd);
+    return workPermissions(session.cwd, settingsPaths(session.cwd, configDir(session)));
   },
 
   localAgents(scope) {
@@ -549,12 +561,12 @@ export const claudeCode: AgentAdapter = {
   },
 
   async deliver(session, agent, text, options = {}) {
-    const output = await run(claudeBin(session), peerArgs(options.model ?? PEER_MODEL, NO_MCP_SERVERS, CONFINED), session.cwd, markPrompt(peerPrompt(agent.name, text)), options.timeoutMs ?? DELIVER_TIMEOUT_MS, options.signal);
+    const output = await run(claudeBin(session), peerArgs(options.model ?? PEER_MODEL, NO_MCP_SERVERS, CONFINED), session.cwd, sessionEnv(session), markPrompt(peerPrompt(agent.name, text)), options.timeoutMs ?? DELIVER_TIMEOUT_MS, options.signal);
     if (output.timedOut) throw new DeliveryError("The helper that delivers the message did not finish in time.", false);
     return readDelivery(output.stdout, agent.name, text);
   },
 
-  peerTurn(sessionId, msgId) {
-    return peerTurn(sessionId, msgId);
+  peerTurn(session, sessionId, msgId) {
+    return peerTurn(sessionId, msgId, QUIET_MS, configDir(session));
   },
 };
