@@ -133,7 +133,8 @@ function bracketFacts(model: BmModel, id: string, at: SelectionAt): ItemFacts | 
   const bracket = model.bracketOf(id);
   if (!bracket) return undefined;
   const ids = groupedIds(model, id);
-  const inline = [`Groups ${plural(ids.length, "commit")} on ${quote(at.label(bracket.branch))}: ${plainOf(model, bracket.from, at.state)} to ${plainOf(model, bracket.to, at.state)}`];
+  const total = ids.reduce((sum, other) => sum + (model.commitOf(other)?.count ?? 1), 0);
+  const inline = [`Groups ${plural(total, "commit")} on ${quote(at.label(bracket.branch))}: ${plainOf(model, bracket.from, at.state)} to ${plainOf(model, bracket.to, at.state)}`];
   const relations: Relation[] = [];
   if (at.drawn.has(bracket.branch)) relations.push({ role: "on", id: bracket.branch, label: at.label(bracket.branch) });
   for (const other of ids) if (at.drawn.has(other)) relations.push({ role: "groups", id: other, label: at.label(other) });

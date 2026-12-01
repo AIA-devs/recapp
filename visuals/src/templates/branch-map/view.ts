@@ -37,6 +37,7 @@ export class BmView implements SceneView<BmFrame> {
   private readonly brackets = new Map<string, BracketView>();
   private readonly links = new Map<string, LineView>();
   private readonly obstacleCache = new Map<number, Obstacles>();
+  private readonly forks: { id: string; base: string; first: string; head: number; full: number }[] = [];
   private readonly titled: boolean;
 
   constructor(
@@ -58,10 +59,18 @@ export class BmView implements SceneView<BmFrame> {
       const cell = layout.cells.get(branch.id);
       if (!cell) continue;
       const stretches = new Map<string, readonly Point[]>();
+      for (const other of model.branches) {
+        const fork = layout.forks.get(other.id);
+        const base = layout.dots.get(other.base ?? "");
+        const first = other.commits[0];
+        if (!fork || !first || !base || layout.lanes[base.lane]?.id !== branch.id) continue;
+        stretches.set(`fork:${other.id}`, fork.slice(0, 2));
+        this.forks.push({ id: other.id, base: branch.id, first: first.id, head: lengthOf(fork.slice(0, 2)), full: lengthOf(fork) });
+      }
       branch.commits.forEach((commit, i) => {
         const seg = layout.stretches.get(commit.id);
         const fork = i === 0 ? layout.forks.get(branch.id) : undefined;
-        if (fork) stretches.set(commit.id, fork);
+        if (fork) stretches.set(commit.id, fork.slice(1));
         else if (seg) stretches.set(commit.id, [seg.a, seg.b]);
       });
       this.branches.set(branch.id, new BranchView(doc, layers, branch.id, cell, layout.counters.get(branch.id), model.laneOf(branch.id) === 0, stretches, env));
@@ -167,7 +176,11 @@ export class BmView implements SceneView<BmFrame> {
       const view = this.branches.get(id);
       return view ? inflate(view.nameRect(), ANCHOR_ROOM) : undefined;
     }
-    if (type === "commit") return layout.dots.get(id)?.rect;
+    if (type === "commit") {
+      const rect = layout.dots.get(id)?.rect;
+      const label = this.commits.get(id)?.labelRect();
+      return rect && label && label.width > 1 ? union([rect, label]) : rect;
+    }
     if (type === "chip") return layout.chips.get(id);
     if (type === "bracket") return this.brackets.get(id)?.labelRect();
     if (type === "link") {
@@ -192,11 +205,21 @@ export class BmView implements SceneView<BmFrame> {
     const whole = frame.motion === "reduced";
     const cur = frame.step >= 0 ? this.engine.state(frame.step) : null;
     const prev = frame.step >= 0 ? this.engine.state(frame.step - 1) : null;
-    for (const [id, view] of this.branches) {
+    const growths = new Map<string, Map<string, number>>();
+    for (const id of this.branches.keys()) {
       const branch = this.model.branchOf(id);
-      const f = frame.objects.get(id);
-      view.draw(f, branch ? this.growth(branch, frame, cur, prev, whole) : new Map(), frame.counters.get(id), whole);
+      growths.set(id, branch ? this.growth(branch, frame, cur, prev, whole) : new Map());
     }
+    for (const fork of this.forks) {
+      const own = growths.get(fork.id);
+      const share = own?.get(fork.first);
+      if (!own || share === undefined) continue;
+      const reached = share * fork.full;
+      const clamp = (value: number) => Math.min(1, Math.max(0, value));
+      growths.get(fork.base)?.set(`fork:${fork.id}`, whole ? share : clamp(reached / fork.head));
+      if (!whole) own.set(fork.first, clamp((reached - fork.head) / (fork.full - fork.head)));
+    }
+    for (const [id, view] of this.branches) view.draw(frame.objects.get(id), growths.get(id) ?? new Map(), frame.counters.get(id), whole);
     for (const [id, view] of this.commits) {
       const visible = frame.objects.get(id)?.visible ?? 0;
       view.draw(frame.objects.get(id), whole ? visible : grown(visible), whole);
