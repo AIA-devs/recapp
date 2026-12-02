@@ -2,9 +2,11 @@ import { FIGURE_REQUEST_SCHEMA } from "./figures/request.js";
 import { ACTION_REST_MS, actionLength } from "./player/pace.js";
 import type { Scrolls } from "./player/scroll.js";
 import type { StagedQuestion } from "./staged.js";
+import { DESKTOP, type Size } from "./viewport.js";
 
 export type BeatKind = "say" | "do" | "show";
-export type ActionName = "goto" | "click" | "fill" | "press" | "select" | "hover";
+export type ActionName = "goto" | "click" | "fill" | "press" | "select" | "hover" | "viewport";
+export const ACTION_NAMES: readonly ActionName[] = ["goto", "click", "fill", "press", "select", "hover", "viewport"];
 export type FindBy = "role" | "label" | "text" | "placeholder" | "css";
 export type TurnExpect = "page" | "open" | "ask" | "change";
 export const TURN_EXPECTS: readonly TurnExpect[] = ["page", "open", "ask", "change"];
@@ -113,10 +115,17 @@ export interface Role {
 
 export type AnswerEnd = "back" | "wait" | "install";
 
+export interface VisualImage {
+  path: string;
+  label: string;
+  file?: string;
+}
+
 export interface Visual {
-  kind: "none" | "mermaid";
+  kind: "none" | "mermaid" | "image";
   source: string;
   caption: string;
+  images?: VisualImage[];
 }
 
 export interface SceneVisual {
@@ -190,6 +199,7 @@ export interface Snapshot {
   box: Box | null;
   before: Shot | null;
   scroll?: SnapshotScroll | null;
+  viewport?: Size;
 }
 
 export function scrollsOf(snapshot: Pick<Snapshot, "scroll"> | null | undefined): Scrolls | null {
@@ -251,7 +261,7 @@ export interface Timeline {
   prepared?: number;
 }
 
-export const VIEWPORT = { width: 1280, height: 800 } as const;
+export const VIEWPORT: Readonly<Size> = DESKTOP;
 export const COLOR_SCHEME = "light" as const;
 
 const text = { type: "string" } as const;
@@ -263,7 +273,7 @@ const BEAT_SCHEMA = {
   properties: {
     kind: { type: "string", enum: ["say", "do"] },
     text,
-    action: { type: "string", enum: ["", "goto", "click", "fill", "press", "select", "hover"] },
+    action: { type: "string", enum: ["", ...ACTION_NAMES] },
     find: { type: "string", enum: ["", "role", "label", "text", "placeholder", "css"] },
     role: text,
     query: text,
@@ -323,8 +333,16 @@ export const SHOW_SCHEMA = {
           visual: {
             type: "object",
             additionalProperties: false,
-            required: ["kind", "source", "caption"],
-            properties: { kind: { type: "string", enum: ["none", "mermaid"] }, source: text, caption: text },
+            required: ["kind", "source", "caption", "images"],
+            properties: {
+              kind: { type: "string", enum: ["none", "mermaid", "image"] },
+              source: text,
+              caption: text,
+              images: {
+                type: "array",
+                items: { type: "object", additionalProperties: false, required: ["path", "label"], properties: { path: text, label: text } },
+              },
+            },
           },
           template: text,
         },
