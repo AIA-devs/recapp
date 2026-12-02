@@ -14,6 +14,7 @@ import {
   keepProductRegistry,
   planLaunch,
   processSource,
+  runCommand,
   runReset,
   setPortVariable,
   startApp,
@@ -385,6 +386,19 @@ test("a reset command that hangs is stopped", async () => {
   await assert.rejects(runReset("echo waiting; sleep 30", dir, join(dir, "app.log"), 400), /did not finish within 0\.4 s, so it was stopped\. What it printed is in /);
   assert.ok(Date.now() - began < 3000);
   assert.ok(await untilTracked(tracked));
+});
+
+test("a command gives back what it printed, runs with the variables it is given, and keeps hidden what it is told to hide", async () => {
+  const dir = await folder();
+  const logPath = join(dir, "app.log");
+  const printed = await runCommand('echo "for $WHO"; echo noise >&2; echo token-123', dir, logPath, { what: "command", env: { WHO: "the owner" }, hide: (output) => output.replaceAll("token-123", "(hidden)") });
+  assert.equal(printed, "for the owner\ntoken-123\n", "only what it printed on its output, not its errors");
+  const log = readFileSync(logPath, "utf8");
+  assert.match(log, /for the owner/);
+  assert.match(log, /noise/);
+  assert.match(log, /\(hidden\)/);
+  assert.doesNotMatch(log, /token-123/);
+  await assert.rejects(runCommand("exit 2", dir, logPath, { what: "command that prepares the test account" }), /^Error: The command that prepares the test account "exit 2" ended with code 2/);
 });
 
 test("a reset command that cannot be started is reported", async () => {

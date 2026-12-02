@@ -5,6 +5,7 @@ import { BRIEF_ANSWER_SCHEMA } from "../pipeline/brief.js";
 import { isAutomatic } from "./automatic.js";
 import { OUTCOME_SCHEMA } from "../changes/prompt.js";
 import { BRIEF_SCHEMA } from "../recap.js";
+import { SIGN_IN_STEPS_SCHEMA } from "../pipeline/snapshots.js";
 import { ENVELOPE_SCHEMA, enveloped, schemaProblems, shapeRepairPrompt, unsupported, withShape } from "./schema.js";
 
 const brief = {
@@ -13,7 +14,16 @@ const brief = {
   summary: "Votes work.",
   items: [{ request: "Add voting", sourceMessages: [1], status: "done", result: "Visitors vote.", evidence: "curl" }],
   decisions: [{ decision: "Three votes", reason: "Asked" }],
-  run: { kind: "web_app", install: "", start: "npm start", url: "http://localhost:4870", portEnv: "PORT", reset: "npm run reset", notes: "" },
+  run: {
+    kind: "web_app",
+    install: "",
+    start: "npm start",
+    url: "http://localhost:4870",
+    portEnv: "PORT",
+    reset: "npm run reset",
+    notes: "",
+    signIn: { account: "a test voter", where: "the local database", prepare: "npm run seed:voter", steps: [{ action: "cookie", find: "", role: "", query: "sid", value: "{{TOKEN}}" }], check: "/vote", cleanup: "" },
+  },
   demo: [{ title: "Vote", shows: [1], steps: ["Click vote"] }],
   questions: [],
   risks: [],
@@ -79,7 +89,7 @@ test("does not let an inherited name pass as a field", () => {
 });
 
 test("every schema RECAPP sends to the copy uses only keywords the check understands", () => {
-  const sent = { ENVELOPE_SCHEMA, BRIEF_SCHEMA, BRIEF_ANSWER_SCHEMA, BEATS_SCHEMA, OUTCOME_SCHEMA, SHOW_SCHEMA };
+  const sent = { ENVELOPE_SCHEMA, BRIEF_SCHEMA, BRIEF_ANSWER_SCHEMA, BEATS_SCHEMA, OUTCOME_SCHEMA, SHOW_SCHEMA, SIGN_IN_STEPS_SCHEMA };
   for (const [name, schema] of Object.entries(sent)) assert.deepEqual(unsupported(schema, name), []);
   assert.deepEqual(unsupported({ type: "object", allOf: [], properties: { a: { $ref: "#/x" }, b: { type: "date" }, c: { items: { uniqueItems: true } } } }), [
     "schema.allOf",
@@ -91,7 +101,7 @@ test("every schema RECAPP sends to the copy uses only keywords the check underst
 
 const beat = { kind: "say", text: "Hello", action: "", find: "", role: "", query: "", value: "", step: 0 };
 const shownBeat = { kind: "show", text: "A post arrives", action: "", find: "", role: "", query: "", value: "", step: 0 };
-const writtenPoint = { title: "Limit", relatesTo: [4], beats: [beat], visual: { kind: "none", source: "", caption: "" }, template: "flow" };
+const writtenPoint = { title: "Limit", relatesTo: [4], beats: [beat], visual: { kind: "none", source: "", caption: "", images: [] }, template: "flow" };
 const visualEntry = { point: 1, template: "flow", data: { title: "Limit", nodes: [{ id: "api", kind: "service", label: "API" }] }, steps: [{ focus: ["api"] }], beats: [beat, shownBeat] };
 
 test("the show, its visuals and their repairs fit the checker, and a wrong answer to each is named", () => {

@@ -1,3 +1,4 @@
+import { appendFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { chromium, type Browser } from "playwright";
@@ -13,6 +14,8 @@ import { isEmpty, pageSession, renewedBy, savedFrom, type PostedSession, type Pr
 import type { Beat } from "../presentation.js";
 import { productDir, type Recap } from "../recap.js";
 import { PageHung, STEP_LIMIT_MS, within } from "../recorder.js";
+import { cleanUpAccount, hiddenText, prepareAccount, recipeOf, recipeProblem, signInProduct, type Values } from "../test-account.js";
+import type { SignInRecipe } from "../recap.js";
 import { IdleTimer } from "./idle.js";
 import { placeOf, replaySteps } from "./replay.js";
 import { advance, ASLEEP, type LiveEvent, type LiveStatus } from "./status.js";
@@ -36,11 +39,18 @@ export interface SignInAddress {
   declared: string | null;
 }
 
+interface Account {
+  recipe: SignInRecipe;
+  cwd: string;
+  values: Values;
+}
+
 interface Running {
   app: RunningApp;
   embed: EmbedProxy;
   browser: Browser | null;
   swapping: boolean;
+  account: Account | null;
 }
 
 interface Task {
@@ -140,7 +150,7 @@ export class LiveSession {
   }
 
   private extras(): EmbedExtras {
-    return { session: () => pageSession(this.saved), onSession: (posted) => this.takeSession(posted) };
+    return { session: () => pageSession(this.saved), cookies: () => this.saved?.cookies ?? null, onSession: (posted) => this.takeSession(posted) };
   }
 
   private takeSession(posted: PostedSession): void {
@@ -372,6 +382,7 @@ export class LiveSession {
   private async start(wake: number): Promise<void> {
     let app: RunningApp | null = null;
     let embed: EmbedProxy | null = null;
+    let account: Account | null = null;
     try {
       const recap = this.prepared();
       const starter = this.embed;
@@ -383,21 +394,50 @@ export class LiveSession {
       const problem = manyPorts(recap.brief?.run, (port) => port !== own && groupListensOn(started.pid, port));
       if (problem) throw new Error(problem);
       const key = signInKey(recap);
+      account = await this.signInWithAccount(recap, started.url, key);
       this.saved = key !== null && this.sessions ? await this.sessions.read(key) : null;
       const declared = recap.signIn || this.saved ? this.ownPort(recap, app.url) : null;
       embed = await starter(app.url, () => this.idle.touch(), { ...this.extras(), port: declared ?? undefined }).catch((error: unknown) => {
         throw new Error(`The product could not be put in a frame: ${messageOf(error)}`);
       });
       if (wake !== this.wakes) throw new Error("The live page was put to sleep while it was waking");
-      const running: Running = { app, embed, browser: null, swapping: false };
+      const running: Running = { app, embed, browser: null, swapping: false, account };
       this.running = running;
       this.watchProduct(running, app);
       this.idle.start();
       this.apply({ type: "woken" });
     } catch (error) {
       await Promise.allSettled([app?.stop(), embed?.close()]);
+      await this.removeAccount(account);
       if (wake === this.wakes) this.apply({ type: "failed", error: messageOf(error) });
     }
+  }
+
+  private async signInWithAccount(recap: Recap, productUrl: string, key: string | null): Promise<Account | null> {
+    const recipe = recipeOf(recap.brief?.run);
+    if (!recipe || key === null || !this.sessions) return null;
+    const log = join(this.dir, "live.log");
+    const problem = recipeProblem(recipe);
+    if (problem) {
+      await appendFile(log, `${problem}\n`).catch(() => {});
+      return null;
+    }
+    const account: Account = { recipe, cwd: productDir(recap), values: {} };
+    try {
+      account.values = await prepareAccount(recipe, account.cwd, log, productUrl);
+      await this.sessions.write(key, await signInProduct(recipe, productUrl, account.values));
+    } catch (error) {
+      await appendFile(log, `Signing in with the test account did not work, so the live page opens without it: ${hiddenText(messageOf(error), account.values)}\n`).catch(() => {});
+    }
+    return account;
+  }
+
+  private async removeAccount(account: Account | null): Promise<void> {
+    if (!account || account.recipe.cleanup === "") return;
+    const log = join(this.dir, "live.log");
+    await cleanUpAccount(account.recipe, account.cwd, log, account.values).catch((error: unknown) =>
+      appendFile(log, `The test account could not be removed: ${hiddenText(messageOf(error), account.values)}\n`).catch(() => {}),
+    );
   }
 
   private watchProduct(run: Running, app: RunningApp): void {
@@ -409,6 +449,7 @@ export class LiveSession {
 
   private async stop(run: Running): Promise<void> {
     await Promise.allSettled([run.browser?.close(), run.app.stop(), run.embed.close()]);
+    await this.removeAccount(run.account);
   }
 
   private async fail(run: Running, message: string): Promise<void> {

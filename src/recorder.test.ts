@@ -75,6 +75,11 @@ before(async () => {
       return res.end(`<title>Sign in</title><h1>Sign in</h1><button onclick="location.assign('${elsewhere}/realms/acme/auth?client_id=spa&redirect_uri=http%3A%2F%2Fapp%2Fcallback&response_type=code')">Login</button>`);
     }
     if (req.url === "/account") return res.end(`<title>Account</title><label>Password <input type="password"></label>`);
+    if (req.url === "/sizes") {
+      return res.end(
+        `<title>Sizes</title><style>#menu{display:none}@media (max-width:600px){#side{display:none}#menu{display:block}}</style><nav id="side"><a href="/second">Second</a></nav><button id="menu">Menu</button><p id="seen"></p><script>const tell = () => (document.getElementById("seen").textContent = innerWidth + " " + (matchMedia("(pointer: coarse)").matches ? "touch" : "mouse")); tell(); addEventListener("resize", tell)</script>`,
+      );
+    }
     if (req.url === "/whoami") {
       return res.end(`<title>Who</title><p id="who"></p><script>document.getElementById("who").textContent = [sessionStorage.getItem("token"), localStorage.getItem("theme"), document.cookie, location.origin].join(" | ")</script>`);
     }
@@ -165,6 +170,30 @@ test("an address written the way the brief has it is opened on the product as it
   await recorder.close();
   assert.equal(opened.url, `${origin}/second?tab=1`);
   assert.equal(opened.status, 200);
+});
+
+test("a viewport step lays the same page out again at that size, with touch on a phone, and its snapshot keeps the size", { skip }, async () => {
+  const dir = await folder();
+  const recorder = await Recorder.open(dir, origin);
+  const desk = await recorder.run(0, 0, beat("Open the page", "goto", { value: "/sizes" }), origin);
+  const phone = await recorder.run(0, 1, beat("Now the same page on a phone", "viewport", { value: "phone" }), origin);
+  const menu = await recorder.run(0, 2, beat("Open the menu", "click", { find: "role", role: "button", query: "Menu" }), origin);
+  const wide = await recorder.run(0, 3, beat("And on a wide screen", "viewport", { value: "1440x900" }), origin);
+  const back = await recorder.run(0, 4, beat("Back to the desktop", "viewport", { value: "desktop" }), origin);
+  await assert.rejects(recorder.run(0, 5, beat("A watch", "viewport", { value: "watch" }), origin), /"watch" is not a size RECAPP can show/);
+  await recorder.close();
+  assert.equal(desk.viewport, undefined, "the desktop size is the show's own size and is not repeated");
+  assert.deepEqual(phone.viewport, { width: 390, height: 844 });
+  assert.equal(phone.url, `${origin}/sizes`, "the page stays open");
+  assert.equal(phone.box, null);
+  assert.deepEqual(menu.viewport, { width: 390, height: 844 }, "the steps after it stay at that size");
+  assert.deepEqual(wide.viewport, { width: 1440, height: 900 });
+  assert.equal(back.viewport, undefined);
+  assert.match(await readFile(join(dir, "0000.aria.yml"), "utf8"), /paragraph: 1280 mouse/);
+  assert.match(await readFile(join(dir, "0001.aria.yml"), "utf8"), /paragraph: 390 touch/);
+  assert.match(await readFile(join(dir, "0003.aria.yml"), "utf8"), /paragraph: 1440 mouse/);
+  const picture = await readFile(join(dir, "0001.png"));
+  assert.deepEqual([picture.readUInt32BE(16), picture.readUInt32BE(20)], [780, 1688], "the phone snapshot is the phone's size at twice the pixels");
 });
 
 test("an empty page is recorded as empty, so a later check has something to compare with", { skip }, async () => {

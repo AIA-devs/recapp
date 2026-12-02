@@ -6,7 +6,7 @@ import WebSocket, { WebSocketServer } from "ws";
 import { Access } from "../access.js";
 import { embedProxies } from "./index.js";
 import { DRIVER_PATH } from "./protocol.js";
-import { ancestorsFor, cookieForProxy, framedBy, insideProxy, stageOriginOf, withDriver, withoutRecappCookies, type EmbedProxy } from "./proxy.js";
+import { ancestorsFor, cookieForProxy, framedBy, insideProxy, stageOriginOf, withDriver, withKeptCookies, withoutRecappCookies, type EmbedProxy } from "./proxy.js";
 
 const RECAPP_PORT = 4821;
 const KEY = "c".repeat(64);
@@ -136,6 +136,22 @@ test("the product sees its own address and never RECAPP's cookie", async () => {
   assert.equal(seen.origin, `http://127.0.0.1:${productPort}`);
   assert.equal(seen.referer, `http://127.0.0.1:${productPort}/form?x=1`);
   assert.equal(answer.headers.get("set-cookie"), "session=1; Path=/; SameSite=Lax");
+});
+
+test("the cookies of a kept sign-in go to the product with every request, and the viewer's own cookies win", async () => {
+  assert.equal(withKeptCookies(undefined, { boatshow_session: "t-1" }), "boatshow_session=t-1");
+  assert.equal(withKeptCookies("theme=dark; boatshow_session=mine", { boatshow_session: "t-1", lang: "en" }), "theme=dark; boatshow_session=mine; lang=en");
+  assert.equal(withKeptCookies("theme=dark", null), "theme=dark");
+  assert.equal(withKeptCookies(undefined, {}), undefined);
+  assert.equal(withKeptCookies(undefined, { recapp_key_5000: "x" }), undefined);
+  const signedIn = await embedProxies({ gate: access, host: "127.0.0.1", port: RECAPP_PORT, holdMs: 200 })(`http://127.0.0.1:${productPort}/`, () => {}, { cookies: () => ({ boatshow_session: "t-1" }) });
+  try {
+    const answer = await fetch(`http://127.0.0.1:${signedIn.port}/headers`, { headers: { cookie: `${viewerCookie}; theme=dark` } });
+    const seen = (await answer.json()) as Record<string, string>;
+    assert.equal(seen.cookie, "theme=dark; boatshow_session=t-1");
+  } finally {
+    await signedIn.close();
+  }
 });
 
 test("a viewer on another machine needs the key, on the pages and on the driver alike", async () => {

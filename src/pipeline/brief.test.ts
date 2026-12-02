@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Brief } from "../recap.js";
-import { BRIEF_ANSWER_SCHEMA, beginning, messageList, onlyPerson, prompt } from "./brief.js";
+import { BRIEF_ANSWER_SCHEMA, beginning, messageList, onlyPerson, prompt, SIGN_IN_FIELD } from "./brief.js";
 
 const pasted = `[27/11/2026, 20:23:37] Kote: Team members:\n\n${"Konstantine said the demo has to run offline. ".repeat(250)}`;
 
@@ -37,7 +37,7 @@ test("lists every message with its number and keeps the prompt short", () => {
   assert.match(list, /^\[1\] \[27\/11\/2026/);
   assert.match(list, /\n\n\[2\] Ну че там все в порядке\? Работа идет\n\n\[7\] /);
   const text = prompt(requests, null);
-  assert.ok(text.length < 7000, `the prompt is ${text.length} characters for ${pasted.length * 2} characters of messages`);
+  assert.ok(text.length < 9500, `the prompt is ${text.length} characters for ${pasted.length * 2} characters of messages`);
   assert.match(text, /notWrittenByPerson/);
 });
 
@@ -64,6 +64,20 @@ test("gives the summarized messages one budget, filled from the newest backwards
   assert.ok((parts[3]?.length ?? 0) < 400);
   const many = Array.from({ length: 300 }, (_, index) => long(index + 1));
   assert.ok(messageList(many).length < 70_000 + 300 * 400, `${messageList(many).length} characters`);
+});
+
+test("asks how to sign the product in with a test account of the development environment, and never production", () => {
+  const text = prompt([{ index: 1, text: "Make the portal fit phones", timestamp: null }], null);
+  assert.ok(text.includes(SIGN_IN_FIELD));
+  assert.match(SIGN_IN_FIELD, /never leave the show on the sign-in page because an account is missing/);
+  assert.match(SIGN_IN_FIELD, /creates the account when it is missing and leaves it when it is there, so it can run again and again/);
+  assert.match(SIGN_IN_FIELD, /as RECAPP_<NAME>=<value>/);
+  assert.match(SIGN_IN_FIELD, /Write a password or token only as \{\{NAME\}\}/);
+  assert.match(SIGN_IN_FIELD, /Only ever the development environment this thread used/);
+  assert.match(SIGN_IN_FIELD, /Never production, never a staging environment real people use, never a real person's account or password/);
+  const run = BRIEF_ANSWER_SCHEMA.properties.run;
+  assert.ok((run.required as readonly string[]).includes("signIn"));
+  assert.deepEqual(run.properties.signIn.properties.steps.items.properties.action.enum, ["goto", "click", "fill", "press", "select", "cookie", "storage"]);
 });
 
 test("asks for the list of messages the person did not write before the brief", () => {

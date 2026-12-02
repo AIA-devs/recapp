@@ -4,7 +4,7 @@ import type { Beat, Presentation } from "../presentation.js";
 import { figureRequestRule } from "../figures/rule.js";
 import type { Brief } from "../recap.js";
 import { languageRule } from "./language.js";
-import { FULL, prompt, SHORT, showMode, SIZED, withoutBrowserBeats, writtenShow } from "./script.js";
+import { FULL, PICTURES, picturesNote, prompt, REAL_SCREENS, SHORT, showMode, signInRule, SIZED, withoutBrowserBeats, writtenShow } from "./script.js";
 
 const run = (kind: Brief["run"]["kind"], url = "http://localhost:4870"): Brief["run"] => ({ kind, install: "", start: "npm start", url, portEnv: "PORT", reset: "", notes: "" });
 const say = (text: string): Beat => ({ kind: "say", text, action: "", find: "", role: "", query: "", value: "" });
@@ -117,6 +117,36 @@ test("offers the catalog's templates for work with nothing to click, and keeps d
   assert.match(prompt(null, run("library", ""), null, templates), /where it helps, a visual\./);
 });
 
+test("a web show can change the window size, shows real screens instead of diagrams, and can show the thread's pictures", () => {
+  const web = prompt(null, run("web_app"));
+  assert.match(web, /action "viewport": "value" is the size of the browser window from this beat on: "phone" \(390 by 844, a touch screen\), "tablet" \(768 by 1024, a touch screen\), "desktop" \(1280 by 800, the size every show starts at\)/);
+  assert.match(web, /show the same page at each size, one after the other/);
+  assert.ok(web.includes(REAL_SCREENS));
+  assert.match(REAL_SCREENS, /^A diagram never stands in for a screen\./);
+  assert.ok(web.includes(PICTURES));
+  assert.match(PICTURES, /Set its visual kind to "image", put up to four of them in "images"/);
+  assert.doesNotMatch(prompt(null, run("library", "")), /action "viewport"|A diagram never stands in for a screen/);
+  assert.ok(prompt(null, run("library", "")).includes(PICTURES), "a show without a browser can still show the pictures the thread took");
+});
+
+test("a show whose brief signs in by itself opens the pages behind the sign-in and never says it cannot sign in", () => {
+  const plain = run("web_app");
+  assert.equal(signInRule(plain), "");
+  assert.doesNotMatch(prompt(null, plain), /signs the product in/);
+  const step = { action: "cookie" as const, find: "" as const, role: "", query: "sid", value: "{{TOKEN}}" };
+  const signed = { ...plain, signIn: { account: "a test exhibitor", where: "the dev API", prepare: "./setup.sh", steps: [step], check: "/portal", cleanup: "./cleanup.sh" } };
+  const text = prompt(null, signed);
+  assert.match(text, /RECAPP signs the product in as a test exhibitor before the show starts, as the brief says, so the show starts signed in: open the pages behind the sign-in directly with a goto/);
+  assert.match(text, /Never say that you cannot sign in\./);
+  assert.equal(signInRule({ ...plain, signIn: { ...signed.signIn, steps: [] } }), "");
+});
+
+test("the note says how many of the thread's pictures were kept and which were left out", () => {
+  assert.equal(picturesNote({ taken: 0, missing: [], emptied: [] }), "");
+  assert.equal(picturesNote({ taken: 2, missing: [], emptied: [] }), ", 2 pictures from the thread");
+  assert.equal(picturesNote({ taken: 1, missing: ["qa/gone.png"], emptied: [3] }), ", 1 picture from the thread, 1 picture left out because it is not an image in the project: qa/gone.png");
+});
+
 test("keeps the show as written, without show beats before there is a visual", () => {
   const written = writtenShow({
     points: [
@@ -132,6 +162,11 @@ test("keeps the show as written, without show beats before there is a visual", (
   });
   assert.deepEqual(written.points[0]?.beats, [say("Posting is limited."), act]);
   assert.equal(written.points[0]?.template, "flow");
+  const pictured = writtenShow({
+    points: [{ title: "Before and after", relatesTo: [1], beats: [say("Here they are.")], visual: { kind: "image", source: "", caption: "Boats", images: [{ path: "qa/a.png", label: "Before" }] }, template: "table" }],
+    visuals: [],
+  });
+  assert.equal(pictured.points[0]?.template, "", "a point that shows pictures gets no animated visual");
 });
 
 test("the show prompt grows only by the figure request rule and the list of figures already asked for", () => {

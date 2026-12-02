@@ -1,10 +1,11 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { chromium, type Browser, type Locator, type Page } from "playwright";
+import { chromium, type Browser, type CDPSession, type Locator, type Page } from "playwright";
 import { GUARDED_CONTEXT, GUARDED_LAUNCH, guardPage, insideProduct, type Refusal } from "./guard.js";
 import { looksLikeLoginPage, mappedHost, pageSession, restoreSession, SESSION_MARK, signInWords, type ProductSession, type SignIn } from "./signin.js";
 import { aimScroll, changedSpan, resultScroll, watchChanges, type Span, type View } from "./player/scroll.js";
 import { beforeFileFor, COLOR_SCHEME, VIEWPORT, type Beat, type Box, type PageShot, type Shot, type Snapshot, type SnapshotScroll } from "./presentation.js";
+import { keptSize, sizeOf, sizeProblem, touches, type Size } from "./viewport.js";
 
 const TARGET_TIMEOUT_MS = 4000;
 const ACTION_TIMEOUT_MS = 6000;
@@ -113,8 +114,27 @@ async function target(page: Page, beat: Beat): Promise<{ locator: Locator; aimed
   return { locator, aimed: { from: view.scroll, aim: (await viewOf(page)).scroll, near: span } };
 }
 
+const touchSessions = new WeakMap<Page, Promise<CDPSession>>();
+
+export async function resize(page: Page, size: Size): Promise<void> {
+  let session = touchSessions.get(page);
+  if (!session) {
+    session = page.context().newCDPSession(page);
+    touchSessions.set(page, session);
+  }
+  await (await session).send("Emulation.setTouchEmulationEnabled", touches(size) ? { enabled: true, maxTouchPoints: 5 } : { enabled: false });
+  await page.setViewportSize(size);
+}
+
 async function perform(page: Page, beat: Beat, baseUrl: string, step: StepOptions): Promise<{ box: Box | null; aimed: Aimed }> {
   const options = { timeout: ACTION_TIMEOUT_MS };
+  if (beat.action === "viewport") {
+    const size = sizeOf(beat.value);
+    if (!size) throw new Error(sizeProblem(beat.value) ?? `The step "${beat.text}" does not say which size`);
+    const from = (await viewOf(page).catch(() => null))?.scroll ?? 0;
+    await resize(page, size);
+    return { box: null, aimed: { from, aim: from, near: null } };
+  }
   if (beat.action === "goto") {
     const from = (await viewOf(page).catch(() => null))?.scroll ?? 0;
     await page.goto(insideProduct(beat.value, baseUrl, step.alsoKnownAs), { waitUntil: "load", timeout: NAVIGATION_TIMEOUT_MS });
@@ -286,7 +306,8 @@ export class Recorder {
       const id = this.count++;
       const scroll: SnapshotScroll | null =
         taken.page || after ? { from: acted.from, aim: acted.aim, landed: acted.landed, result: acted.result, before: taken.page, after } : null;
-      return { id, pointIndex, beatIndex, file, url: this.page.url(), status: this.status, box: acted.box, before: taken.before, scroll };
+      const size = keptSize(this.page.viewportSize() ?? VIEWPORT);
+      return { id, pointIndex, beatIndex, file, url: this.page.url(), status: this.status, box: acted.box, before: taken.before, scroll, ...(size ? { viewport: size } : {}) };
     } catch (error) {
       if (error instanceof PageHung) this.hung = true;
       await Promise.all([beforeFile, file, ariaFileOf(file), pageFileFor(beforeFile), pageFileFor(file)].map((name) => rm(join(this.dir, name), { force: true })));

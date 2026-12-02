@@ -29,6 +29,7 @@ export interface EmbedProxyOptions {
   ancestors?: readonly string[];
   onUse?: () => void;
   onSession?: (posted: PostedSession) => void;
+  cookies?: () => Record<string, string> | null;
   holdMs?: number;
   slowPageMs?: number;
   port?: number;
@@ -48,6 +49,15 @@ export function withoutRecappCookies(header: string | undefined): string | undef
     .map((part) => part.trim())
     .filter((part) => part !== "" && !RECAPP_COOKIE.test(part.split("=")[0] ?? ""));
   return kept.length > 0 ? kept.join("; ") : undefined;
+}
+
+export function withKeptCookies(header: string | undefined, kept: Record<string, string> | null | undefined): string | undefined {
+  const names = new Set((header ?? "").split(";").map((part) => part.split("=")[0]?.trim() ?? ""));
+  const added = Object.entries(kept ?? {})
+    .filter(([name]) => name !== "" && !names.has(name) && !RECAPP_COOKIE.test(name))
+    .map(([name, value]) => `${name}=${value}`);
+  if (added.length === 0) return header;
+  return [header, ...added].filter((part) => part !== undefined && part !== "").join("; ");
 }
 
 export function stageOriginOf(hostHeader: string | undefined, recappPort: number): string | null {
@@ -134,14 +144,14 @@ function hostOf(target: URL): string {
   return target.host;
 }
 
-function upstreamHeaders(req: IncomingMessage, target: URL): IncomingHttpHeaders {
+function upstreamHeaders(req: IncomingMessage, target: URL, kept: Record<string, string> | null = null): IncomingHttpHeaders {
   const headers: IncomingHttpHeaders = {};
   for (const [name, value] of Object.entries(req.headers)) {
     if (!HOP_HEADERS.has(name)) headers[name] = value;
   }
   headers.host = hostOf(target);
   headers["accept-encoding"] = "identity";
-  const cookie = withoutRecappCookies(req.headers.cookie);
+  const cookie = withKeptCookies(withoutRecappCookies(req.headers.cookie), kept);
   if (cookie === undefined) delete headers.cookie;
   else headers.cookie = cookie;
   if (headers.origin !== undefined) headers.origin = target.origin;
@@ -292,7 +302,7 @@ export async function startEmbedProxy(options: EmbedProxyOptions): Promise<Embed
     }
     const attempt = (): void => {
       const product = target;
-      const upstream = request({ hostname: product.hostname.replace(/^\[|\]$/g, ""), port: product.port || 80, method: req.method, path, headers: upstreamHeaders(req, product) }, (answer) => {
+      const upstream = request({ hostname: product.hostname.replace(/^\[|\]$/g, ""), port: product.port || 80, method: req.method, path, headers: upstreamHeaders(req, product, options.cookies?.() ?? null) }, (answer) => {
         if (over) return void answer.destroy();
         if (slow) clearTimeout(slow);
         pass(req, res, answer, product, ancestors);
@@ -386,7 +396,7 @@ export async function startEmbedProxy(options: EmbedProxyOptions): Promise<Embed
     }
     const product = target;
     const upstream = connect(Number(product.port || 80), product.hostname.replace(/^\[|\]$/g, ""), () => {
-      const headers = upstreamHeaders(req, product);
+      const headers = upstreamHeaders(req, product, options.cookies?.() ?? null);
       headers.connection = "Upgrade";
       headers.upgrade = req.headers.upgrade ?? "websocket";
       const lines = [`${req.method ?? "GET"} ${req.url ?? "/"} HTTP/1.1`];

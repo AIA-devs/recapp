@@ -11,6 +11,7 @@ const STOP_GRACE_MS = 3000;
 const GONE_POLL_MS = 500;
 const RESET_TIMEOUT_MS = 60_000;
 const RESET_OUTPUT_LIMIT = 8000;
+const COMMAND_STDOUT_LIMIT = 64_000;
 const CLOSE_WAIT_MS = 300;
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "0.0.0.0"]);
 const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -391,18 +392,30 @@ export async function stopLeftProducts(graceMs = STOP_GRACE_MS, dir: string | nu
   return { stopped, skipped: null };
 }
 
-export async function runReset(command: string, cwd: string, logPath: string, timeoutMs = RESET_TIMEOUT_MS): Promise<void> {
+export interface CommandOptions {
+  what: string;
+  timeoutMs?: number;
+  env?: Record<string, string>;
+  hide?: (output: string) => string;
+}
+
+export async function runCommand(command: string, cwd: string, logPath: string, options: CommandOptions): Promise<string> {
+  const timeoutMs = options.timeoutMs ?? RESET_TIMEOUT_MS;
   const child = spawn("bash", ["-lc", command], {
     cwd,
     detached: true,
     stdio: ["ignore", "pipe", "pipe"],
-    env: withoutSessionVars(process.env),
+    env: { ...withoutSessionVars(process.env), ...options.env },
   });
   let output = "";
+  let printed = "";
   const collect = (chunk: string) => {
     output = (output + chunk).slice(-RESET_OUTPUT_LIMIT);
   };
-  child.stdout?.setEncoding("utf8").on("data", collect);
+  child.stdout?.setEncoding("utf8").on("data", (chunk: string) => {
+    collect(chunk);
+    printed = (printed + chunk).slice(-COMMAND_STDOUT_LIMIT);
+  });
   child.stderr?.setEncoding("utf8").on("data", collect);
   let timedOut = false;
   let timer: NodeJS.Timeout | null = null;
@@ -429,14 +442,20 @@ export async function runReset(command: string, cwd: string, logPath: string, ti
   if (timer) clearTimeout(timer);
   child.stdout?.destroy();
   child.stderr?.destroy();
-  await appendFile(logPath, `$ ${command}\n${output}${output === "" || output.endsWith("\n") ? "" : "\n"}`).catch(() => {});
+  const entry = `$ ${command}\n${output}${output === "" || output.endsWith("\n") ? "" : "\n"}`;
+  await appendFile(logPath, options.hide ? options.hide(entry) : entry).catch(() => {});
   const kept = `What it printed is in ${logPath}`;
-  if (ended instanceof Error) throw new Error(`The reset command "${command}" could not be run: ${ended.message}`);
-  if (timedOut) throw new Error(`The reset command "${command}" did not finish within ${timeoutMs / 1000} s, so it was stopped. ${kept}`);
+  if (ended instanceof Error) throw new Error(`The ${options.what} "${command}" could not be run: ${ended.message}`);
+  if (timedOut) throw new Error(`The ${options.what} "${command}" did not finish within ${timeoutMs / 1000} s, so it was stopped. ${kept}`);
   if (ended.code !== 0) {
     const how = ended.code === null ? `was stopped by ${ended.signal}` : `ended with code ${ended.code}`;
-    throw new Error(`The reset command "${command}" ${how}. ${kept}`);
+    throw new Error(`The ${options.what} "${command}" ${how}. ${kept}`);
   }
+  return printed;
+}
+
+export async function runReset(command: string, cwd: string, logPath: string, timeoutMs = RESET_TIMEOUT_MS): Promise<void> {
+  await runCommand(command, cwd, logPath, { what: "reset command", timeoutMs });
 }
 
 async function reachable(url: string): Promise<boolean> {
