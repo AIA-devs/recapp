@@ -15,7 +15,7 @@
 
 You left an agent working for an hour, or for the night. It came back with five screens of text, and you still don't know what it actually did.
 
-Type `/recapp` in that thread instead. You get a show: a voice walks you through what you asked for and what you got, your real product plays on screen with a cursor clicking through it, and you can stop it at any moment to ask a question, try something yourself, or say what should be different.
+Type `/recapp` in Claude Code or `$recapp` in Codex. A voice walks you through what you asked for and what you got, your real product plays on screen with a cursor clicking through it, and you can stop it at any moment to ask a question, try something yourself, or say what should be different.
 
 ## What you get
 
@@ -28,7 +28,7 @@ Type `/recapp` in that thread instead. You get a show: a voice walks you through
 
 ## Install
 
-You need Node 20 or newer and Claude Code. RECAPP is not on npm yet, so it is installed from this repository:
+You need Node 20 or newer and either Claude Code or a signed-in Codex CLI with `codex exec fork` support. Install RECAPP from this repository.
 
 ```sh
 git clone https://github.com/AIA-devs/recapp.git
@@ -40,6 +40,8 @@ node dist/cli.js install
 ```
 
 The Playwright line downloads the browser RECAPP records the show in; on Linux `--with-deps` also installs the system libraries it needs, and asks for sudo. `node dist/cli.js install` adds the `/recapp` skill to Claude Code and checks that the browser starts. If a thread that was already open does not see the skill, start a new one.
+
+For Codex, run `node dist/cli.js install --agent codex` to install the `$recapp` skill. Use it in your Codex thread with the same arguments as the Claude Code examples below. To recap a saved Codex thread from your shell, run `recapp start --agent codex --session <id>` in its project directory.
 
 For the `recapp` command itself (`recapp status`, `recapp stop` and the rest), run `npm link`. If the shell then says `recapp: command not found`, npm's folder for commands is not on your PATH:
 
@@ -57,9 +59,9 @@ One command, in the RECAPP folder:
 node dist/cli.js update
 ```
 
-(or `recapp update` once `npm link` has put the command on your PATH). It runs `git pull`, `npm install` and `npm run build`, brings the `/recapp` skill up to date in every Claude Code folder it was installed in, and stops the RECAPP process of the old version, unless it is preparing a recap right then. The next `/recapp` starts the new one. Open a new Claude Code thread afterwards: a thread that was already open keeps the old skill.
+(or `recapp update` once `npm link` has put the command on your PATH). It runs `git pull`, `npm install` and `npm run build`, brings installed RECAPP skills up to date, and stops the old RECAPP process when it is idle. Open a new thread to use the updated skill and start the new version.
 
-If you only pulled and built, RECAPP catches up by itself: the next `/recapp` updates the skill and restarts the RECAPP process when it runs an older build and is not busy.
+If you only pulled and built, the next recap updates the skill and restarts the RECAPP process when it runs an older build and is idle.
 
 A RECAPP from before `recapp update` does not have the command yet. Update it once by hand:
 
@@ -69,7 +71,7 @@ git pull && npm install && npm run build && node dist/cli.js stop && node dist/c
 
 ## Use
 
-1. In the Claude Code thread you want to look back on, type `/recapp`.
+1. In the thread you want to look back on, type `/recapp` in Claude Code or `$recapp` in Codex.
 2. Open the link the agent gives you, such as `http://localhost:4821/r/1a2b3c4d`.
 3. The page shows the preparation as it goes. A normal thread takes a couple of minutes; a long night of work can take ten or more.
 4. Press play. The show can be played as soon as its first point is ready, while the rest is still being prepared.
@@ -119,10 +121,10 @@ The browser lets a page use the microphone only on `localhost` or https. If RECA
 
 | Command | What it does |
 | --- | --- |
-| `recapp install` | Add the `/recapp` skill to Claude Code (`--project` for the current project only) |
-| `recapp uninstall` | Remove it |
-| `recapp update` | Pull, install and build the new RECAPP, update the skill and stop the old RECAPP process |
-| `recapp start` | Recap the thread it is run from; this is what `/recapp` runs |
+| `recapp install` | Add `/recapp` for Claude Code or `$recapp` with `--agent codex`. Use `--project` for the current project only. |
+| `recapp uninstall` | Remove the skill for the selected agent and scope |
+| `recapp update` | Pull, install and build the new RECAPP, update the installed skills and stop the old RECAPP process |
+| `recapp start` | Recap the current thread or pass `--agent` and `--session` for a saved thread |
 | `recapp status` | List your recaps |
 | `recapp narrate <id>` | Add or redo the voice of a recap |
 | `recapp figures` | List the figures the model asked the visuals library for (`--export <dir>` copies them) |
@@ -130,7 +132,7 @@ The browser lets a page use the microphone only on `localhost` or https. If RECA
 
 ## Good to know
 
-- Claude Code is the only agent supported for now. RECAPP sits above the agent, with an adapter for each, so others can follow.
+- Codex supports recaps, follow-up questions and recording change requests. Sending change requests from the player requires a Claude Code recap.
 - The product in the show has to run in a browser, over http. Native and mobile apps are not supported.
 - A product behind a sign-in, with an identity provider or a login page of its own, is shown signed in: the recap page says when the product asks for one, you sign in once in a window of its own, and the show is recorded again, signed in. Anyone you give the recap's link with its key opens the live app signed in as you. See [the reference](docs/REFERENCE.md#products-behind-a-sign-in).
 - The live app is shown in its light colour scheme, the same as the recorded show, whatever your system uses.

@@ -42,6 +42,6 @@ Open:
 - The repository has no LICENSE file.
 - S7: after a repaired browser step the remaining `show` beats play at the end of the point; no fingerprint of the library build is stored with a visual.
 - S6: a process that leaves both the group and the marker is not stopped; while the copy works only its instructions keep it from RECAPP's own local-only routes.
-- A recap cannot be cancelled from the page. Products served over https are not supported. Products that need several ports are not embedded (`embedProblem`). Claude Code is the only agent.
+- A recap cannot be cancelled from the page. Products served over https are not supported. Products that need several ports are not embedded (`embedProblem`). Sending change requests from the player requires Claude Code.
 
 The microphone in a browser works only on https or localhost. From another machine: an ssh tunnel for both ports, `ssh -N -L 4821:127.0.0.1:4821 -L 4822:127.0.0.1:4822 <host>`, with RECAPP started with `RECAPP_EMBED_PORT=4822`, or the browser's flag for insecure origins.

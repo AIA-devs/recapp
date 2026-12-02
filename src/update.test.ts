@@ -162,9 +162,12 @@ test("recapp update brings every installed skill up to date and stops the RECAPP
   const fake = await fakeRecapp({ name: "recapp", version: "0.0.1", pid: 4242, root: ROOT_DIR, build: "old-build", busy: false });
   const { env, config, home } = await setting(fake.port);
   const remembered = join(home, "..", "other-account", "skills", "recapp");
+  const codex = join(home, "..", "project", ".agents", "skills", "recapp");
   await writeSkill(join(config, "skills", "recapp"), OLD_SKILL);
   await writeSkill(remembered, OLD_SKILL);
+  await writeSkill(codex, OLD_SKILL);
   await rememberSkillDir(home, remembered);
+  await rememberSkillDir(home, codex);
   await rememberSkillDir(home, join(home, "..", "gone", "skills", "recapp"));
 
   const { code, out } = await afterBuild(env);
@@ -172,11 +175,12 @@ test("recapp update brings every installed skill up to date and stops the RECAPP
   const text = await skillText();
   assert.equal(await readFile(join(config, "skills", "recapp", "SKILL.md"), "utf8"), text);
   assert.equal(await readFile(join(remembered, "SKILL.md"), "utf8"), text);
+  assert.equal(await readFile(join(codex, "SKILL.md"), "utf8"), await skillText("codex"));
   assert.match(out, /Updated the \/recapp skill in .*claude\/skills\/recapp/);
   assert.match(out, /Updated the \/recapp skill in .*other-account\/skills\/recapp/);
   assert.match(out, /Stopped the RECAPP process that ran the old version/);
   assert.equal(fake.shutdowns(), 1);
-  assert.deepEqual((await knownSkillDirs(home)).sort(), [join(config, "skills", "recapp"), remembered].sort(), "a folder without the skill is forgotten");
+  assert.deepEqual((await knownSkillDirs(home)).sort(), [join(config, "skills", "recapp"), remembered, codex].sort(), "a folder without the skill is forgotten");
 });
 
 test("recapp update leaves a busy RECAPP process running", async () => {

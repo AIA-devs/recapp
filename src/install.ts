@@ -1,4 +1,5 @@
 import { lstat, mkdir, readdir, readFile, realpath, rename, rm, rmdir, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -9,8 +10,10 @@ export const TEMPLATE_DIR = dirname(TEMPLATE);
 const CLI = fileURLToPath(new URL("./cli.js", import.meta.url));
 
 export type Scope = "user" | "project";
+type SkillAgent = "claude-code" | "codex";
 
-export function skillDir(scope: Scope, configDir: string, project: string): string {
+export function skillDir(scope: Scope, configDir: string, project: string, agent: SkillAgent = "claude-code"): string {
+  if (agent === "codex") return join(scope === "user" ? homedir() : project, ".agents", "skills", SKILL_NAME);
   return scope === "user" ? join(configDir, "skills", SKILL_NAME) : join(project, ".claude", "skills", SKILL_NAME);
 }
 
@@ -18,13 +21,23 @@ function quoted(value: string): string {
   return /^[\w@%+=:,./-]+$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
-export function renderSkill(template: string, node = process.execPath, cli = CLI): string {
-  if (node.includes("`") || cli.includes("`")) return template;
-  return template.replace(FALLBACK, `run \`${quoted(node)} ${quoted(cli)} start\`, and if that is not found either, ${FALLBACK}`);
+export function renderSkill(template: string, node = process.execPath, cli = CLI, agent: SkillAgent = "claude-code"): string {
+  const start = agent === "codex" ? "start --agent codex" : "start";
+  const fallback = agent === "codex" ? FALLBACK.replace("cli.js install", "cli.js install --agent codex") : FALLBACK;
+  const text = agent === "codex"
+    ? template
+      .replace(/^argument-hint:.*\n/m, "")
+      .replaceAll("/recapp", "$recapp")
+      .replace("What the user wrote after $recapp: $ARGUMENTS", "Use the text after $recapp in the user's message as the arguments.")
+      .replaceAll("recapp start", `recapp ${start}`)
+      .replace(FALLBACK, fallback)
+    : template;
+  if (node.includes("`") || cli.includes("`")) return text;
+  return text.replace(fallback, `run \`${quoted(node)} ${quoted(cli)} ${start}\`, and if that is not found either, ${fallback}`);
 }
 
-export async function skillText(): Promise<string> {
-  return renderSkill(await readFile(TEMPLATE, "utf8"));
+export async function skillText(agent?: SkillAgent): Promise<string> {
+  return renderSkill(await readFile(TEMPLATE, "utf8"), process.execPath, CLI, agent);
 }
 
 export function isOurs(text: string): boolean {
