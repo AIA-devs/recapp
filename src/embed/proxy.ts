@@ -60,10 +60,13 @@ export function withKeptCookies(header: string | undefined, kept: Record<string,
   return [header, ...added].filter((part) => part !== undefined && part !== "").join("; ");
 }
 
+function schemeOf(forwardedProto: string | string[] | undefined): "http" | "https" {
+  return (Array.isArray(forwardedProto) ? forwardedProto[0] : forwardedProto)?.split(",")[0]?.trim().toLowerCase() === "https" ? "https" : "http";
+}
+
 export function stageOriginOf(hostHeader: string | undefined, recappPort: number, forwardedProto?: string | string[]): string | null {
   if (!hostHeader || /[\s/?#@\\]/.test(hostHeader) || !URL.canParse(`http://${hostHeader}`)) return null;
-  const proto = (Array.isArray(forwardedProto) ? forwardedProto[0] : forwardedProto)?.split(",")[0]?.trim().toLowerCase() === "https" ? "https" : "http";
-  return `${proto}://${new URL(`http://${hostHeader}`).hostname}:${recappPort}`;
+  return `${schemeOf(forwardedProto)}://${new URL(`http://${hostHeader}`).hostname}:${recappPort}`;
 }
 
 export function nonceOf(policy: string): string | null {
@@ -381,7 +384,7 @@ export async function startEmbedProxy(options: EmbedProxyOptions): Promise<Embed
       try {
         body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
       } catch {}
-      const posted = postedSession(body, `http://${req.headers.host ?? ""}`, req.headers.cookie, RECAPP_COOKIE);
+      const posted = postedSession(body, `${schemeOf(req.headers["x-forwarded-proto"])}://${req.headers.host ?? ""}`, req.headers.cookie, RECAPP_COOKIE);
       if (!posted) return refuse(res, 400, "This is not a session of the product");
       options.onSession?.(posted);
       res.writeHead(204, { "cache-control": "no-store" });
