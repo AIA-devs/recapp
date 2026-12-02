@@ -93,6 +93,10 @@ test("the stage's address is the same host on RECAPP's port", () => {
   assert.equal(stageOriginOf("[::1]:39001", 4821), "http://[::1]:4821");
   assert.equal(stageOriginOf("evil.test/@claude-box", 4821), null);
   assert.equal(stageOriginOf(undefined, 4821), null);
+  assert.equal(stageOriginOf("claude-box.example.ts.net:4850", 4821, "https"), "https://claude-box.example.ts.net:4821");
+  assert.equal(stageOriginOf("claude-box.example.ts.net:4850", 4821, "https, http"), "https://claude-box.example.ts.net:4821");
+  assert.equal(stageOriginOf("claude-box:39001", 4821, "http"), "http://claude-box:4821");
+  assert.equal(stageOriginOf("claude-box:39001", 4821, "ftp"), "http://claude-box:4821");
 });
 
 test("a policy that forbids framing allows the stage and nothing else, and lets the driver run", () => {
