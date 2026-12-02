@@ -1075,6 +1075,7 @@ export function driver(config: DriverConfig, view: DriverView): void {
       go(insideProduct(step.value));
       return { box: null, quiet: false, navigating: true, chosen: null, ...place() };
     }
+    if (step.action === "viewport") return { box: null, quiet: await quiet(config.settleLimitMs), navigating: false, chosen: null, ...place() };
     let box: Acted["box"] = null;
     let near: { top: number; height: number } | null = null;
     let chosen: string | null = null;

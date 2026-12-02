@@ -1,8 +1,10 @@
 import { join } from "node:path";
 import { BEATS_SCHEMA, type Beat, type Point } from "../presentation.js";
+import { BRIEF_SCHEMA, productDir, type SignInRecipe, type SignInStep } from "../recap.js";
 import { Recorder, SignInNeeded, StepError } from "../recorder.js";
-import { signInKey, signInSessions } from "../signin-store.js";
+import { signInKey, signInSessions, type SessionStore } from "../signin-store.js";
 import { shownOrigin, signInWords, type ProductSession, type SignIn } from "../signin.js";
+import { accountWords, cleanUpAccount, hiddenText, prepareAccount, recipeOf, recipeProblem, SignInFailed, signInProduct, type Values } from "../test-account.js";
 import { beatIssues } from "../visuals/fill.js";
 import type { Stage, StageContext } from "./index.js";
 import { languageOf, languageRule } from "./language.js";
@@ -53,6 +55,98 @@ export function shiftedIndex(index: number, removed: number[]): number {
   return index - removed.filter((gone) => gone < index).length;
 }
 
+export const SIGN_IN_STEPS_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["steps"],
+  properties: { steps: BRIEF_SCHEMA.properties.run.properties.signIn.properties.steps },
+} as const;
+
+export function signInRepairPrompt(recipe: SignInRecipe, error: SignInFailed, language: string | null): string {
+  return `RECAPP tried to sign the product in with the test account from the brief, before recording the show, and it did not work in the real browser.
+
+The sign-in steps: ${JSON.stringify(recipe.steps)}
+Error: ${error.message}
+The browser is at ${error.url}. This is what the page contains, as an accessibility tree:
+
+${error.aria || "(the page could not be read)"}
+
+Give all the sign-in steps again, corrected so that they sign in on this page. Keep every password or token as the {{NAME}} it was, never its value.
+
+${languageRule(language)}`;
+}
+
+async function repairSignIn(context: StageContext, recipe: SignInRecipe, error: SignInFailed): Promise<SignInStep[] | null> {
+  const { recap, adapter } = context;
+  if (!recap.copyId) return null;
+  await context.note(`Signing in did not work, asking the copy to fix the sign-in steps: ${error.message}`);
+  const answer = await adapter
+    .ask<{ steps: SignInStep[] }>(recap.session, signInRepairPrompt(recipe, error, languageOf(recap)), SIGN_IN_STEPS_SCHEMA, {
+      copyId: recap.copyId,
+      fork: true,
+      model: recap.options.model ?? undefined,
+      signal: context.signal,
+    })
+    .catch(() => null);
+  return answer && answer.data.steps.length > 0 ? answer.data.steps : null;
+}
+
+interface AccountRun {
+  said: string;
+  signedIn: boolean;
+  cleanUp: () => Promise<string>;
+}
+
+const NOTHING_TO_CLEAN = async () => "";
+
+function messageOf(error: unknown): string {
+  return (error instanceof Error ? error.message : String(error)).replace(/[.\s]+$/, "");
+}
+
+async function signInWithAccount(context: StageContext, recipe: SignInRecipe, productUrl: string, key: string, store: SessionStore): Promise<AccountRun> {
+  const { recap, runtime } = context;
+  const log = join(runtime.dir, "app.log");
+  const cwd = productDir(recap);
+  const problem = recipeProblem(recipe);
+  if (problem) return { said: problem, signedIn: false, cleanUp: NOTHING_TO_CLEAN };
+  let values: Values = {};
+  let removing: Promise<string> | null = null;
+  const remove = async (): Promise<string> => {
+    if (recipe.cleanup === "") return "";
+    await context.note("Removing the test account");
+    return cleanUpAccount(recipe, cwd, log, values).then(
+      () => ". The test account was removed again",
+      (error: unknown) => `. The test account could not be removed: ${hiddenText(messageOf(error), values)}`,
+    );
+  };
+  const cleanUp = (): Promise<string> => (removing ??= remove());
+  if (recipe.prepare !== "") {
+    await context.note(`Preparing the test account: ${accountWords(recipe)}`);
+    try {
+      values = await prepareAccount(recipe, cwd, log, productUrl);
+    } catch (error) {
+      return { said: `The test account could not be prepared, so the show was recorded without signing in: ${messageOf(error)}`, signedIn: false, cleanUp };
+    }
+  }
+  await context.note(`Signing in as ${accountWords(recipe)}`);
+  let tried = recipe;
+  let fixed = false;
+  for (;;) {
+    try {
+      const session: ProductSession = await signInProduct(tried, productUrl, values);
+      await store.write(key, session);
+      if (fixed && recap.brief) recap.brief.run.signIn = { ...(recap.brief.run.signIn ?? tried), steps: tried.steps };
+      return { said: `recorded signed in as ${accountWords(recipe)}${fixed ? ", with sign-in steps the copy fixed" : ""}`, signedIn: true, cleanUp };
+    } catch (error) {
+      const failed = error instanceof SignInFailed ? error : null;
+      const steps = failed && !fixed ? await repairSignIn(context, tried, failed) : null;
+      if (!steps) return { said: `Signing in as ${accountWords(recipe)} did not work, so the show was recorded without it: ${hiddenText(messageOf(error), values)}`, signedIn: false, cleanUp };
+      tried = { ...tried, steps };
+      fixed = true;
+    }
+  }
+}
+
 export function signInNote(signIn: SignIn): string {
   return `${signInWords(signIn)}, so the steps behind it were not recorded. Sign in from the recap page, and RECAPP records the show again, signed in`;
 }
@@ -75,6 +169,7 @@ export const snapshots: Stage = {
     recap.signIn = null;
     const app = runtime.app;
     let signedIn = "";
+    let account: AccountRun | null = null;
 
     if (!app) {
       presentation.points.forEach((point, pointIndex) => {
@@ -85,11 +180,17 @@ export const snapshots: Stage = {
       });
     } else {
       const key = signInKey(recap);
-      const session: ProductSession | null = key === null ? null : await (context.sessions ?? signInSessions()).read(key);
+      const store = context.sessions ?? signInSessions();
+      const recipe = recipeOf(recap.brief?.run);
+      if (recipe && key !== null) account = await signInWithAccount(context, recipe, app.url, key, store);
+      const session: ProductSession | null = key === null ? null : await store.read(key);
       const shown = session ? shownOrigin(session, app.url) : app.url;
       const known = [recap.brief?.run.url ?? "", app.url];
-      if (session) signedIn = `, recorded with the sign-in kept on ${session.savedAt.slice(0, 16).replace("T", " ")} UTC`;
-      const recorder = await Recorder.open(join(runtime.dir, "snapshots"), shown, known, undefined, session ? { session, actualUrl: app.url } : null);
+      if (session) signedIn = account?.signedIn ? `, ${account.said}` : `, recorded with the sign-in kept on ${session.savedAt.slice(0, 16).replace("T", " ")} UTC`;
+      const recorder = await Recorder.open(join(runtime.dir, "snapshots"), shown, known, undefined, session ? { session, actualUrl: app.url } : null).catch(async (error: unknown) => {
+        await account?.cleanUp();
+        throw error;
+      });
       try {
         for (const [pointIndex, point] of presentation.points.entries()) {
           let repairs = 0;
@@ -135,10 +236,13 @@ export const snapshots: Stage = {
         }
       } finally {
         await recorder.close();
+        await account?.cleanUp();
       }
     }
 
     const failed = recap.failures.length > 0 ? `, ${recap.failures.length} steps could not be shown` : "";
-    await context.note(`${recap.snapshots.length} snapshots${failed}${recap.signIn ? `. ${signInNote(recap.signIn)}` : signedIn}`);
+    const unsigned = account && !account.signedIn ? `. ${account.said}` : "";
+    const removed = account ? await account.cleanUp() : "";
+    await context.note(`${recap.snapshots.length} snapshots${failed}${recap.signIn ? `. ${signInNote(recap.signIn)}` : signedIn}${unsigned}${removed}`);
   },
 };

@@ -126,6 +126,18 @@ test("with no viewer the same driver runs the steps in a browser on this machine
   assert.match(serialized.html, /Headless Hanna/);
 });
 
+test("the browser on this machine takes the size a step of the show asks for", { skip: noBrowser }, async () => {
+  assert.ok(headless);
+  const resized = await headless.act(step("Makes the window as small as a phone", "viewport", { value: "phone" }));
+  assert.equal(resized.box, null);
+  assert.equal(resized.navigating, false);
+  assert.equal(resized.url, "/requests");
+  assert.deepEqual((await headless.look()).viewport, { width: 390, height: 844 });
+  await headless.act(step("Makes the window wide again", "viewport", { value: "desktop" }));
+  assert.deepEqual((await headless.look()).viewport, { width: 1280, height: 800 });
+  await assert.rejects(headless.act(step("Makes the window huge", "viewport", { value: "5000x5000" })), /not a size RECAPP can show/);
+});
+
 test("the browser on this machine stays inside the product", { skip: noBrowser }, async () => {
   assert.ok(headless);
   await assert.rejects(headless.act(step("Leaves", "goto", { value: "https://example.test/" })), /outside the product/);

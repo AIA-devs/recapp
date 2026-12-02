@@ -26,6 +26,7 @@ export interface EmbedExtras {
   port?: number;
   session?: () => PageSession | null;
   onSession?: (posted: PostedSession) => void;
+  cookies?: () => Record<string, string> | null;
 }
 
 export type EmbedStarter = (productUrl: string, onUse: () => void, extras?: EmbedExtras) => Promise<EmbedProxy>;
@@ -46,6 +47,7 @@ export function embedProxies(settings: EmbedSettings): EmbedStarter {
       ancestors: embedOrigins(),
       onUse,
       onSession: extras.onSession,
+      cookies: extras.cookies,
       holdMs: settings.holdMs,
       slowPageMs: settings.slowPageMs,
       port: wantedPort(process.env.RECAPP_EMBED_PORT),

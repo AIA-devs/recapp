@@ -120,6 +120,12 @@ test("the outline shows what the page holds now", { skip: noBrowser }, async () 
   assert.match(seen.aria, /- status\n\s+- text: Thanks, Andrei: Deep cleaning/);
 });
 
+test("a step that changes the window's size is left to the stage; in the page it only waits until the page is quiet", { skip: noBrowser }, async () => {
+  const resized = await stage.link.send("act", { step: step("Makes the window as small as a phone", "viewport", { value: "phone" }), pace: "show" });
+  assert.deepEqual(resized, { box: null, quiet: true, navigating: false, chosen: null, url: "/", title: "Request" });
+  assert.equal(await stage.frame().locator("#n").inputValue(), "Andrei", "nothing on the page was touched");
+});
+
 test("pressing Enter in a field sends its form", { skip: noBrowser }, async () => {
   await stage.link.send("act", { step: step("Types another name", "fill", { find: "label", query: "Your name", value: "Nastya" }), pace: "fast" });
   await stage.link.send("act", { step: step("Presses Enter", "press", { value: "Enter" }), pace: "fast" });

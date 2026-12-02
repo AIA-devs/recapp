@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -8,7 +8,7 @@ import { after, before, test } from "node:test";
 import { chromium } from "playwright";
 import type { AgentAdapter } from "../agents/types.js";
 import type { Beat, Presentation } from "../presentation.js";
-import type { Recap } from "../recap.js";
+import type { Recap, SignInRecipe, SignInStep } from "../recap.js";
 import { closeAllRecorders } from "../recorder.js";
 import { SessionStore, signInKey } from "../signin-store.js";
 import { RECORDING_STAGES, runtimeFor, startOver } from "./index.js";
@@ -66,11 +66,11 @@ function recapOf(): Recap {
   };
 }
 
-async function record(recap: Recap, sessions: SessionStore): Promise<string> {
+async function record(recap: Recap, sessions: SessionStore, copy: AgentAdapter = adapter): Promise<string> {
   let note = "";
   await snapshots.run({
     recap,
-    adapter,
+    adapter: copy,
     sessions,
     runtime: { ...runtimeFor(recap, await mkdtemp(join(dir, "recap-"))), app: { url: `${origin}/`, pid: 0, ownerChecked: true, exited: new Promise(() => {}), stop: async () => {} } },
     note: async (text) => {
@@ -85,6 +85,7 @@ before(async () => {
   dir = await mkdtemp(join(tmpdir(), "recapp-signin-stage-"));
   product = createServer((req, res) => {
     res.setHeader("content-type", "text/html");
+    if (/(^|;\s*)sid=good/.test(req.headers.cookie ?? "") && req.url === "/") return void res.end(`<title>Lockers</title><h1>Lockers</h1><p id="n">0</p><button onclick="n.textContent = Number(n.textContent) + 1">Assign</button>`);
     if (req.url === "/login") return void res.end(`<title>Sign in</title><h1>Sign in</h1><button onclick="location.assign('https://idp.invalid/auth?client_id=spa&redirect_uri=x')">Login</button>`);
     res.end(`<title>Lockers</title><script>if (!sessionStorage.getItem("token")) location.replace("/login")</script><h1>Lockers</h1><p id="n">0</p><button onclick="n.textContent = Number(n.textContent) + 1">Assign</button>`);
   });
@@ -131,6 +132,74 @@ test("with a sign-in kept for the project the same show is recorded signed in, a
     Array.from({ length: 4 }, () => "http://localhost:3001/"),
   );
   assert.equal(note, "4 snapshots, recorded with the sign-in kept on 2026-11-30 10:00 UTC");
+});
+
+function withAccount(recap: Recap, steps: SignInStep[], folder: string): SignInRecipe {
+  const recipe: SignInRecipe = {
+    account: "a test owner",
+    where: "the local database",
+    prepare: `echo made > "${folder}/made.txt"; echo RECAPP_SID=good`,
+    steps,
+    check: "/",
+    cleanup: `echo "removed $RECAPP_SID" > "${folder}/removed.txt"`,
+  };
+  if (recap.brief) recap.brief.run.signIn = recipe;
+  return recipe;
+}
+
+const cookieStep = (name: string): SignInStep => ({ action: "cookie", find: "", role: "", query: name, value: "{{SID}}" });
+
+test("with a test account in the brief, RECAPP prepares it, signs in, records the show signed in and removes the account", { skip }, async () => {
+  const recap = recapOf();
+  const folder = await mkdtemp(join(dir, "account-"));
+  recap.session.cwd = folder;
+  withAccount(recap, [cookieStep("sid")], folder);
+  const sessions = new SessionStore(join(dir, "account"));
+  const note = await record(recap, sessions);
+  assert.equal(recap.signIn, null);
+  assert.deepEqual(recap.failures, []);
+  assert.equal(recap.snapshots.length, 4);
+  assert.equal(note, "4 snapshots, recorded signed in as a test owner, in the local database. The test account was removed again");
+  assert.equal(await readFile(join(folder, "made.txt"), "utf8"), "made\n");
+  assert.equal(await readFile(join(folder, "removed.txt"), "utf8"), "removed good\n");
+  assert.deepEqual((await sessions.read(signInKey(recap) ?? ""))?.cookies, { sid: "good" });
+  assert.equal(asked, 0);
+});
+
+test("sign-in steps that do not work go back to the copy once, and the fixed steps are kept in the brief", { skip }, async () => {
+  const recap = recapOf();
+  const folder = await mkdtemp(join(dir, "fixed-"));
+  recap.session.cwd = folder;
+  withAccount(recap, [cookieStep("session_id")], folder);
+  const prompts: string[] = [];
+  const fixing = {
+    name: "test",
+    ask: async (_session: unknown, text: string) => {
+      prompts.push(text);
+      return { data: { steps: [cookieStep("sid")] }, copyId: "copy-2", durationMs: 1 };
+    },
+  } as unknown as AgentAdapter;
+  const note = await record(recap, new SessionStore(join(dir, "fixed")), fixing);
+  assert.equal(prompts.length, 1);
+  assert.match(prompts[0] ?? "", /^RECAPP tried to sign the product in with the test account from the brief/);
+  assert.match(prompts[0] ?? "", /still showed a sign-in page, at \/login/);
+  assert.doesNotMatch(prompts[0] ?? "", /=good|"good"/, "the value prepare printed is not shown to the copy");
+  assert.deepEqual(recap.brief?.run.signIn?.steps, [cookieStep("sid")]);
+  assert.deepEqual(recap.failures, []);
+  assert.equal(note, "4 snapshots, recorded signed in as a test owner, in the local database, with sign-in steps the copy fixed. The test account was removed again");
+});
+
+test("a sign-in that does not work is said, the show is recorded as far as it goes, and the account is still removed", { skip }, async () => {
+  const recap = recapOf();
+  const folder = await mkdtemp(join(dir, "broken-"));
+  recap.session.cwd = folder;
+  withAccount(recap, [cookieStep("session_id")], folder);
+  const before = asked;
+  const note = await record(recap, new SessionStore(join(dir, "broken")));
+  assert.equal(asked, before + 1, "the copy was asked once to fix the steps");
+  assert.deepEqual(recap.signIn, { provider: null, page: "/login" });
+  assert.match(note, /^1 snapshots, 3 steps could not be shown\. The product asked for a sign-in on its page \/login, so the steps behind it were not recorded\. Sign in from the recap page, and RECAPP records the show again, signed in\. Signing in as a test owner, in the local database did not work, so the show was recorded without it: Opening \/ after signing in still showed a sign-in page, at \/login, so the sign-in did not work\. The test account was removed again$/);
+  assert.equal(await readFile(join(folder, "removed.txt"), "utf8"), "removed good\n");
 });
 
 test("recording again starts the product, the snapshots and the narration over and leaves the rest as it was", () => {

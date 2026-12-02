@@ -15,6 +15,15 @@
   background: var(--color-screen);
 }
 
+.live-embed-box[data-device] {
+  background: var(--color-stage);
+}
+
+.live-page {
+  position: absolute;
+  pointer-events: none;
+}
+
 .live-embed {
   position: absolute;
   top: 0;

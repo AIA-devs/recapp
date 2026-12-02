@@ -25,12 +25,33 @@ export interface BriefItem {
   evidence: string;
 }
 
+export type SignInAction = "goto" | "click" | "fill" | "press" | "select" | "cookie" | "storage";
+export const SIGN_IN_ACTIONS: readonly SignInAction[] = ["goto", "click", "fill", "press", "select", "cookie", "storage"];
+
+export interface SignInStep {
+  action: SignInAction;
+  find: "role" | "label" | "text" | "placeholder" | "css" | "";
+  role: string;
+  query: string;
+  value: string;
+}
+
+/** How RECAPP signs the product in by itself before it records or opens it: a test account in the development environment the thread used. */
+export interface SignInRecipe {
+  account: string;
+  where: string;
+  prepare: string;
+  steps: SignInStep[];
+  check: string;
+  cleanup: string;
+}
+
 export interface Brief {
   title: string;
   summary: string;
   items: BriefItem[];
   decisions: { decision: string; reason: string }[];
-  run: { kind: "web_app" | "api" | "cli" | "library" | "none"; install: string; start: string; url: string; portEnv: string; reset: string; notes: string };
+  run: { kind: "web_app" | "api" | "cli" | "library" | "none"; install: string; start: string; url: string; portEnv: string; reset: string; notes: string; signIn?: SignInRecipe };
   demo: { title: string; shows: number[]; steps: string[] }[];
   questions: { question: string; answer: string }[];
   risks: string[];
@@ -289,7 +310,7 @@ export const BRIEF_SCHEMA = {
     run: {
       type: "object",
       additionalProperties: false,
-      required: ["kind", "install", "start", "url", "portEnv", "reset", "notes"],
+      required: ["kind", "install", "start", "url", "portEnv", "reset", "notes", "signIn"],
       properties: {
         kind: { type: "string", enum: ["web_app", "api", "cli", "library", "none"] },
         install: text,
@@ -298,6 +319,33 @@ export const BRIEF_SCHEMA = {
         portEnv: text,
         reset: text,
         notes: text,
+        signIn: {
+          type: "object",
+          additionalProperties: false,
+          required: ["account", "where", "prepare", "steps", "check", "cleanup"],
+          properties: {
+            account: text,
+            where: text,
+            prepare: text,
+            steps: {
+              type: "array",
+              items: {
+                type: "object",
+                additionalProperties: false,
+                required: ["action", "find", "role", "query", "value"],
+                properties: {
+                  action: { type: "string", enum: [...SIGN_IN_ACTIONS] },
+                  find: { type: "string", enum: ["", "role", "label", "text", "placeholder", "css"] },
+                  role: text,
+                  query: text,
+                  value: text,
+                },
+              },
+            },
+            check: text,
+            cleanup: text,
+          },
+        },
       },
     },
     demo: {

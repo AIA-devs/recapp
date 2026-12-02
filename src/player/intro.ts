@@ -66,7 +66,7 @@ export function cueTokens(cue: ShowCue): TimedToken[] {
 
 function drawn(show: Show, time: number): boolean {
   const frame = frameAt(show, time);
-  return frame.picture !== null || frame.scene !== null || frame.diagram !== null;
+  return frame.picture !== null || frame.scene !== null || frame.diagram !== null || frame.gallery !== null;
 }
 
 function revealOf(show: Show, from: number, until: number): number {

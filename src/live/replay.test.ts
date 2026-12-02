@@ -41,6 +41,14 @@ test("a snapshot that points at narration or at nothing cannot be replayed", () 
   assert.throws(() => replaySteps(null, [snapshot(0, 0, 1)]), /Snapshot 0 has no action/);
 });
 
+test("a step keeps the size of the window its snapshot was taken at, and a step taken at the desktop's size names none", () => {
+  const phone = { width: 390, height: 844 };
+  const steps = replaySteps(show, [snapshot(0, 0, 1), { ...snapshot(1, 0, 3), viewport: phone }, { ...snapshot(2, 1, 0), viewport: { width: 1280, height: 800 } }]);
+  assert.deepEqual(steps[1]?.viewport, phone);
+  assert.equal(steps[0] && "viewport" in steps[0], false);
+  assert.equal(steps[2] && "viewport" in steps[2], false);
+});
+
 test("the place of an address ignores where the product listens", () => {
   assert.equal(placeOf("http://localhost:4000/ideas?sort=top#first"), "/ideas?sort=top#first");
   assert.equal(placeOf("http://localhost:4000/"), placeOf("http://127.0.0.1:5123/"));

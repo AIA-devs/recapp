@@ -60,7 +60,7 @@ async function readState(page: Page): Promise<PlayerState> {
       frameBefore: frame?.dataset.before !== undefined,
       frameShown: frame ? !frame.hidden : false,
       frameLoaded: frame ? frame.complete && frame.naturalWidth > 0 : false,
-      overScreen: Array.from(document.querySelectorAll<HTMLElement>('[data-testid="screen"] > :not([data-testid="snapshot"])'), (element) => element.dataset.testid ?? element.className),
+      overScreen: Array.from(document.querySelectorAll<HTMLElement>('[data-testid="screen"] > :not([data-testid="snapshot"], .screen-device)'), (element) => element.dataset.testid ?? element.className),
       address: byTest("address")?.dataset.url ?? "",
       shownAddress: byTest("address")?.textContent ?? "",
       says: byTest("caption")?.textContent ?? "",

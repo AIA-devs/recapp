@@ -1,10 +1,13 @@
+import { join } from "node:path";
 import { figureRequestsDir } from "../config.js";
+import { PICTURES_FOLDER } from "../landing/static/paths.js";
+import { pictureRoots, takePictures, type TakenPictures } from "../pictures.js";
 import { recordFigureRequests } from "../figures/collect.js";
 import { indexSummary, type FigureHint } from "../figures/figure-index.js";
 import { requestsOf } from "../figures/request.js";
 import { figureRequestRule } from "../figures/rule.js";
 import { SHOW_SCHEMA, type Beat, type Point, type Presentation, type ShowAnswer } from "../presentation.js";
-import type { Brief, RecapLength, RecapScope } from "../recap.js";
+import { productDir, type Brief, type RecapLength, type RecapScope } from "../recap.js";
 import { handsFrom } from "../turns.js";
 import { maxVisuals, normalBeat, templateList } from "../visuals/fill.js";
 import { openLibrary, type CatalogEntry } from "../visuals/library.js";
@@ -30,9 +33,21 @@ const DO = `- A "do" beat is one action in the browser. Its "text" is said aloud
   - action "goto": "value" is the path to open, such as /signup.
   - action "click", "fill", "select" or "hover": say how to find the element with "find". Prefer "role" (with "role" such as button, link, textbox or checkbox, and "query" as its visible name), then "label" or "placeholder" (with "query" as that text), then "text", and "css" only when nothing else identifies it. "value" is what to type or which option to pick.
   - action "press": "value" is the key, such as Enter.
+  - action "viewport": "value" is the size of the browser window from this beat on: "phone" (390 by 844, a touch screen), "tablet" (768 by 1024, a touch screen), "desktop" (1280 by 800, the size every show starts at) or a width and height such as 1440x900. The page stays open and is laid out again at that size, and the viewer sees it at that size. Use it whenever the work is about how a screen looks on another device or at another width: show the same page at each size, one after the other, say what is different, and go back to "desktop" when the rest of the show is about the desktop.
   Leave the fields a beat does not use as empty strings.`;
 
-const DIAGRAMS = `For work that has nothing to click and takes more than a sentence or two to explain, such as server logic, data or infrastructure, set "visual" to a mermaid diagram of how it works with a one-line caption, and explain it with say beats. Otherwise set the visual kind to "none" with empty strings. Leave "template" as an empty string.`;
+const DIAGRAMS = `For work that has nothing to click and takes more than a sentence or two to explain, such as server logic, data or infrastructure, set "visual" to a mermaid diagram of how it works with a one-line caption, and explain it with say beats. Otherwise set the visual kind to "none" with empty strings. Leave "template" as an empty string. "images" is an empty list on every visual but pictures.`;
+
+export const PICTURES = `A point can also show pictures that this thread already took, instead of a diagram: screenshots of the product before and after the work, or of a screen that cannot be opened now. Set its visual kind to "image", put up to four of them in "images" in the order they stand side by side, each with its path (relative to the project folder) and a short label such as "Before, phone" or "After, phone", and a one-line caption; leave "source" and "template" empty. Use only files you have seen exist, and pick the ones that show exactly what the point says. This is how to show what a screen looked like before the work when the old version cannot be opened. Every other visual has an empty "images" list.`;
+
+export const REAL_SCREENS = `A diagram never stands in for a screen. When a point is about how something looks, open it in the product and show it, at the size it is about. When the product cannot show it, such as how a screen looked before this work, show the pictures this thread took; only when there are none, say so in one sentence and move on.`;
+
+export function signInRule(run: Run | null | undefined): string {
+  const recipe = run?.signIn;
+  if (!recipe || !Array.isArray(recipe.steps) || recipe.steps.length === 0) return "";
+  const who = recipe.account.trim() !== "" ? ` as ${recipe.account.trim()}` : "";
+  return `RECAPP signs the product in${who} before the show starts, as the brief says, so the show starts signed in: open the pages behind the sign-in directly with a goto, and do not show signing in unless the work is about it. Never say that you cannot sign in.`;
+}
 
 function animated(templates: CatalogEntry[], length: RecapLength | null): string {
   return `RECAPP plays an animated visual for what has nothing to click, such as server logic, an algorithm, a limit or a check, stored data, numbers before and after, or how a request travels through the system. A visual is the default: every point that has no "do" beats gets one, unless it is a pure transition of one short sentence. A point with "do" beats keeps the page, and gets a visual beside it only where the logic behind the page is what the point is about. At most ${maxVisuals(length)} in the show. Put the name of a template from this list in "template":
@@ -43,25 +58,40 @@ ${templateList(templates)}
 
 One point tells one mechanism, so that its picture can show that mechanism: when a part of the story has several, such as several fixes or several causes, make each its own point with its own visual, and end with a short summary point if it helps. Pick the template that can show the thing itself: for an algorithm the state it keeps as it runs, for numbers the numbers on an axis or in cells. When none of them can, pick the closest one: a picture that shows part of it is always better than none.
 
-You fill the visual in right after the show, with the full description of the template in front of you, and then place its steps between the beats, each with a short sentence said while it plays. For now tell such a point with say beats that make sense with or without a picture, and set its "visual" to a mermaid diagram of the same thing with a one-line caption: the diagram is shown only if the animated visual cannot be drawn. Leave "template" as an empty string on a point without a visual, and set its visual kind to "none" with empty strings.`;
+You fill the visual in right after the show, with the full description of the template in front of you, and then place its steps between the beats, each with a short sentence said while it plays. For now tell such a point with say beats that make sense with or without a picture, and set its "visual" to a mermaid diagram of the same thing with a one-line caption: the diagram is shown only if the animated visual cannot be drawn. Leave "template" as an empty string on a point without a visual, and set its visual kind to "none" with empty strings. A point that shows pictures, as said below, gets no template. "images" is an empty list on every visual but those pictures.`;
 }
 
 function screen(mode: ShowMode, run: Run | null | undefined, templates: CatalogEntry[], length: RecapLength | null): string {
   const visuals = templates.length > 0 ? animated(templates, length) : DIAGRAMS;
   const where = run ? `The brief says the product is of kind "${run.kind}"${run.url ? ` and runs at ${run.url}` : ""}.` : "There is no brief to say how the product runs.";
   if (mode === "browser") {
-    return `${where} RECAPP starts it, and the "do" beats run in a real browser against it, so name the elements exactly as they are in the code, which you can read. Put the product on screen from the start: the first point opens it with a goto as its very first beat, or right after one short opening sentence. From then on the screen shows the product's latest state, so whenever a point talks about something that can be seen, show it instead of describing it over a still screen. Later points continue on the page the previous one left.
+    const signedIn = signInRule(run);
+    return `${where} RECAPP starts it, and the "do" beats run in a real browser against it, so name the elements exactly as they are in the code, which you can read. Put the product on screen from the start: the first point opens it with a goto as its very first beat, or right after one short opening sentence. From then on the screen shows the product's latest state, so whenever a point talks about something that can be seen, show it instead of describing it over a still screen. Later points continue on the page the previous one left.${signedIn ? ` ${signedIn}` : ""}
 
-${visuals} A point can have both a ${templates.length > 0 ? "visual" : "diagram"} and browser beats.`;
+${REAL_SCREENS}
+
+${visuals} A point can have both a ${templates.length > 0 ? "visual" : "diagram"} and browser beats.
+
+${PICTURES}`;
   }
   if (mode === "api") {
     return `${where} RECAPP starts it, and "do" beats run in a real browser against it. It is an API, so use a goto only where opening an address shows an answer worth seeing, and explain the rest with ${templates.length > 0 ? "visuals" : "diagrams"}.
 
-${visuals} A point can have both a ${templates.length > 0 ? "visual" : "diagram"} and browser beats.`;
+${visuals} A point can have both a ${templates.length > 0 ? "visual" : "diagram"} and browser beats.
+
+${PICTURES}`;
   }
   return `${where} There is nothing to open in a browser, so the show has no "do" beats at all: every point is told with "say" beats and, where it helps, a ${templates.length > 0 ? "visual" : "diagram"}.
 
-${visuals}`;
+${visuals}
+
+${PICTURES}`;
+}
+
+export function picturesNote(pictures: TakenPictures): string {
+  const taken = pictures.taken === 0 ? "" : `, ${pictures.taken === 1 ? "1 picture" : `${pictures.taken} pictures`} from the thread`;
+  const missing = pictures.missing.length === 0 ? "" : `, ${pictures.missing.length === 1 ? "1 picture" : `${pictures.missing.length} pictures`} left out because ${pictures.missing.length === 1 ? "it is" : "they are"} not an image in the project: ${pictures.missing.join(", ")}`;
+  return taken + missing;
 }
 
 export function withoutBrowserBeats(presentation: Presentation): number {
@@ -88,7 +118,7 @@ export function writtenShow(answer: ShowAnswer): Presentation {
       relatesTo: point.relatesTo,
       beats: writtenBeats(point.beats),
       visual: point.visual,
-      template: (point.template ?? "").trim(),
+      template: point.visual.kind === "image" ? "" : (point.template ?? "").trim(),
       ...(point.intro === true ? { intro: true as const } : {}),
       ...(typeof point.ask === "string" ? { ask: point.ask, then: point.then ?? "back", ...(point.also ? { also: [...point.also] } : {}) } : {}),
       ...(point.intro === true && point.chat ? { chat: point.chat } : {}),
@@ -225,6 +255,7 @@ export const script: Stage = {
     }
     const show = writtenShow(answer.data);
     const dropped = showMode(recap.brief?.run) === "diagrams" ? withoutBrowserBeats(show) : 0;
+    const pictures = await takePictures(show, recap.session.cwd, pictureRoots([recap.session.cwd, productDir(recap)]), join(context.runtime.dir, PICTURES_FOLDER));
     if (show.points.length === 0) throw new Error("The copy returned a show with no points");
     recap.presentation = show;
     context.runtime.progress.showWritten();
@@ -234,6 +265,6 @@ export const script: Stage = {
     const visuals = asked > 0 ? `, ${asked === 1 ? "1 point asks" : `${asked} points ask`} for a visual` : "";
     const requested = await recordFigureRequests(requests, recap.id, (context.runtime.figures ??= new Set()));
     const figureNote = requested === "" ? "" : `, ${requested}`;
-    await context.note(`${show.points.length} points, ${beats} beats, written in ${Math.round(took / 1000)} s${removed}${visuals}${figureNote}`);
+    await context.note(`${show.points.length} points, ${beats} beats, written in ${Math.round(took / 1000)} s${removed}${visuals}${picturesNote(pictures)}${figureNote}`);
   },
 };

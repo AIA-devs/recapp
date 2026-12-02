@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
@@ -30,6 +30,7 @@ const page = () => '<!doctype html><html><head><title>Counter</title></head><bod
 http.createServer((req, res) => {
   if (req.method === "POST" && req.url === "/add") { fs.writeFileSync("count.txt", String(read() + 1)); return res.end(String(read())); }
   if (req.url === "/count") return res.end(String(read()));
+  if (req.url === "/whoami") return res.end(req.headers.cookie || "nobody");
   if (req.url === "/die") { res.end("bye"); return setTimeout(() => process.exit(3), 20); }
   res.setHeader("content-type", "text/html");
   res.end(page());
@@ -332,4 +333,28 @@ test("a sign-in the product's page hands over is kept for the project, given to 
   assert.equal(address.status.embed?.port, own, "asked for a sign-in, the product moves to its own address");
   assert.equal(await answers(elsewhere), false);
   assert.match(await (await fetch(`http://127.0.0.1:${own}/`)).text(), /<h1>Counter<\/h1>/);
+});
+
+test("a recap with a test account signs the live page in when it wakes and removes the account when it sleeps", { skip }, async () => {
+  const account = recapWith(SNAPSHOTS);
+  if (account.brief) {
+    account.brief.run.signIn = {
+      account: "a test counter",
+      where: "the local file",
+      prepare: "echo made > account.txt; echo RECAPP_SID=good",
+      steps: [{ action: "cookie", find: "", role: "", query: "sid", value: "{{SID}}" }],
+      check: "/",
+      cleanup: 'echo "removed $RECAPP_SID" > account.txt',
+    };
+  }
+  const store = new SessionStore(join(dir, "account"));
+  const live = session(() => account, { sessions: store });
+  const origin = await ready(live);
+  assert.equal(await readFile(join(project, "account.txt"), "utf8"), "made\n");
+  assert.ok(live.status().signedIn, "the live page says it is signed in");
+  assert.deepEqual((await store.read(signInKey(account) ?? ""))?.cookies, { sid: "good" });
+  assert.equal(await (await fetch(`${origin}/whoami`)).text(), "sid=good", "the frame gets the account's cookie without a sign-in of the viewer's own");
+  await live.sleep();
+  assert.equal(await readFile(join(project, "account.txt"), "utf8"), "removed good\n");
+  assert.doesNotMatch(readFileSync(join(dir, "live.log"), "utf8"), /RECAPP_SID=good/);
 });

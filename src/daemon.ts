@@ -25,6 +25,8 @@ import { focusScopeFrom, scopeLabel } from "./pr.js";
 import { closeAllRecorders } from "./recorder.js";
 import { RecapStore } from "./store.js";
 import { LIBRARY_URL } from "./player/visual.js";
+import { PICTURE_PATH, pictureType } from "./pictures.js";
+import { PICTURES_FOLDER } from "./landing/static/paths.js";
 import { NARRATION_LOG_ROUTE } from "./player/narrationLog.js";
 import { bundlePath } from "./visuals/library.js";
 import { libraryFile, WEB_ROOT, WebAppMissing, webFile } from "./webapp.js";
@@ -260,6 +262,16 @@ export async function serve(): Promise<void> {
       const image = await readFile(join(store.dirFor(imageMatch[1] ?? ""), "snapshots", imageMatch[2] ?? "")).catch(() => null);
       if (!image) throw new HttpError(404, "No such snapshot");
       res.writeHead(200, { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" });
+      res.end(image);
+      return;
+    }
+
+    const pictureMatch = PICTURE_PATH.exec(path);
+    if (method === "GET" && pictureMatch) {
+      const file = pictureMatch[2] ?? "";
+      const image = await readFile(join(store.dirFor(pictureMatch[1] ?? ""), PICTURES_FOLDER, file)).catch(() => null);
+      if (!image) throw new HttpError(404, "No such picture");
+      res.writeHead(200, { "content-type": pictureType(file) ?? "application/octet-stream", "cache-control": "private, max-age=31536000, immutable" });
       res.end(image);
       return;
     }

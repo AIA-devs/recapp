@@ -20,7 +20,7 @@ Type `/recapp` in Claude Code or `$recapp` in Codex. A voice walks you through w
 ## What you get
 
 - **What you asked, and what you got.** Each of your requests with its status: Done, Done differently, Partly done, Not done or Not verified, and how it was checked. Plus what the agent decided without asking you.
-- **The real thing, not a description.** RECAPP starts your app and clicks through it in a real browser. Where there is nothing to click, such as a rule on the server, it draws an animated diagram.
+- **The real thing, not a description.** RECAPP starts your app and clicks through it in a real browser, signed in with a test account when the app is behind a login, and at phone or tablet size when the work is about another screen. Where there is nothing to click, such as a rule on the server, it draws an animated diagram. Screenshots the agent took, such as before and after, can be shown side by side.
 - **Just talk.** Start speaking and the show pauses. The answer is spoken back, and then the show picks up from the sentence you interrupted. You can type too.
 - **Answers from someone who was there.** Questions go to a copy of your thread that holds the whole conversation. It can read the code and try things on the live page while you watch.
 - **Take the wheel.** Click the screen and it's your app, live, in the state the show was in. "Back to the show" when you're done.
@@ -134,7 +134,7 @@ The browser lets a page use the microphone only on `localhost` or https. If RECA
 
 - Codex supports recaps, follow-up questions and recording change requests. Sending change requests from the player requires a Claude Code recap.
 - The product in the show has to run in a browser, over http. Native and mobile apps are not supported.
-- A product behind a sign-in, with an identity provider or a login page of its own, is shown signed in: the recap page says when the product asks for one, you sign in once in a window of its own, and the show is recorded again, signed in. Anyone you give the recap's link with its key opens the live app signed in as you. See [the reference](docs/REFERENCE.md#products-behind-a-sign-in).
+- A product behind a sign-in is shown signed in. When the thread knows how to get a test account in the development environment it used, such as a seed script or a test-user API, RECAPP creates the account, signs in by itself and removes the account again afterwards. Only the development environment the thread used is meant for that: the agent is told never to use production, and a command that names production is not run. Otherwise the recap page says when the product asks for a sign-in, you sign in once in a window of its own, and the show is recorded again, signed in. Anyone you give the recap's link with its key opens the live app signed in as you or as the test account. See [the reference](docs/REFERENCE.md#products-behind-a-sign-in).
 - The live app is shown in its light colour scheme, the same as the recorded show, whatever your system uses.
 - A recap is in the language of the thread, the one most of your messages are written in, even when your `CLAUDE.md` asks the agent to answer in another; `recapp start --language <name>` picks another. See [the reference](docs/REFERENCE.md#how-it-works).
 - The voice is tuned for English.

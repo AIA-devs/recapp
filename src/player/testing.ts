@@ -1,4 +1,5 @@
 import { buildTimeline, type ActionName, type Beat, type Box, type Failure, type Presentation, type Segment, type Snapshot, type Timeline } from "../presentation.js";
+import { PHONE } from "../viewport.js";
 import type { Clock, FrameScheduler, Leader } from "./clock.js";
 import { showOf, type Show, type ShowSource } from "./frame.js";
 import { segmentPace, type ActionPace } from "./pace.js";
@@ -46,7 +47,7 @@ export class TestFrames implements FrameScheduler {
 const quiet = { kind: "none", source: "", caption: "" } as const;
 
 function act(text: string, action: ActionName, value = ""): Beat {
-  return { kind: "do", text, action, find: action === "goto" ? "" : "role", role: "button", query: text, value };
+  return { kind: "do", text, action, find: action === "goto" || action === "viewport" ? "" : "role", role: "button", query: text, value };
 }
 
 export const VOTE_BOX: Box = { x: 100, y: 200, width: 40, height: 20 };
@@ -98,6 +99,25 @@ export function sampleSource(options: SampleOptions = {}): ShowSource {
   }
   const failures: Failure[] = options.failFill ? [{ pointIndex: 1, beatIndex: 3, message: "No textbox named Type a name" }] : [];
   return { presentation, timeline: buildTimeline(presentation, snapshots, failures), snapshots, failures };
+}
+
+export const MENU_BOX: Box = { x: 330, y: 20, width: 40, height: 40 };
+
+export function resizedSource(): ShowSource {
+  const url = "http://localhost:4000/";
+  const presentation: Presentation = {
+    points: [
+      { title: "Open the board", relatesTo: [1], beats: [act("Open the board", "goto", "/"), act("Vote", "click"), say("It moved up.")], visual: quiet },
+      { title: "On a phone", relatesTo: [1], beats: [act("Make the window as small as a phone", "viewport", "phone"), say("The board fits."), act("Open the menu", "click"), say("Done.")], visual: quiet },
+    ],
+  };
+  const snapshots: Snapshot[] = [
+    { id: 0, pointIndex: 0, beatIndex: 0, file: "0000.png", url, status: 200, box: null, before: null },
+    { id: 1, pointIndex: 0, beatIndex: 1, file: "0001.png", url, status: 200, box: VOTE_BOX, before: { file: "0001-before.png", url } },
+    { id: 2, pointIndex: 1, beatIndex: 0, file: "0002.png", url, status: 200, box: null, before: null, viewport: { ...PHONE } },
+    { id: 3, pointIndex: 1, beatIndex: 2, file: "0003.png", url, status: 200, box: MENU_BOX, before: { file: "0003-before.png", url }, viewport: { ...PHONE } },
+  ];
+  return { presentation, timeline: buildTimeline(presentation, snapshots, []), snapshots, failures: [] };
 }
 
 export function sampleShow(options: SampleOptions = {}): Show {
