@@ -60,9 +60,10 @@ export function withKeptCookies(header: string | undefined, kept: Record<string,
   return [header, ...added].filter((part) => part !== undefined && part !== "").join("; ");
 }
 
-export function stageOriginOf(hostHeader: string | undefined, recappPort: number): string | null {
+export function stageOriginOf(hostHeader: string | undefined, recappPort: number, forwardedProto?: string | string[]): string | null {
   if (!hostHeader || /[\s/?#@\\]/.test(hostHeader) || !URL.canParse(`http://${hostHeader}`)) return null;
-  return `http://${new URL(`http://${hostHeader}`).hostname}:${recappPort}`;
+  const proto = (Array.isArray(forwardedProto) ? forwardedProto[0] : forwardedProto)?.split(",")[0]?.trim().toLowerCase() === "https" ? "https" : "http";
+  return `${proto}://${new URL(`http://${hostHeader}`).hostname}:${recappPort}`;
 }
 
 export function nonceOf(policy: string): string | null {
@@ -328,7 +329,7 @@ export async function startEmbedProxy(options: EmbedProxyOptions): Promise<Embed
   function serve(req: IncomingMessage, res: ServerResponse): void {
     const admission = options.admit(req);
     if (!admission.allowed) return refuse(res, admission.status, admission.message);
-    const stageOrigin = stageOriginOf(req.headers.host, options.recappPort);
+    const stageOrigin = stageOriginOf(req.headers.host, options.recappPort, req.headers["x-forwarded-proto"]);
     if (stageOrigin === null) return refuse(res, 400, "The request does not say which address it was sent to");
     const path = (req.url ?? "/").split("?")[0];
     if (path === DRIVER_PATH) {
