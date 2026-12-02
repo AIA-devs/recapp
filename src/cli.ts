@@ -2,10 +2,10 @@
 import { spawn, spawnSync } from "node:child_process";
 import { accessSync, constants, existsSync, mkdirSync, openSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, join, resolve } from "node:path";
+import { basename, delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { agentNames, detectSession, namedSession } from "./agents/index.js";
+import { adapterFor, agentNames, detectSession, namedSession } from "./agents/index.js";
 import type { SessionRef } from "./agents/types.js";
 import { daemonPort, figureRequestsDir, recappHome, VERSION } from "./config.js";
 import { focusScope, scopeLabel } from "./pr.js";
@@ -27,12 +27,12 @@ Usage:
       is checked first, and a link RECAPP cannot read fails the recap. "run <link>" merges that one into a fresh copy of its
       target branch (or takes its merge commit once merged): the copy reads that code and the product starts from it.
       --reset lets RECAPP run the project's own data reset command before it shows the product.
-  recapp install [--project] [--cwd <dir>]
-      Put the /recapp skill where Claude Code finds it: your skills folder, or with --project the project's .claude/skills.
-  recapp uninstall [--project] [--cwd <dir>]
+  recapp install [--agent claude-code|codex] [--project] [--cwd <dir>]
+      Install the skill for Claude Code (default) or Codex. --project installs it for the current project only.
+  recapp uninstall [--agent claude-code|codex] [--project] [--cwd <dir>]
       Remove the skill that recapp install put there.
   recapp update
-      Update this RECAPP: git pull, npm install and npm run build in its folder, then update every /recapp skill it
+      Update this RECAPP: git pull, npm install and npm run build in its folder, then update every RECAPP skill it
       installed and restart the RECAPP process, unless it is busy preparing a recap.
   recapp status
       List recaps and where they stand.
@@ -160,7 +160,8 @@ async function start(args: string[]): Promise<void> {
   const length = values.length === undefined ? null : recapLength(values.length);
   if (values.length !== undefined && !length) fail(`--length takes ${RECAP_LENGTHS.join(" or ")}, not "${values.length}"`);
   const cwd = resolve(values.cwd ?? process.cwd());
-  const detected = detectSession(process.env, cwd);
+  if (values.agent !== undefined && !adapterFor(values.agent)) fail(`Unknown agent. Supported: ${agentNames().join(", ")}`);
+  const detected = detectSession(process.env, cwd, values.agent);
   const session: SessionRef | null = values.session ? namedSession(values.session, values.agent, detected, cwd) : detected;
   if (!session) {
     fail(
@@ -220,31 +221,39 @@ async function noteSkillDirs(results: readonly Refresh[], known: readonly string
   }
 }
 
-/**
- * The thread runs the /recapp skill it loaded, which may be older than this RECAPP. The skill in the thread's Claude Code
- * folder and in its project is brought up to date here, so the next thread gets the new one.
- */
+/** Refreshes installed skills for the agent running this recap. The next thread loads the new version. */
 async function refreshThreadSkill(session: SessionRef, cwd: string): Promise<void> {
+  const agent = session.agent === "codex" ? "codex" : "claude-code";
+  const invocation = agent === "codex" ? "$recapp" : "/recapp";
   try {
     const { skillDir, skillText } = await import("./install.js");
     const { configDir } = await import("./agents/claude-code.js");
     const project = session.cwd ?? cwd;
-    const results = await refreshSkills([skillDir("user", configDir(session), project), skillDir("project", "", project)], await skillText());
+    const userConfig = agent === "claude-code" ? configDir(session) : "";
+    const dirs = [skillDir("user", userConfig, project, agent), skillDir("project", "", project, agent)];
+    const results = await refreshSkills(dirs, await skillText(agent));
     await noteSkillDirs(results, []);
     const updated = results.filter((refresh) => refresh.result === "updated").map((refresh) => refresh.dir);
     if (updated.length > 0) {
-      console.log(`The /recapp skill in ${updated.join(" and ")} was older than this RECAPP and is updated now. This thread still runs the old one: a new thread gets the new one.`);
+      console.log(`The ${invocation} skill in ${updated.join(" and ")} was older than this RECAPP and is updated now. Open a new thread to load it.`);
     }
   } catch (error) {
-    console.error(`Could not check whether the /recapp skill is up to date: ${errorText(error)}`);
+    console.error(`Could not check whether the ${invocation} skill is up to date: ${errorText(error)}`);
   }
 }
 
 async function skill(args: string[], remove: boolean): Promise<void> {
-  const { values } = parseArgs({ args, options: { project: { type: "boolean", default: false }, cwd: { type: "string" } } });
+  const { values } = parseArgs({
+    args,
+    options: { agent: { type: "string", default: "claude-code" }, project: { type: "boolean", default: false }, cwd: { type: "string" } },
+  });
+  const agent = values.agent;
+  if (agent !== "claude-code" && agent !== "codex") fail(`Unknown agent. Supported: ${agentNames().join(", ")}`);
   const { installSkill, Refused, skillDir, skillText, uninstallSkill } = await import("./install.js");
   const { configDir } = await import("./agents/claude-code.js");
-  const dir = skillDir(values.project ? "project" : "user", configDir(), resolve(values.cwd ?? process.cwd()));
+  const dir = skillDir(values.project ? "project" : "user", configDir(), resolve(values.cwd ?? process.cwd()), agent);
+  const invocation = agent === "codex" ? "$recapp" : "/recapp";
+  const label = agent === "codex" ? "Codex" : "Claude Code";
   try {
     if (remove) {
       const result = await uninstallSkill(dir);
@@ -254,11 +263,11 @@ async function skill(args: string[], remove: boolean): Promise<void> {
       else console.log(`Removed the RECAPP skill from ${dir}.`);
       return;
     }
-    const result = await installSkill(dir, await skillText());
+    const result = await installSkill(dir, await skillText(agent));
     await rememberSkillDir(recappHome(), dir);
     const done = { installed: "Installed", updated: "Updated", unchanged: "Already installed:" }[result];
     console.log(`${done} the RECAPP skill in ${dir}.
-Type /recapp in a Claude Code thread${values.project ? " of this project" : ""} to recap it. A thread that was already open may need a restart to see the skill.`);
+Type ${invocation} in a ${label} thread${values.project ? " of this project" : ""} to recap it. A thread that was already open may need a restart to see the skill.`);
     await setupHints();
   } catch (error) {
     if (error instanceof Refused) fail(error.message);
@@ -293,7 +302,7 @@ async function setupHints(): Promise<void> {
   const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
   if (!onPath("recapp")) {
     console.log(`
-The recapp command is not on your PATH. /recapp still works: the skill runs this copy of RECAPP directly.
+The recapp command is not on your PATH. The RECAPP skill can run this copy directly.
 For recapp status, recapp stop and the rest, run npm link in ${root}. If the command is still not found after that, add npm's folder for commands to your PATH:
   echo 'export PATH="$(npm prefix -g)/bin:$PATH"' >> ~/.bashrc
 then open a new shell.`);
@@ -307,9 +316,14 @@ Run this in ${root}:
   }
 }
 
+function isCodexSkillDir(dir: string): boolean {
+  return basename(dirname(dirname(dir))) === ".agents";
+}
+
 function skillLine({ dir, result, reason }: Refresh): string | null {
-  if (result === "updated") return `Updated the /recapp skill in ${dir}.`;
-  if (result === "unchanged") return `The /recapp skill in ${dir} was already up to date.`;
+  const invocation = isCodexSkillDir(dir) ? "$recapp" : "/recapp";
+  if (result === "updated") return `Updated the ${invocation} skill in ${dir}.`;
+  if (result === "unchanged") return `The ${invocation} skill in ${dir} was already up to date.`;
   if (result === "skipped") return `Left ${dir} alone: ${reason ?? "it is not RECAPP's skill"}.`;
   return null;
 }
@@ -318,12 +332,17 @@ async function updateSkills(): Promise<void> {
   const { SKILL_NAME, skillDir, skillText } = await import("./install.js");
   const { configDir } = await import("./agents/claude-code.js");
   const known = await knownSkillDirs(recappHome());
-  const dirs = [...known, skillDir("user", configDir(), ROOT_DIR), join(homedir(), ".claude", "skills", SKILL_NAME)];
-  const results = await refreshSkills(dirs, await skillText());
+  const dirs = [...known, skillDir("user", configDir(), ROOT_DIR), join(homedir(), ".claude", "skills", SKILL_NAME), skillDir("user", "", ROOT_DIR, "codex")];
+  const codexDirs = dirs.filter(isCodexSkillDir);
+  const claudeDirs = dirs.filter((dir) => !isCodexSkillDir(dir));
+  const results = [
+    ...await refreshSkills(claudeDirs, await skillText()),
+    ...await refreshSkills(codexDirs, await skillText("codex")),
+  ];
   await noteSkillDirs(results, known);
   for (const line of results.map(skillLine)) if (line) console.log(line);
   if (!results.some((refresh) => refresh.result === "updated" || refresh.result === "unchanged")) {
-    console.log("The /recapp skill is not installed in any folder RECAPP knows of. recapp install puts it in your Claude Code folder.");
+    console.log("The RECAPP skill is not installed in any folder RECAPP knows of. Use recapp install for Claude Code or recapp install --agent codex for Codex.");
   }
 }
 
@@ -348,7 +367,7 @@ async function updateProcess(): Promise<void> {
 async function afterUpdate(): Promise<void> {
   await updateSkills();
   await updateProcess();
-  console.log("RECAPP is up to date. Open a new Claude Code thread to use the new /recapp.");
+  console.log("RECAPP is up to date. Open a new thread to load the updated skill.");
   await setupHints();
 }
 

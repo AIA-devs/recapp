@@ -162,9 +162,12 @@ test("recapp update brings every installed skill up to date and stops the RECAPP
   const fake = await fakeRecapp({ name: "recapp", version: "0.0.1", pid: 4242, root: ROOT_DIR, build: "old-build", busy: false });
   const { env, config, home } = await setting(fake.port);
   const remembered = join(home, "..", "other-account", "skills", "recapp");
+  const codex = join(home, "..", "project", ".agents", "skills", "recapp");
   await writeSkill(join(config, "skills", "recapp"), OLD_SKILL);
   await writeSkill(remembered, OLD_SKILL);
+  await writeSkill(codex, OLD_SKILL);
   await rememberSkillDir(home, remembered);
+  await rememberSkillDir(home, codex);
   await rememberSkillDir(home, join(home, "..", "gone", "skills", "recapp"));
 
   const { code, out } = await afterBuild(env);
@@ -172,11 +175,12 @@ test("recapp update brings every installed skill up to date and stops the RECAPP
   const text = await skillText();
   assert.equal(await readFile(join(config, "skills", "recapp", "SKILL.md"), "utf8"), text);
   assert.equal(await readFile(join(remembered, "SKILL.md"), "utf8"), text);
+  assert.equal(await readFile(join(codex, "SKILL.md"), "utf8"), await skillText("codex"));
   assert.match(out, /Updated the \/recapp skill in .*claude\/skills\/recapp/);
   assert.match(out, /Updated the \/recapp skill in .*other-account\/skills\/recapp/);
   assert.match(out, /Stopped the RECAPP process that ran the old version/);
   assert.equal(fake.shutdowns(), 1);
-  assert.deepEqual((await knownSkillDirs(home)).sort(), [join(config, "skills", "recapp"), remembered].sort(), "a folder without the skill is forgotten");
+  assert.deepEqual((await knownSkillDirs(home)).sort(), [join(config, "skills", "recapp"), remembered, codex].sort(), "a folder without the skill is forgotten");
 });
 
 test("recapp update leaves a busy RECAPP process running", async () => {
@@ -225,25 +229,34 @@ async function portRefused(log: string): Promise<void> {
   assert.fail(`The RECAPP process that start spawned did not stop; see ${log}`);
 }
 
-test("recapp start updates the thread's old skill and restarts a RECAPP process of an older build", async () => {
+test("recapp start updates the thread's old skill and restarts a RECAPP process of an older build", async (t) => {
   const root = await temporary();
   const project = join(root, "project");
   await mkdir(project, { recursive: true });
   let shutdowns = 0;
-  let replacement: Server | null = null;
+  let observedStop = false;
   const current: Health = { name: "recapp", pid: 2, root: ROOT_DIR, build: buildId(), busy: false };
   const old = createServer((req, res) => {
     if (req.url === "/api/shutdown") {
       shutdowns += 1;
       res.end("{}");
-      old.closeAllConnections();
-      old.close(() => {
-        replacement = createServer((again, answer) => answerStart(again, answer, current));
-        replacement.listen(port, "127.0.0.1");
-      });
+      return;
+    }
+    if (shutdowns > 0) {
+      if (!observedStop && req.url === "/api/health") {
+        observedStop = true;
+        res.writeHead(503);
+        res.end();
+        return;
+      }
+      answerStart(req, res, current);
       return;
     }
     answerStart(req, res, { name: "recapp", pid: 1, root: ROOT_DIR, build: "old-build", busy: false });
+  });
+  t.after(() => {
+    old.closeAllConnections();
+    old.close();
   });
   await new Promise<void>((done) => old.listen(0, "127.0.0.1", done));
   const port = (old.address() as AddressInfo).port;
@@ -253,7 +266,6 @@ test("recapp start updates the thread's old skill and restarts a RECAPP process 
 
   const { code, out } = await runStart({ RECAPP_HOME: home, CLAUDE_CONFIG_DIR: config, HOME: join(root, "home"), RECAPP_PORT: String(port) }, project);
   await portRefused(join(home, "daemon.log"));
-  (replacement as Server | null)?.close();
   assert.equal(code, 0, out);
   assert.equal(shutdowns, 1);
   assert.match(out, /process was restarted with the new build/);

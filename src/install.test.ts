@@ -20,7 +20,11 @@ async function temporary(): Promise<string> {
 }
 
 function cli(args: string[], cwd: string, configDir: string): { code: number | null; out: string } {
-  const result = spawnSync(process.execPath, [CLI, ...args], { cwd, env: { ...process.env, CLAUDE_CONFIG_DIR: configDir }, encoding: "utf8" });
+  const result = spawnSync(process.execPath, [CLI, ...args], {
+    cwd,
+    env: { ...process.env, CLAUDE_CONFIG_DIR: configDir, RECAPP_HOME: join(configDir, "..", "recapp-state") },
+    encoding: "utf8",
+  });
   return { code: result.status, out: `${result.stdout}${result.stderr}` };
 }
 
@@ -69,6 +73,20 @@ test("recapp start refuses a length other than short or full before it looks for
 test("puts the skill in the user's folder or the project's", () => {
   assert.equal(skillDir("user", "/home/a/.claude", "/work/p"), "/home/a/.claude/skills/recapp");
   assert.equal(skillDir("project", "/home/a/.claude", "/work/p"), "/work/p/.claude/skills/recapp");
+});
+
+test("installs the Codex skill for a project and removes only that skill", async () => {
+  const dir = await temporary();
+  const result = cli(["install", "--agent", "codex", "--project"], dir, join(dir, "config"));
+  assert.equal(result.code, 0, result.out);
+  assert.match(result.out, /Type \$recapp in a Codex thread/);
+  const path = join(dir, ".agents", "skills", "recapp", "SKILL.md");
+  const text = await readFile(path, "utf8");
+  assert.ok(isOurs(text));
+  assert.match(text, /Run `recapp start --agent codex`/);
+  assert.doesNotMatch(text, /\$ARGUMENTS/);
+  assert.match(cli(["uninstall", "--agent", "codex", "--project"], dir, join(dir, "config")).out, /Removed the RECAPP skill/);
+  assert.equal(await exists(path), false);
 });
 
 test("installs once, is safe to run again, updates an old copy and removes it", async () => {
