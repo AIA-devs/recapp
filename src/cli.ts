@@ -342,7 +342,7 @@ async function updateSkills(): Promise<void> {
   await noteSkillDirs(results, known);
   for (const line of results.map(skillLine)) if (line) console.log(line);
   if (!results.some((refresh) => refresh.result === "updated" || refresh.result === "unchanged")) {
-    console.log("No RECAPP skill installations were found. Use recapp install for Claude Code or recapp install --agent codex for Codex.");
+    console.log("The RECAPP skill is not installed in any folder RECAPP knows of. Use recapp install for Claude Code or recapp install --agent codex for Codex.");
   }
 }
 
