@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { actionPace, segmentPace } from "../player/pace.js";
-import { actingTarget, frameKeepsFocus, passesKeyOn, viewerTakesPage, aimingAt, centreMs, stepTiming, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, frameScale, liveCover, liveLook, inStep, placeIn, planFrame, productAddress, productPath, productPlace, resumeOnPage, shownLive, targetIndex, typedTail, type EmbedState, listedAt, listPlace, optionIndex, LIST_ROW_PX, optionPoint, currentOption, listTimes } from "./embed.js";
+import { screenBox } from "../player/frame.js";
+import type { Beat } from "../presentation.js";
+import { DESKTOP, PHONE as PHONE_SIZE } from "../viewport.js";
+import { actingTarget, copyResizesTo, framePlace, resizesTo, stepSize, frameKeepsFocus, passesKeyOn, viewerTakesPage, aimingAt, centreMs, stepTiming, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, frameScale, liveCover, liveLook, inStep, placeIn, planFrame, productAddress, productPath, productPlace, resumeOnPage, shownLive, targetIndex, typedTail, type EmbedState, listedAt, listPlace, optionIndex, LIST_ROW_PX, optionPoint, currentOption, listTimes } from "./embed.js";
 
 test("the frame is sent to the place inside the product, whatever origin the show recorded", () => {
   assert.equal(placeIn("http://localhost:40595/#request"), "/#request");
@@ -27,6 +30,38 @@ test("the frame keeps the page's size and is scaled down to the stage as the pic
   assert.equal(frameScale({ width: 640, height: 400 }, { width: 1280, height: 800 }), 0.5);
   assert.equal(frameScale({ width: 1002, height: 900 }, { width: 1280, height: 800 }), 1002 / 1280);
   assert.equal(frameScale({ width: 0, height: 400 }, { width: 1280, height: 800 }), 1);
+});
+
+test("a frame of another size than the stage keeps that size and is scaled into the stage as a centered device, where the pictures are", () => {
+  const stage = { width: 1280, height: 800 };
+  assert.deepEqual(framePlace({ width: 640, height: 400 }, stage, stage), { scale: 0.5, left: 0, top: 0 });
+  const box = screenBox(PHONE_SIZE, stage);
+  const phone = framePlace({ width: 640, height: 400 }, PHONE_SIZE, stage);
+  assert.ok(Math.abs(phone.scale - (400 * box.height) / PHONE_SIZE.height) < 1e-9);
+  assert.ok(Math.abs(phone.left - 640 * box.left) < 1e-9 && Math.abs(phone.top - 400 * box.top) < 1e-9);
+  assert.ok(Math.abs(phone.left + (PHONE_SIZE.width * phone.scale) / 2 - 320) < 1e-9, "the frame is centered");
+  assert.ok(phone.top + PHONE_SIZE.height * phone.scale <= 400, "the frame fits");
+});
+
+test("the frame has the size of the step it is at: the desktop's before the first step, then the size each step was recorded at", () => {
+  const steps = [{}, { viewport: { ...PHONE_SIZE } }, { viewport: { ...PHONE_SIZE } }];
+  assert.deepEqual(EMBED_OFF.size, DESKTOP);
+  assert.deepEqual(stepSize(steps, null), DESKTOP);
+  assert.deepEqual(stepSize(steps, -1), DESKTOP);
+  assert.deepEqual(stepSize(steps, 0), DESKTOP);
+  assert.deepEqual(stepSize(steps, 1), PHONE_SIZE);
+  assert.deepEqual(stepSize(steps, 2), PHONE_SIZE);
+});
+
+test("a step of the show that changes the window's size takes the size it was recorded at, and one the copy asks for is read from its value", () => {
+  const beat = (action: Beat["action"], value: string): Beat => ({ kind: "do", text: "", action, find: "", role: "", query: "", value });
+  assert.deepEqual(resizesTo({ beat: beat("viewport", "phone"), viewport: { ...PHONE_SIZE } }), PHONE_SIZE);
+  assert.deepEqual(resizesTo({ beat: beat("viewport", "desktop") }), DESKTOP);
+  assert.equal(resizesTo({ beat: beat("click", ""), viewport: { ...PHONE_SIZE } }), null);
+  assert.deepEqual(copyResizesTo({ action: "viewport", value: "tablet" }), { width: 768, height: 1024 });
+  assert.deepEqual(copyResizesTo({ action: "viewport", value: "500x900" }), { width: 500, height: 900 });
+  assert.equal(copyResizesTo({ action: "goto", value: "/" }), null);
+  assert.throws(() => copyResizesTo({ action: "viewport", value: "5000x5000" }), /not a size RECAPP can show/);
 });
 
 test("the address bar shows the frame's place on the product's address", () => {

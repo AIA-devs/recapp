@@ -1,8 +1,10 @@
 import type { Beat, Presentation, Snapshot } from "../presentation.js";
+import { keptSize, type Size } from "../viewport.js";
 
 export interface ReplayStep {
   snapshotId: number;
   beat: Beat;
+  viewport?: Size;
 }
 
 export function replaySteps(presentation: Presentation | null, snapshots: Snapshot[]): ReplayStep[] {
@@ -11,7 +13,8 @@ export function replaySteps(presentation: Presentation | null, snapshots: Snapsh
     .map((snapshot) => {
       const beat = presentation?.points[snapshot.pointIndex]?.beats[snapshot.beatIndex];
       if (!beat || beat.kind !== "do") throw new Error(`Snapshot ${snapshot.id} has no action in the show, so the show cannot be replayed`);
-      return { snapshotId: snapshot.id, beat };
+      const viewport = snapshot.viewport ? keptSize(snapshot.viewport) : undefined;
+      return viewport ? { snapshotId: snapshot.id, beat, viewport } : { snapshotId: snapshot.id, beat };
     });
 }
 

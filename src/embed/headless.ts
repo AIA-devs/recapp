@@ -1,12 +1,14 @@
 import type { Browser, BrowserContext, Page } from "playwright";
 import { GUARDED_CONTEXT, guardPage, type Refusal } from "../guard.js";
 import { COLOR_SCHEME, VIEWPORT } from "../presentation.js";
+import { sizeOf, sizeProblem } from "../viewport.js";
 import type { DriverHandle } from "./driver/page.js";
 import { DriverLink, PROTOCOL, type Acted, type Command, type Commands, type CommandType, type DriverEvent, type FailureCode, type Pace, type Place, type Seen, type SerializedPage, type Step } from "./protocol.js";
 
 const EVENT_BINDING = "__recappEvent";
 const READY_LIMIT_MS = 20_000;
 const REFUSALS_KEPT = 5;
+const LAYOUT_LIMIT_MS = 250;
 
 type Driven = { __recappDriver?: DriverHandle };
 
@@ -109,6 +111,21 @@ export async function openHeadlessFrame(browser: Browser, embedOrigin: string, o
     ready,
     async act(step, pace = "fast") {
       await ready();
+      if (step.action === "viewport") {
+        const size = sizeOf(step.value);
+        if (!size) throw new Error(sizeProblem(step.value) ?? `"${step.value}" is not a size`);
+        await page.setViewportSize(size);
+        await page
+          .evaluate(
+            (limitMs) =>
+              new Promise<void>((resolve) => {
+                setTimeout(resolve, limitMs);
+                requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+              }),
+            LAYOUT_LIMIT_MS,
+          )
+          .catch(() => {});
+      }
       const acted = await link.send("act", { step, pace });
       if (!acted.navigating) return acted;
       if (step.action === "goto") place = null;

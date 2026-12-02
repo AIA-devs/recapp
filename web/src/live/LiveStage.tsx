@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
-import { COPY_RING_MS, copyCursorAt, drawnCursor, frameScale, listedAt, listPlace, liveCover, liveLook, productAddress, shownLive, type CopyCursor, type DrawnCursor, type DrawnList, type EmbedState } from "../../../src/live-stage/embed.js";
-import type { Frame } from "../../../src/player/frame.js";
-import { VIEWPORT } from "../../../src/presentation.js";
+import { COPY_RING_MS, copyCursorAt, drawnCursor, framePlace, listedAt, listPlace, liveCover, liveLook, productAddress, shownLive, type CopyCursor, type DrawnCursor, type DrawnList, type EmbedState, type Size } from "../../../src/live-stage/embed.js";
+import { screenBox, type Frame } from "../../../src/player/frame.js";
 import { clock, percent } from "../format";
 import { Icon } from "../Icon";
 import { keepFocus } from "../player/focus";
 import { CursorIcon } from "../player/icons";
 import { useReturnToShow } from "../player/ReturnToShow";
 import { useShowControls } from "../player/ShowProvider";
-import { BrowserFrame, SnapshotScreen, type Viewport } from "../player/Stage";
+import { at, boxStyle, BrowserFrame, SnapshotScreen, type Viewport } from "../player/Stage";
 import { useSnapshotAddresses, type SnapshotImages } from "../player/useSnapshots";
 import type { LiveEngine } from "./engine";
 import { useLiveEngine, useLiveStatus } from "./LiveProvider";
@@ -50,9 +49,13 @@ function LiveBrowser({ engine, frame, viewport, images, shown, wished }: { engin
   const controls = useShowControls();
   const returnToShow = useReturnToShow();
   const surface = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
+  const [room, setRoom] = useState<Size>({ width: 0, height: 0 });
   const embed = engine.embed;
   const embedState: EmbedState = useSyncExternalStore(embed.subscribe, embed.getState);
+  const size = embedState.size;
+  const box = screenBox(size, viewport);
+  const device = box.width < 1 || box.height < 1;
+  const { scale, left, top } = framePlace(room, size, viewport);
   const addresses = useSnapshotAddresses(controls?.recapId ?? "", controls?.show.snapshots.values() ?? []);
   const pictures = images.urls.size > 0 ? images : addresses;
   const framed = embedState.control;
@@ -75,17 +78,17 @@ function LiveBrowser({ engine, frame, viewport, images, shown, wished }: { engin
         aim: embedState.aim,
         rest: embedState.rest,
         recorded: { cursor: frame.cursor, ring: frame.ring },
-        page: VIEWPORT,
+        page: size,
       })
     : null;
-  const showList = realShown && frame.pace && stepAction === "select" && embedState.aim?.snapshotId === own && embedState.aim.options ? listedAt(embedState.aim, frame.pace, frame.elapsed, VIEWPORT).list : null;
+  const showList = realShown && frame.pace && stepAction === "select" && embedState.aim?.snapshotId === own && embedState.aim.options ? listedAt(embedState.aim, frame.pace, frame.elapsed, size).list : null;
   const drawnList = framed ? embedState.list : showList;
   const ended = handed ? null : embedState.ended;
 
   useEffect(() => {
     const element = surface.current;
     if (!element || typeof ResizeObserver === "undefined") return;
-    const measure = () => setScale(frameScale({ width: element.clientWidth, height: element.clientHeight }, VIEWPORT));
+    const measure = () => setRoom({ width: element.clientWidth, height: element.clientHeight });
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
@@ -124,7 +127,8 @@ function LiveBrowser({ engine, frame, viewport, images, shown, wished }: { engin
       >
         {realShown && !framed && <TurnRingView />}
         {embedState.offered && (
-          <div className="live-embed-box" data-testid="live-embed-box">
+          <div className="live-embed-box" data-testid="live-embed-box" data-device={device || undefined}>
+            {device && <div className="screen-device" style={boxStyle(box)} />}
             <iframe
               ref={embed.attach}
               sandbox="allow-scripts allow-same-origin allow-forms allow-modals"
@@ -133,7 +137,8 @@ function LiveBrowser({ engine, frame, viewport, images, shown, wished }: { engin
               data-testid="live-embed"
               title="The product, live"
               tabIndex={framed || realShown ? 0 : -1}
-              style={{ width: VIEWPORT.width, height: VIEWPORT.height, transform: `scale(${scale})` }}
+              data-size={`${size.width}x${size.height}`}
+              style={{ width: size.width, height: size.height, transform: `translate(${left}px, ${top}px) scale(${scale})`, borderRadius: device ? `calc(var(--radius-md) / ${scale})` : undefined }}
             />
           </div>
         )}
@@ -150,23 +155,25 @@ function LiveBrowser({ engine, frame, viewport, images, shown, wished }: { engin
             </div>
           )}
         </div>
-        {drawnList && <ListView list={drawnList} scale={scale} />}
-        {framed && embedState.copy && <CopyLayer copy={embedState.copy} typed={embedState.typed} />}
-        {drawn && (
-          <div className="live-drawn" data-testid="live-drawn" aria-hidden="true">
-            {drawn.ring && <div className="ring" data-testid="live-drawn-ring" style={{ left: percent(drawn.ring.x / VIEWPORT.width), top: percent(drawn.ring.y / VIEWPORT.height), transform: `scale(${drawn.ring.scale})`, opacity: drawn.ring.opacity }} />}
-            {drawn.cursor && (
-              <div className="cursor" data-testid="live-drawn-cursor" data-x={Math.round(drawn.cursor.x)} data-y={Math.round(drawn.cursor.y)} style={{ left: percent(drawn.cursor.x / VIEWPORT.width), top: percent(drawn.cursor.y / VIEWPORT.height) }}>
-                <CursorIcon />
-              </div>
-            )}
-            {embedState.typed !== null && (
-              <div className="live-typed" data-testid="live-typed" style={drawn.cursor ? { left: percent(drawn.cursor.x / VIEWPORT.width), top: percent(drawn.cursor.y / VIEWPORT.height) } : undefined}>
-                {embedState.typed}
-              </div>
-            )}
-          </div>
-        )}
+        <div className="live-page" data-testid="live-page" style={boxStyle(box)}>
+          {drawnList && <ListView list={drawnList} scale={scale} size={size} />}
+          {framed && embedState.copy && <CopyLayer copy={embedState.copy} typed={embedState.typed} size={size} />}
+          {drawn && (
+            <div className="live-drawn" data-testid="live-drawn" aria-hidden="true">
+              {drawn.ring && <div className="ring" data-testid="live-drawn-ring" style={{ ...at(drawn.ring, size), transform: `scale(${drawn.ring.scale})`, opacity: drawn.ring.opacity }} />}
+              {drawn.cursor && (
+                <div className="cursor" data-testid="live-drawn-cursor" data-x={Math.round(drawn.cursor.x)} data-y={Math.round(drawn.cursor.y)} style={at(drawn.cursor, size)}>
+                  <CursorIcon />
+                </div>
+              )}
+              {embedState.typed !== null && (
+                <div className="live-typed" data-testid="live-typed" style={drawn.cursor ? at(drawn.cursor, size) : undefined}>
+                  {embedState.typed}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
         {!titled && cover !== "picture" && look === "catching-up" && (
           <div className="live-sign" data-testid="live-catching-up" role="status">
             <span className="spinner" aria-hidden="true" />
@@ -200,8 +207,8 @@ function LiveBrowser({ engine, frame, viewport, images, shown, wished }: { engin
 const COPY_LINGER_MS = 3000;
 const LIST_FONT_PX = 15;
 
-function ListView({ list, scale }: { list: DrawnList; scale: number }) {
-  const place = listPlace(list.box, list.options.length, VIEWPORT);
+function ListView({ list, scale, size }: { list: DrawnList; scale: number; size: Size }) {
+  const place = listPlace(list.box, list.options.length, size);
   const height = list.options.length * place.rowHeight + 2 * place.pad;
   return (
     <div
@@ -209,10 +216,10 @@ function ListView({ list, scale }: { list: DrawnList; scale: number }) {
       data-testid="live-drawn-list"
       aria-hidden="true"
       style={{
-        left: percent(place.x / VIEWPORT.width),
-        top: percent(place.y / VIEWPORT.height),
-        width: percent(place.width / VIEWPORT.width),
-        height: percent(height / VIEWPORT.height),
+        left: percent(place.x / size.width),
+        top: percent(place.y / size.height),
+        width: percent(place.width / size.width),
+        height: percent(height / size.height),
         fontSize: `${Math.max(8, LIST_FONT_PX * scale)}px`,
       }}
     >
@@ -232,11 +239,7 @@ function ListView({ list, scale }: { list: DrawnList; scale: number }) {
   );
 }
 
-function onPage(x: number, y: number): { left: string; top: string } {
-  return { left: percent(x / VIEWPORT.width), top: percent(y / VIEWPORT.height) };
-}
-
-function CopyLayer({ copy, typed }: { copy: CopyCursor; typed: string | null }) {
+function CopyLayer({ copy, typed, size }: { copy: CopyCursor; typed: string | null; size: Size }) {
   const [now, setNow] = useState(() => performance.now());
   const settled = copy.ringAt === null ? copy.startedAt + copy.moveMs : copy.ringAt + COPY_RING_MS;
 
@@ -259,14 +262,14 @@ function CopyLayer({ copy, typed }: { copy: CopyCursor; typed: string | null }) 
   const drawn = copyCursorAt(copy, now);
   return (
     <div className="live-drawn" data-testid="live-copy" aria-hidden="true">
-      {drawn.ring && <div className="ring" data-testid="live-copy-ring" style={{ ...onPage(drawn.ring.x, drawn.ring.y), transform: `scale(${drawn.ring.scale})`, opacity: drawn.ring.opacity }} />}
+      {drawn.ring && <div className="ring" data-testid="live-copy-ring" style={{ ...at(drawn.ring, size), transform: `scale(${drawn.ring.scale})`, opacity: drawn.ring.opacity }} />}
       {drawn.cursor && (
-        <div className="cursor" data-testid="live-copy-cursor" data-x={Math.round(drawn.cursor.x)} data-y={Math.round(drawn.cursor.y)} style={onPage(drawn.cursor.x, drawn.cursor.y)}>
+        <div className="cursor" data-testid="live-copy-cursor" data-x={Math.round(drawn.cursor.x)} data-y={Math.round(drawn.cursor.y)} style={at(drawn.cursor, size)}>
           <CursorIcon />
         </div>
       )}
       {typed !== null && drawn.cursor && (
-        <div className="live-typed" data-testid="live-copy-typed" style={onPage(drawn.cursor.x, drawn.cursor.y)}>
+        <div className="live-typed" data-testid="live-copy-typed" style={at(drawn.cursor, size)}>
           {typed}
         </div>
       )}

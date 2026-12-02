@@ -104,6 +104,17 @@ test("an action without a target only waits a moment before the page changes", (
   assert.ok(press.actUntil > press.actAt);
 });
 
+test("changing the size of the window has no target and takes no time to do, like opening a page", () => {
+  const goto = { action: "goto", value: "/" } as const;
+  const resize = { action: "viewport", value: "phone" } as const;
+  const pace = actionPace(resize, actionLength(resize));
+  assert.equal(pace.scrollUntil, 0);
+  assert.equal(pace.moveFrom, pace.moveUntil);
+  assert.equal(pace.actAt, pace.actUntil);
+  assert.equal(actionLength(resize), actionLength(goto));
+  assert.deepEqual(pace, actionPace(goto, actionLength(goto)));
+});
+
 test("a target that has to be brought into view is scrolled to first, and the cursor travels after", () => {
   const plain = actionPace(click, actionLength(click));
   const length = actionLength(click, null, { toTarget: 500, toResult: 0 });

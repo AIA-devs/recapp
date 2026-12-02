@@ -42,7 +42,7 @@ export function keyGap(value: string): number {
 function actMs(beat: Action): number {
   if (beat.action === "fill") return ([...beat.value].length + CLEAR_KEYS) * keyGap(beat.value);
   if (beat.action === "press") return PRESS_MS;
-  if (beat.action === "goto") return 0;
+  if (beat.action === "goto" || beat.action === "viewport") return 0;
   return CLICK_MS;
 }
 

@@ -2,11 +2,12 @@ import type { Acted, Pace, Step, ViewerPress } from "../../../src/embed/protocol
 import type { PageCommand } from "../../../src/live/frames.js";
 import type { LiveStatus } from "../../../src/live/status.js";
 import type { Position } from "../../../src/player/frame.js";
-import { VIEWPORT } from "../../../src/presentation.js";
+import { DESKTOP, sameSize, type Size } from "../../../src/viewport.js";
 import {
   centerOf,
   COPY_PRESS_MS,
   copyMoveMs,
+  copyResizesTo,
   EMBED_OFF,
   frameKeepsFocus,
   passesKeyOn,
@@ -17,8 +18,10 @@ import {
   optionPoint,
   placeIn,
   planFrame,
+  resizesTo,
   reviveDelay,
   stepMismatch,
+  stepSize,
   targetIndex,
   typedTail,
   viewerTakesPage,
@@ -43,6 +46,7 @@ const RETRY_PAUSE_MS = 1500;
 const PING_LIMIT_MS = 1000;
 const TYPED_KEPT_MS = 900;
 const WAKE_GRACE_MS = 4000;
+const LAYOUT_LIMIT_MS = 250;
 const START_PLACE = "/";
 
 function freshPlace(place: string): string {
@@ -64,6 +68,11 @@ export interface EmbedHost {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function laidOut(): Promise<void> {
+  const frames = new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  return Promise.race([frames, sleep(LAYOUT_LIMIT_MS)]);
 }
 
 function messageOf(error: unknown): string {
@@ -106,6 +115,7 @@ export class EmbeddedFrame {
   private aim: Aim | null = null;
   private aiming: number | null = null;
   private rest: Position | null = null;
+  private size: Readonly<Size> = DESKTOP;
   private working = false;
   private copying = false;
   private copy: CopyCursor | null = null;
@@ -214,7 +224,7 @@ export class EmbeddedFrame {
     const step = index === null ? null : this.steps[index];
     if (!step || this.aiming === snapshotId || this.aim?.snapshotId === snapshotId) return;
     const before = (index ?? 0) - 1;
-    if (this.state.frame !== "ready" || this.state.control || (this.at !== before && this.doing !== before) || step.beat.action === "goto" || step.beat.action === "press") return;
+    if (this.state.frame !== "ready" || this.state.control || (this.at !== before && this.doing !== before) || step.beat.action === "goto" || step.beat.action === "press" || step.beat.action === "viewport") return;
     this.aiming = snapshotId;
     const ticket = this.loads;
     void this.driver
@@ -475,6 +485,7 @@ export class EmbeddedFrame {
     if (ticket !== this.loads || !this.up) return;
     const first = this.steps[0];
     const opens = first?.beat.action === "goto";
+    this.resize(stepSize(this.steps, opens ? 0 : -1));
     const page = await this.driver.load(freshPlace(opens && first ? placeIn(first.beat.value) : START_PLACE), LOAD_LIMIT_MS);
     if (ticket !== this.loads) return;
     this.at = opens ? 0 : -1;
@@ -492,6 +503,11 @@ export class EmbeddedFrame {
     const focused = document.activeElement;
     this.stepFocus = focused;
     try {
+      const resized = resizesTo(step);
+      if (resized && this.resize(resized)) {
+        await laidOut();
+        if (ticket !== this.loads) return;
+      }
       let done;
       try {
         done = await withinLimit(this.driver.perform(step.beat, !shown, STEP_LIMIT_MS, shown ? this.timing : null), STEP_LIMIT_MS + LOAD_LIMIT_MS, `The step "${step.beat.text}"`);
@@ -515,7 +531,7 @@ export class EmbeddedFrame {
       this.retried.delete(index);
       this.at = index;
       const aimed = this.aim?.snapshotId === step.snapshotId ? this.aim : null;
-      if (aimed?.options && aimed.wanted !== null && aimed.wanted !== undefined) this.rest = optionPoint(listPlace(aimed, aimed.options.length, VIEWPORT), aimed.wanted);
+      if (aimed?.options && aimed.wanted !== null && aimed.wanted !== undefined) this.rest = optionPoint(listPlace(aimed, aimed.options.length, this.size), aimed.wanted);
       else if (aimed) this.rest = centerOf(aimed);
       else if (done.box) this.rest = centerOf(done.box);
       this.set({ ...this.state, place: page.place });
@@ -572,11 +588,13 @@ export class EmbeddedFrame {
     const focused = document.activeElement;
     let shown = false;
     try {
-      if (step.action !== "goto" && step.action !== "press") {
+      const resized = copyResizesTo(step);
+      if (resized && this.resize(resized)) await laidOut();
+      if (step.action !== "goto" && step.action !== "press" && step.action !== "viewport") {
         const found = await this.driver.locate(step);
         const select = step.action === "click" || step.action === "select" ? await this.driver.selectState(step, found) : null;
         const to = centerOf(found.box);
-        const from = this.rest ?? { x: VIEWPORT.width / 2, y: VIEWPORT.height / 2 };
+        const from = this.rest ?? { x: this.size.width / 2, y: this.size.height / 2 };
         const moveMs = copyMoveMs(from, to);
         const startedAt = performance.now();
         const ringAt = step.action === "click" || step.action === "select" ? startedAt + moveMs : null;
@@ -609,7 +627,7 @@ export class EmbeddedFrame {
     }
     const wanted = optionIndex(select.options, step.value);
     if (wanted !== null) {
-      const point = optionPoint(listPlace(select.box, select.options.length, VIEWPORT), wanted);
+      const point = optionPoint(listPlace(select.box, select.options.length, this.size), wanted);
       const moveMs = copyMoveMs(from, point);
       const startedAt = performance.now();
       this.copy = { from, to: point, startedAt, moveMs, ringAt: startedAt + moveMs };
@@ -736,6 +754,14 @@ export class EmbeddedFrame {
     }
   };
 
+  private resize(size: Size): boolean {
+    if (sameSize(size, this.size)) return false;
+    this.size = { width: size.width, height: size.height };
+    this.rest = null;
+    this.set(this.state);
+    return true;
+  }
+
   private set(next: EmbedState): void {
     const state: EmbedState = {
       ...next,
@@ -745,6 +771,7 @@ export class EmbeddedFrame {
       rest: this.rest,
       copy: this.copy,
       list: this.list,
+      size: this.size,
     };
     const before = this.state;
     const keys = Object.keys(state) as (keyof EmbedState)[];

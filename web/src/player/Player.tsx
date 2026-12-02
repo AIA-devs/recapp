@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import type { PlayerController, PlayerState } from "../../../src/player/controller.js";
 import type { RecapView } from "../../../src/recap.js";
-import { diagramOf, sceneOfPoint, shownLayout, stageSwitchTo, type StageChoice } from "../../../src/player/frame.js";
+import { diagramOf, galleryOf, sceneOfPoint, shownLayout, stageSwitchTo, type StageChoice } from "../../../src/player/frame.js";
 import { chatAt, chatIntroOf, NO_CHAT } from "../../../src/player/chat.js";
 import { introAt, introOf, NO_INTRO, type IntroView } from "../../../src/player/intro.js";
 import { loadingView, preparingNote } from "../../../src/player/loading.js";
@@ -10,6 +10,7 @@ import { marksOf, playablePoints } from "../../../src/player/timeline.js";
 import { answerView, dockMode } from "../../../src/player/answers.js";
 import { BRIDGE_TITLE } from "../../../src/voice/bridge.js";
 import { conversationCaption } from "../../../src/voice/view.js";
+import { pictureUrl } from "../api";
 import { useQuestions } from "../ask/ConversationProvider";
 import { projectName } from "../format";
 import { useLive } from "../live/LiveProvider";
@@ -21,6 +22,7 @@ import { Captions, type CaptionLine } from "./Captions";
 import { Chrome } from "./Chrome";
 import { Transport } from "./Controls";
 import { DiagramView } from "./Diagram";
+import { GalleryView } from "./Gallery";
 import { RolePicker, StageCues, TypeQuestion, useRolePick } from "./Cues";
 import { autoplayAsked, autoplayForced, noticeEnded, plainOutroAsked, useEmbedStart, useEndedNotice, usePlayingNotice } from "./embed";
 import { AskChips, AskDock, useAnswers, useLeaveAnswer } from "./Answers";
@@ -112,6 +114,18 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   useEffect(() => {
     if (show?.points.some((point) => sceneOfPoint(point) !== null)) loadLibrary().catch(() => {});
   }, [show]);
+
+  const pictures = useRef<HTMLImageElement[]>([]);
+  useEffect(() => {
+    pictures.current = (show?.points ?? []).flatMap((point, index) =>
+      (galleryOf(point, index)?.images ?? []).map((image) => {
+        const picture = new Image();
+        picture.decoding = "async";
+        picture.src = pictureUrl(recap.id, image.file);
+        return picture;
+      }),
+    );
+  }, [show, recap.id]);
 
   const fallbackState = useMemo<PlayerState>(() => ({ time: 0, status: "loading" }), []);
   const state = moment?.state ?? fallbackState;
@@ -229,7 +243,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
   const pointTag = controls.show.points[frame.pointIndex]?.tag ?? null;
   const beatNow = controls.show.points[frame.pointIndex]?.beats[frame.beatIndex] ?? null;
   const wishedTag = chipAt(controls.show.points[frame.pointIndex]?.beats, frame.beatIndex) ?? pointTag;
-  const drawn = frame.layout === "diagram" && (frame.scene !== null || frame.diagram !== null);
+  const drawn = frame.layout === "diagram" && (frame.scene !== null || frame.diagram !== null || frame.gallery !== null);
   const opens = hands?.signs === true && frame.scene !== null && opensInside(frame.scene.scene.visual.data);
   const liveTag = wishedTag ?? (hands?.signs === true ? "Live app · click anything" : null);
   const tag = drawn && !onLive && !ended && !chatView.shown && state.status !== "loading" ? (wishedTag ?? (opens ? "Boxes open · click one to go inside" : null)) : null;
@@ -295,6 +309,8 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
             </VisualBoundary>
           ) : frame.diagram ? (
             <DiagramView key={frame.diagram.pointIndex} diagram={frame.diagram} />
+          ) : frame.gallery ? (
+            <GalleryView key={`gallery-${frame.gallery.pointIndex}`} gallery={frame.gallery} recapId={recap.id} />
           ) : null
         }
         over={

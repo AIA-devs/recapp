@@ -1,8 +1,9 @@
-import { RING_SCALE_FROM, RING_SCALE_GROWTH, type Position, type Ring, type Show } from "../player/frame.js";
+import { RING_SCALE_FROM, RING_SCALE_GROWTH, screenBox, type Position, type Ring, type Show } from "../player/frame.js";
 import { acted, clickShare, segmentPace, travelled, type ActionPace } from "../player/pace.js";
 import type { ViewerInput, ViewerPress } from "../embed/protocol.js";
 import { actionForKey } from "../player/keys.js";
 import type { Beat } from "../presentation.js";
+import { DESKTOP, sizeOf, sizeOrDesktop, sizeProblem } from "../viewport.js";
 
 export interface Size {
   width: number;
@@ -24,6 +25,7 @@ export interface EmbedState {
   list: DrawnList | null;
   ended: string | null;
   offered: boolean;
+  size: Readonly<Size>;
 }
 
 export interface CopyCursor {
@@ -45,7 +47,7 @@ export interface Aim {
   wanted?: number | null;
 }
 
-export const EMBED_OFF: EmbedState = Object.freeze({ frame: "off", control: false, problem: null, place: null, inStep: false, waiting: false, note: null, typed: null, aim: null, rest: null, copy: null, list: null, ended: null, offered: false });
+export const EMBED_OFF: EmbedState = Object.freeze({ frame: "off", control: false, problem: null, place: null, inStep: false, waiting: false, note: null, typed: null, aim: null, rest: null, copy: null, list: null, ended: null, offered: false, size: DESKTOP });
 
 export const TYPED_SHOWN = 18;
 
@@ -205,6 +207,33 @@ export function frameScale(box: Size, page: Size): number {
   return Math.min(box.width / page.width, box.height / page.height);
 }
 
+export interface FramePlace {
+  scale: number;
+  left: number;
+  top: number;
+}
+
+export function framePlace(surface: Size, page: Size, stage: Size): FramePlace {
+  const box = screenBox(page, stage);
+  const scale = frameScale({ width: surface.width * box.width, height: surface.height * box.height }, page);
+  return { scale, left: surface.width * box.left, top: surface.height * box.top };
+}
+
+export function stepSize(steps: readonly Pick<FrameStep, "viewport">[], at: number | null): Size {
+  return sizeOrDesktop(at === null || at < 0 ? null : steps[at]?.viewport);
+}
+
+export function resizesTo(step: Pick<FrameStep, "beat" | "viewport">): Size | null {
+  return step.beat.action === "viewport" ? sizeOrDesktop(step.viewport) : null;
+}
+
+export function copyResizesTo(step: Pick<Beat, "action" | "value">): Size | null {
+  if (step.action !== "viewport") return null;
+  const size = sizeOf(step.value);
+  if (!size) throw new Error(sizeProblem(step.value) ?? `"${step.value}" is not a size`);
+  return size;
+}
+
 export function productAddress(place: string | null, productUrl: string | null): string {
   if (place === null) return productUrl ?? "";
   if (productUrl === null || !URL.canParse(productUrl)) return place;
@@ -273,6 +302,7 @@ export interface FrameStep {
   snapshotId: number;
   beat: Beat;
   url: string;
+  viewport?: Size;
 }
 
 export interface StepSeen {

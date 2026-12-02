@@ -1,7 +1,7 @@
 import { createContext, useContext, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { shownAddress } from "../../../src/player/address.js";
-import type { Frame, Picture, Position, StageLayout } from "../../../src/player/frame.js";
+import { screenBox, type Frame, type Picture, type Position, type ScreenBox, type StageLayout } from "../../../src/player/frame.js";
 import { arrived, drawn, NO_LAYERS, pruned, swapped, type Layer } from "../../../src/player/layers.js";
 import { typedTail } from "../../../src/live-stage/embed.js";
 import { percent } from "../format";
@@ -116,19 +116,46 @@ export function BrowserFrame({ address, tag = null, children }: { address: strin
   );
 }
 
-function at(position: Position, viewport: Viewport): CSSProperties {
-  return { left: percent(position.x / viewport.width), top: percent(position.y / viewport.height) };
+const WHOLE: ScreenBox = { left: 0, top: 0, width: 1, height: 1 };
+
+export function boxStyle(box: ScreenBox): CSSProperties {
+  return { left: percent(box.left), top: percent(box.top), width: percent(box.width), height: percent(box.height) };
+}
+
+export function at(position: Position, size: Viewport, box: ScreenBox = WHOLE): CSSProperties {
+  return { left: percent(box.left + (box.width * position.x) / size.width), top: percent(box.top + (box.height * position.y) / size.height) };
+}
+
+function deviceOf(picture: Picture | null, viewport: Viewport): ScreenBox | null {
+  if (!picture?.viewport) return null;
+  const box = screenBox(picture.viewport, viewport);
+  return box.width === 1 && box.height === 1 ? null : box;
 }
 
 function placed(picture: Picture, viewport: Viewport, shown: boolean): CSSProperties | undefined {
   const page = picture.page;
   const hidden: CSSProperties = shown ? {} : { visibility: "hidden" };
-  if (!page) return shown ? undefined : hidden;
-  return { ...hidden, bottom: "auto", height: `${(100 * page.height) / viewport.height}%`, transform: `translateY(${(-100 * page.scroll) / page.height}%)` };
+  const device = deviceOf(picture, viewport);
+  const size = picture.viewport ?? viewport;
+  if (!device) {
+    if (!page) return shown ? undefined : hidden;
+    return { ...hidden, bottom: "auto", height: `${(100 * page.height) / viewport.height}%`, transform: `translateY(${(-100 * page.scroll) / page.height}%)` };
+  }
+  const framed: CSSProperties = { ...hidden, ...boxStyle(device), right: "auto", bottom: "auto" };
+  if (!page) return framed;
+  const above = (100 * page.scroll) / page.height;
+  const below = Math.max(0, (100 * (page.height - page.scroll - size.height)) / page.height);
+  return {
+    ...framed,
+    height: `${(100 * device.height * page.height) / size.height}%`,
+    transform: `translateY(${-above}%)`,
+    clipPath: `inset(${above}% 0 ${below}% 0 round var(--radius-md))`,
+  };
 }
 
 function ScreenImage({ layer, viewport, src, onReady }: { layer: Layer; viewport: Viewport; src: string | undefined; onReady: (file: string) => void }) {
   const { picture, file } = layer;
+  const device = deviceOf(picture, viewport);
   const ready = (image: HTMLImageElement) => {
     void image.decode().then(
       () => onReady(file),
@@ -136,20 +163,24 @@ function ScreenImage({ layer, viewport, src, onReady }: { layer: Layer; viewport
     );
   };
   return (
-    <img
-      className="screen-image"
-      data-testid={layer.front ? "snapshot" : undefined}
-      data-file={file}
-      data-before={picture?.before || undefined}
-      data-scroll={picture?.page ? Math.round(picture.page.scroll) : undefined}
-      data-shown={layer.shown || undefined}
-      style={picture ? placed(picture, viewport, layer.shown) : { visibility: "hidden" }}
-      src={src}
-      alt={layer.front && picture ? `The page at ${picture.url}` : ""}
-      draggable={false}
-      onLoad={(event) => ready(event.currentTarget)}
-      onError={() => onReady(file)}
-    />
+    <>
+      {device && <div className="screen-device" data-testid={layer.front ? "screen-device" : undefined} style={{ ...boxStyle(device), visibility: layer.shown ? undefined : "hidden" }} />}
+      <img
+        className="screen-image"
+        data-testid={layer.front ? "snapshot" : undefined}
+        data-file={file}
+        data-before={picture?.before || undefined}
+        data-scroll={picture?.page ? Math.round(picture.page.scroll) : undefined}
+        data-shown={layer.shown || undefined}
+        data-device={device ? `${picture?.viewport?.width}x${picture?.viewport?.height}` : undefined}
+        style={picture ? placed(picture, viewport, layer.shown) : { visibility: "hidden" }}
+        src={src}
+        alt={layer.front && picture ? `The page at ${picture.url}` : ""}
+        draggable={false}
+        onLoad={(event) => ready(event.currentTarget)}
+        onError={() => onReady(file)}
+      />
+    </>
   );
 }
 
@@ -163,21 +194,24 @@ export function SnapshotScreen({ frame, viewport, images }: { frame: Frame; view
   if (current !== layers) setLayers(current);
   last.current = picture;
   const shown = drawn(current, picture, coming);
+  const size = picture?.viewport ?? viewport;
+  const box = deviceOf(picture, viewport) ?? WHOLE;
+  const device = shown.some((layer) => layer.shown && deviceOf(layer.picture, viewport) !== null);
   return (
-    <div className="screen" data-testid="screen">
+    <div className="screen" data-testid="screen" data-device={device || undefined}>
       {shown.map((layer) => (
         <ScreenImage key={layer.file} layer={layer} viewport={viewport} src={images.urls.get(layer.file)} onReady={(file) => setLayers((before) => arrived(before, file))} />
       ))}
       {!shown.some((layer) => layer.front) && <img className="screen-image" data-testid="snapshot" hidden alt="" draggable={false} />}
       {!picture && <div className="title-card">{frame.title}</div>}
-      {frame.ring && <div className="ring" data-testid="ring" style={{ ...at(frame.ring, viewport), transform: `scale(${frame.ring.scale})`, opacity: frame.ring.opacity }} />}
+      {frame.ring && <div className="ring" data-testid="ring" style={{ ...at(frame.ring, size, box), transform: `scale(${frame.ring.scale})`, opacity: frame.ring.opacity }} />}
       {frame.cursor && (
-        <div className="cursor" data-testid="cursor" style={at(frame.cursor, viewport)}>
+        <div className="cursor" data-testid="cursor" style={at(frame.cursor, size, box)}>
           <CursorIcon />
         </div>
       )}
       {frame.typed && frame.cursor ? (
-        <div className="typed" data-testid="typed" style={at(frame.cursor, viewport)}>
+        <div className="typed" data-testid="typed" style={at(frame.cursor, size, box)}>
           {typedTail(frame.typed)}
         </div>
       ) : null}

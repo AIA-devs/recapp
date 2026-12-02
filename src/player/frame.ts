@@ -1,4 +1,5 @@
 import type { Box, Failure, Point, PointScene, Presentation, Segment, Snapshot, Timeline } from "../presentation.js";
+import { keptSize, sameSize, sizeOrDesktop, type Size } from "../viewport.js";
 import { estimateCues, splitSentences, type Cue, type CueSource } from "./sentences.js";
 import { spokenCount, timeTokens, tokensOf, type TimedToken } from "./words.js";
 import { aimShare, clickShare, resultShare, segmentPace, travelled, typedAt, type ActionPace } from "./pace.js";
@@ -24,6 +25,17 @@ export interface Diagram {
   caption: string;
 }
 
+export interface GalleryImage {
+  label: string;
+  file: string;
+}
+
+export interface Gallery {
+  pointIndex: number;
+  images: GalleryImage[];
+  caption: string;
+}
+
 export interface SceneFrame {
   pointIndex: number;
   scene: PointScene;
@@ -42,7 +54,17 @@ export interface Picture {
   url: string;
   before: boolean;
   page?: PagePicture;
+  viewport?: Size;
 }
+
+export interface ScreenBox {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export const DEVICE_SHARE = 0.94;
 
 export interface ShowCue extends Cue {
   segmentIndex: number;
@@ -105,6 +127,7 @@ export interface Show {
   own: (Snapshot | null)[];
   targets: (Box | null)[];
   resting: (Position | null)[];
+  sizes: Size[];
   cues: ShowCue[];
   firstCue: number[];
   stepSince: (number | null)[];
@@ -140,6 +163,7 @@ export interface Frame {
   typed: string | null;
   failure: string | null;
   diagram: Diagram | null;
+  gallery: Gallery | null;
   scene: SceneFrame | null;
   layout: StageLayout;
   mixed: boolean;
@@ -164,8 +188,21 @@ function ownOf(segment: Segment, snapshots: Map<number, Snapshot>): Snapshot | n
   return snapshot;
 }
 
+function sized(picture: Picture, snapshot: Snapshot): Picture {
+  const viewport = snapshot.viewport ? keptSize(snapshot.viewport) : undefined;
+  return viewport ? { ...picture, viewport } : picture;
+}
+
 function pictureOf(snapshot: Snapshot): Picture {
-  return { snapshotId: snapshot.id, file: snapshot.file, url: snapshot.url, before: false };
+  return sized({ snapshotId: snapshot.id, file: snapshot.file, url: snapshot.url, before: false }, snapshot);
+}
+
+export function screenBox(size: Size, stage: Size): ScreenBox {
+  if (sameSize(size, stage) || !(size.width > 0 && size.height > 0 && stage.width > 0 && stage.height > 0)) return { left: 0, top: 0, width: 1, height: 1 };
+  const scale = Math.min(stage.width / size.width, stage.height / size.height) * DEVICE_SHARE;
+  const width = (size.width * scale) / stage.width;
+  const height = (size.height * scale) / stage.height;
+  return { left: (1 - width) / 2, top: (1 - height) / 2, width, height };
 }
 
 export function showOf(source: ShowSource, cueSource: CueSource = estimateCues): Show {
@@ -175,12 +212,14 @@ export function showOf(source: ShowSource, cueSource: CueSource = estimateCues):
   const failures = new Map(source.failures.map((failure) => [beatKey(failure.pointIndex, failure.beatIndex), failure.message]));
   const own = timeline.segments.map((segment) => ownOf(segment, snapshots));
   const targets = own.map((snapshot) => snapshot?.box ?? null);
+  const sizes = timeline.segments.map((segment) => sizeOrDesktop(segment.snapshotId === null ? null : snapshots.get(segment.snapshotId)?.viewport));
   const resting: (Position | null)[] = [];
   let last: Position | null = null;
-  for (const target of targets) {
+  targets.forEach((target, index) => {
+    if (index > 0 && !sameSize(sizes[index - 1], sizes[index])) last = null;
     if (target) last = center(target);
     resting.push(last);
-  }
+  });
   const cues: ShowCue[] = [];
   const firstCue: number[] = [];
   timeline.segments.forEach((segment, segmentIndex) => {
@@ -198,11 +237,11 @@ export function showOf(source: ShowSource, cueSource: CueSource = estimateCues):
     for (const cue of list) cues.push({ ...cue, segmentIndex, acting: segment.kind !== "say" && !segment.clip });
   });
   const { layouts, mixed } = layoutsOf(timeline, points);
-  return { timeline, points, snapshots, failures, own, targets, resting, cues, firstCue, stepSince: stepSinceOf(timeline), layouts, mixed };
+  return { timeline, points, snapshots, failures, own, targets, resting, sizes, cues, firstCue, stepSince: stepSinceOf(timeline), layouts, mixed };
 }
 
 function hasPicture(point: Point): boolean {
-  return sceneOfPoint(point) !== null || diagramOf(point, 0) !== null;
+  return sceneOfPoint(point) !== null || diagramOf(point, 0) !== null || galleryOf(point, 0) !== null;
 }
 
 export function pointMixes(point: Point): boolean {
@@ -278,6 +317,13 @@ export function diagramOf(point: Point, pointIndex: number): Diagram | null {
   return { pointIndex, source: visual.source, caption: visual.caption };
 }
 
+export function galleryOf(point: Point, pointIndex: number): Gallery | null {
+  const { visual } = point;
+  if (sceneOfPoint(point) || visual.kind !== "image") return null;
+  const images = (visual.images ?? []).flatMap((image) => (image.file ? [{ label: image.label, file: image.file }] : []));
+  return images.length > 0 ? { pointIndex, images, caption: visual.caption } : null;
+}
+
 export function sceneFrameAt(show: Show, segmentIndex: number): SceneFrame | null {
   const segment = show.timeline.segments[segmentIndex];
   const point = segment ? show.points[segment.pointIndex] : undefined;
@@ -339,9 +385,9 @@ export function frameAt(show: Show, time: number): Frame {
   const before = own?.before ?? null;
   if (beforeAction && own && pace && before && scroll?.before) {
     const at = eased(scroll.from, scroll.aim, aimShare(pace, elapsed));
-    picture = { snapshotId: own.id, file: scroll.before.file, url: before.url, before: true, page: { height: scroll.before.height, scroll: at } };
+    picture = sized({ snapshotId: own.id, file: scroll.before.file, url: before.url, before: true, page: { height: scroll.before.height, scroll: at } }, own);
   } else if (beforeAction && own && before) {
-    picture = { snapshotId: own.id, file: before.file, url: before.url, before: true };
+    picture = sized({ snapshotId: own.id, file: before.file, url: before.url, before: true }, own);
   } else if (own && pace && scroll?.after) {
     picture = { ...pictureOf(own), file: scroll.after.file, page: { height: scroll.after.height, scroll: eased(scroll.landed, scroll.result, resultShare(pace, elapsed)) } };
   } else {
@@ -351,11 +397,13 @@ export function frameAt(show: Show, time: number): Frame {
   }
 
   const box = show.targets[segmentIndex] ?? null;
-  const resting = (box ? show.resting[segmentIndex - 1] : show.resting[segmentIndex]) ?? null;
+  const size = show.sizes[segmentIndex] ?? timeline.viewport;
+  const resized = segmentIndex > 0 && !sameSize(show.sizes[segmentIndex - 1], size);
+  const resting = (box ? (resized ? null : show.resting[segmentIndex - 1]) : show.resting[segmentIndex]) ?? null;
   let cursor = resting;
   if (box) {
     const goal = center(box);
-    const from = resting ?? { x: timeline.viewport.width / 2, y: timeline.viewport.height / 2 };
+    const from = resting ?? { x: size.width / 2, y: size.height / 2 };
     const moved = pace ? travelled(pace, elapsed) : 1;
     cursor = { x: from.x + (goal.x - from.x) * moved, y: from.y + (goal.y - from.y) * moved };
   }
@@ -364,6 +412,7 @@ export function frameAt(show: Show, time: number): Frame {
   const typed = box !== null && pace !== null && beat.action === "fill" ? typedAt(pace, beat.value, elapsed) : null;
 
   const diagram = diagramOf(point, segment.pointIndex);
+  const gallery = galleryOf(point, segment.pointIndex);
   const scene = sceneFrameAt(show, segmentIndex);
   const onScreen = picture !== null;
   const cueIndex = cueIndexAt(show, segmentIndex, time);
@@ -389,6 +438,7 @@ export function frameAt(show: Show, time: number): Frame {
     typed: onScreen ? typed : null,
     failure: show.failures.get(beatKey(segment.pointIndex, segment.beatIndex)) ?? null,
     diagram,
+    gallery,
     scene,
     layout: show.layouts[segmentIndex] ?? "browser",
     mixed: show.mixed[segmentIndex] ?? false,

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildTimeline, type Presentation } from "../presentation.js";
-import { frameAt, imageFiles, otherLayout, showOf, shownLayout, StageChoices, stageSwitchTo } from "./frame.js";
-import { at, DIAGRAM, NAME_BOX, paceOf, sampleShow, sampleSource, say, segmentOf, VOTE_BOX } from "./testing.js";
+import { DEVICE_SHARE, frameAt, imageFiles, otherLayout, screenBox, showOf, shownLayout, StageChoices, stageSwitchTo } from "./frame.js";
+import { at, DIAGRAM, MENU_BOX, NAME_BOX, paceOf, resizedSource, sampleShow, sampleSource, say, segmentOf, VOTE_BOX } from "./testing.js";
 
 const show = sampleShow();
 const voteCenter = { x: VOTE_BOX.x + VOTE_BOX.width / 2, y: VOTE_BOX.y + VOTE_BOX.height / 2 };
@@ -352,4 +352,95 @@ test("times past the end show the last beat", () => {
   const frame = frameAt(show, show.timeline.duration + 5000);
   assert.equal(frame.segmentIndex, show.timeline.segments.length - 1);
   assert.equal(frame.progress, 1);
+});
+
+const resized = showOf(resizedSource());
+const phone = { width: 390, height: 844 };
+const menuCenter = { x: MENU_BOX.x + MENU_BOX.width / 2, y: MENU_BOX.y + MENU_BOX.height / 2 };
+
+test("a picture taken at another size than the stage carries that size, and one taken at the stage's size carries none", () => {
+  const resize = segmentOf(resized, 1, 0);
+  const { swapAt } = paceOf(resized, resize);
+  assert.deepEqual(frameAt(resized, resize.start + swapAt - 1).picture, { snapshotId: 1, file: "0001.png", url: "http://localhost:4000/", before: false });
+  assert.deepEqual(frameAt(resized, resize.start + swapAt).picture, { snapshotId: 2, file: "0002.png", url: "http://localhost:4000/", before: false, viewport: phone });
+  assert.deepEqual(frameAt(resized, at(segmentOf(resized, 1, 1), 0.5)).picture?.viewport, phone);
+  const click = segmentOf(resized, 1, 2);
+  assert.deepEqual(frameAt(resized, at(click, 0.2)).picture, { snapshotId: 3, file: "0003-before.png", url: "http://localhost:4000/", before: true, viewport: phone });
+  assert.deepEqual(frameAt(resized, click.end - 1).picture?.viewport, phone);
+});
+
+test("after the window changes its size the cursor is not carried over, and the next target is reached from the middle of the new page", () => {
+  assert.deepEqual(frameAt(resized, at(segmentOf(resized, 0, 2), 0.5)).cursor, { x: VOTE_BOX.x + VOTE_BOX.width / 2, y: VOTE_BOX.y + VOTE_BOX.height / 2 });
+  assert.equal(frameAt(resized, segmentOf(resized, 1, 0).end - 1).cursor, null);
+  assert.equal(frameAt(resized, at(segmentOf(resized, 1, 1), 0.5)).cursor, null);
+  const click = segmentOf(resized, 1, 2);
+  const pace = paceOf(resized, click);
+  assert.deepEqual(frameAt(resized, click.start).cursor, { x: phone.width / 2, y: phone.height / 2 });
+  assert.deepEqual(frameAt(resized, click.start + pace.moveUntil).cursor, menuCenter);
+  const ring = frameAt(resized, click.start + pace.actAt).ring;
+  assert.deepEqual(ring && { x: ring.x, y: ring.y }, menuCenter);
+  assert.deepEqual(frameAt(resized, at(segmentOf(resized, 1, 3), 0.5)).cursor, menuCenter);
+});
+
+test("a picture of another size is fitted into the stage as a centered device, and one of the stage's size fills it", () => {
+  const stage = { width: 1280, height: 800 };
+  assert.deepEqual(screenBox(stage, stage), { left: 0, top: 0, width: 1, height: 1 });
+  const tall = screenBox(phone, stage);
+  assert.ok(Math.abs(tall.height - DEVICE_SHARE) < 1e-9);
+  assert.ok(Math.abs(tall.top - (1 - DEVICE_SHARE) / 2) < 1e-9);
+  assert.ok(Math.abs((tall.width * stage.width) / (tall.height * stage.height) - phone.width / phone.height) < 1e-9, "the device keeps the picture's shape");
+  assert.ok(Math.abs(tall.left + tall.width / 2 - 0.5) < 1e-9);
+  const wide = screenBox({ width: 1920, height: 1080 }, stage);
+  assert.ok(Math.abs(wide.width - DEVICE_SHARE) < 1e-9);
+  assert.ok(Math.abs(wide.top + wide.height / 2 - 0.5) < 1e-9);
+});
+
+function pictured(images: { path: string; label: string; file?: string }[], beats = [say("Here is how it looked before and after.")]): Presentation["points"][number] {
+  return { title: "Before and after", relatesTo: [], beats, visual: { kind: "image", source: "", caption: "The board on a phone", images } };
+}
+
+test("a point with pictures the thread took shows them side by side in place of the page, with their labels and the caption", () => {
+  const images = [
+    { path: "/tmp/before.png", label: "Before · phone", file: "p00-1.png" },
+    { path: "/tmp/missing.png", label: "Lost" },
+    { path: "/tmp/after.png", label: "After · phone", file: "p00-2.png" },
+  ];
+  const presentation: Presentation = { points: [pictured(images), { title: "Talk", relatesTo: [], beats: [say("Next.")], visual: { kind: "none", source: "", caption: "" } }] };
+  const shown = showOf({ presentation, timeline: buildTimeline(presentation, [], []), snapshots: [], failures: [] });
+  const frame = frameAt(shown, 10);
+  assert.equal(frame.layout, "diagram");
+  assert.deepEqual(frame.gallery, {
+    pointIndex: 0,
+    images: [
+      { label: "Before · phone", file: "p00-1.png" },
+      { label: "After · phone", file: "p00-2.png" },
+    ],
+    caption: "The board on a phone",
+  });
+  assert.equal(frame.diagram, null);
+  const next = frameAt(shown, segmentOf(shown, 1, 0).start);
+  assert.equal(next.gallery, null);
+  assert.equal(next.layout, "browser");
+});
+
+test("pictures that were never copied into the recap are not a picture to show", () => {
+  const presentation: Presentation = { points: [pictured([{ path: "/tmp/gone.png", label: "Gone" }])] };
+  const shown = showOf({ presentation, timeline: buildTimeline(presentation, [], []), snapshots: [], failures: [] });
+  assert.equal(frameAt(shown, 10).gallery, null);
+  assert.equal(frameAt(shown, 10).layout, "browser");
+});
+
+test("a point with pictures and actions on the page opens on the pictures, shows the page while it acts, and lets the viewer swap them", () => {
+  const source = sampleSource();
+  const beats = [say("This is how it looked."), { kind: "do" as const, text: "Vote", action: "click" as const, find: "role" as const, role: "button", query: "Vote", value: "" }, say("And after.")];
+  const presentation: Presentation = { points: [source.presentation.points[0]!, pictured([{ path: "/tmp/a.png", label: "Before", file: "p01-1.png" }], beats)] };
+  const snapshots = [source.snapshots[0]!, { ...source.snapshots[1]!, pointIndex: 1, beatIndex: 1 }];
+  const mixed = showOf({ presentation, timeline: buildTimeline(presentation, snapshots, []), snapshots, failures: [] });
+  const talk = frameAt(mixed, segmentOf(mixed, 1, 0).start);
+  assert.equal(talk.mixed, true);
+  assert.equal(talk.layout, "diagram");
+  assert.equal(talk.gallery?.images[0]?.file, "p01-1.png");
+  const acting = frameAt(mixed, at(segmentOf(mixed, 1, 1), 0.5));
+  assert.equal(acting.layout, "browser");
+  assert.equal(acting.mixed, true);
 });
