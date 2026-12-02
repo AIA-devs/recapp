@@ -229,25 +229,34 @@ async function portRefused(log: string): Promise<void> {
   assert.fail(`The RECAPP process that start spawned did not stop; see ${log}`);
 }
 
-test("recapp start updates the thread's old skill and restarts a RECAPP process of an older build", async () => {
+test("recapp start updates the thread's old skill and restarts a RECAPP process of an older build", async (t) => {
   const root = await temporary();
   const project = join(root, "project");
   await mkdir(project, { recursive: true });
   let shutdowns = 0;
-  let replacement: Server | null = null;
+  let observedStop = false;
   const current: Health = { name: "recapp", pid: 2, root: ROOT_DIR, build: buildId(), busy: false };
   const old = createServer((req, res) => {
     if (req.url === "/api/shutdown") {
       shutdowns += 1;
       res.end("{}");
-      old.closeAllConnections();
-      old.close(() => {
-        replacement = createServer((again, answer) => answerStart(again, answer, current));
-        replacement.listen(port, "127.0.0.1");
-      });
+      return;
+    }
+    if (shutdowns > 0) {
+      if (!observedStop && req.url === "/api/health") {
+        observedStop = true;
+        res.writeHead(503);
+        res.end();
+        return;
+      }
+      answerStart(req, res, current);
       return;
     }
     answerStart(req, res, { name: "recapp", pid: 1, root: ROOT_DIR, build: "old-build", busy: false });
+  });
+  t.after(() => {
+    old.closeAllConnections();
+    old.close();
   });
   await new Promise<void>((done) => old.listen(0, "127.0.0.1", done));
   const port = (old.address() as AddressInfo).port;
@@ -257,7 +266,6 @@ test("recapp start updates the thread's old skill and restarts a RECAPP process 
 
   const { code, out } = await runStart({ RECAPP_HOME: home, CLAUDE_CONFIG_DIR: config, HOME: join(root, "home"), RECAPP_PORT: String(port) }, project);
   await portRefused(join(home, "daemon.log"));
-  (replacement as Server | null)?.close();
   assert.equal(code, 0, out);
   assert.equal(shutdowns, 1);
   assert.match(out, /process was restarted with the new build/);
