@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import WebSocket, { WebSocketServer } from "ws";
 import { Access } from "../access.js";
+import { SESSION_PATH, type PostedSession } from "../signin.js";
 import { embedProxies } from "./index.js";
 import { DRIVER_PATH } from "./protocol.js";
 import { ancestorsFor, cookieForProxy, framedBy, insideProxy, stageOriginOf, withDriver, withKeptCookies, withoutRecappCookies, type EmbedProxy } from "./proxy.js";
@@ -20,15 +21,15 @@ let proxy: EmbedProxy;
 let used = 0;
 const at = (path: string): string => `http://127.0.0.1:${proxy.port}${path}`;
 
-function ask(path: string, headers: Record<string, string>): Promise<{ status: number; headers: IncomingHttpHeaders; body: string }> {
+function ask(path: string, headers: Record<string, string>, body?: string, port = proxy.port): Promise<{ status: number; headers: IncomingHttpHeaders; body: string }> {
   return new Promise((resolve, reject) => {
-    const sent = request({ host: "127.0.0.1", port: proxy.port, path, headers }, (answer) => {
+    const sent = request({ host: "127.0.0.1", port, path, headers, method: body === undefined ? "GET" : "POST" }, (answer) => {
       const chunks: Buffer[] = [];
       answer.on("data", (chunk: Buffer) => chunks.push(chunk));
       answer.on("end", () => resolve({ status: answer.statusCode ?? 0, headers: answer.headers, body: Buffer.concat(chunks).toString("utf8") }));
     });
     sent.on("error", reject);
-    sent.end();
+    sent.end(body);
   });
 }
 
@@ -155,6 +156,26 @@ test("the cookies of a kept sign-in go to the product with every request, and th
     assert.equal(seen.cookie, "theme=dark; boatshow_session=t-1");
   } finally {
     await signedIn.close();
+  }
+});
+
+test("a sign-in made on the live page over https is kept for its https address", async () => {
+  const served = new Access({ key: KEY, listenHost: "127.0.0.1", port: RECAPP_PORT, publicUrl: "https://claude-box.example.ts.net:4821" });
+  const posted: PostedSession[] = [];
+  const live = await embedProxies({ gate: served, host: "127.0.0.1", port: RECAPP_PORT, holdMs: 200 })(`http://127.0.0.1:${productPort}/`, () => {}, { onSession: (session) => posted.push(session) });
+  try {
+    const sent = JSON.stringify({ local: { token: "t-1" }, session: {}, cookie: "" });
+    const headers = { "content-type": "application/json", cookie: `${viewerCookie}; sid=s-1` };
+    const page = "claude-box.example.ts.net:4850";
+    assert.equal((await ask(SESSION_PATH, { ...headers, host: page, "x-forwarded-proto": "https", origin: `https://${page}` }, sent, live.port)).status, 204);
+    assert.equal((await ask(SESSION_PATH, { ...headers, host: `127.0.0.1:${live.port}` }, sent, live.port)).status, 204);
+    assert.deepEqual(
+      posted.map((session) => session.origin),
+      [`https://${page}`, `http://127.0.0.1:${live.port}`],
+    );
+    assert.deepEqual(posted[0]?.cookies, { sid: "s-1" });
+  } finally {
+    await live.close();
   }
 });
 
