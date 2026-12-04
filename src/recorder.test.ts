@@ -33,6 +33,7 @@ let other: Server;
 let origin = "";
 let elsewhere = "";
 const hits: string[] = [];
+let counted = 0;
 const dirs: string[] = [];
 
 function listen(server: Server): Promise<string> {
@@ -79,6 +80,10 @@ before(async () => {
       return res.end(
         `<title>Sizes</title><style>#menu{display:none}@media (max-width:600px){#side{display:none}#menu{display:block}}</style><nav id="side"><a href="/second">Second</a></nav><button id="menu">Menu</button><p id="seen"></p><script>const tell = () => (document.getElementById("seen").textContent = innerWidth + " " + (matchMedia("(pointer: coarse)").matches ? "touch" : "mouse")); tell(); addEventListener("resize", tell)</script>`,
       );
+    }
+    if (req.url === "/counted") {
+      counted++;
+      return res.end(`<title>Counted</title><p>Opened ${counted} times</p><button>Nothing</button>`);
     }
     if (req.url === "/whoami") {
       return res.end(`<title>Who</title><p id="who"></p><script>document.getElementById("who").textContent = [sessionStorage.getItem("token"), localStorage.getItem("theme"), document.cookie, location.origin].join(" | ")</script>`);
@@ -203,9 +208,15 @@ test("sizes side by side are recorded on one page at the first size, and the oth
   const opened = await recorder.run(0, 1, beat("Open the page", "goto", { value: "/sizes" }), origin);
   const menu = await recorder.run(0, 2, beat("Open the menu", "click", { find: "role", role: "button", query: "Menu" }), origin);
   const second = await recorder.run(0, 3, beat("Open the second page", "goto", { value: "/second" }), origin);
-  const single = await recorder.run(0, 4, beat("Only the phone", "viewport", { value: "phone" }), origin);
-  const after = await recorder.run(0, 5, beat("Open the page again", "goto", { value: "/sizes" }), origin);
-  await assert.rejects(recorder.run(0, 6, beat("Four sizes", "viewport", { value: "phone, tablet, desktop, 1440x900" }), origin), /names 4 sizes: RECAPP shows at most 3 side by side/);
+  const before = counted;
+  await recorder.run(0, 4, beat("Open a page at an address with a hash", "goto", { value: "/counted#top" }), origin);
+  const hashed = counted;
+  await recorder.run(0, 5, beat("Press a button that changes nothing in the address", "click", { find: "role", role: "button", query: "Nothing" }), origin);
+  assert.equal(hashed - before, 3, "the first size and the two others each open the page");
+  assert.equal(counted - hashed, 2, "after a step that leaves the address as it is, the other sizes load it again from the server, also with a hash");
+  const single = await recorder.run(0, 6, beat("Only the phone", "viewport", { value: "phone" }), origin);
+  const after = await recorder.run(0, 7, beat("Open the page again", "goto", { value: "/sizes" }), origin);
+  await assert.rejects(recorder.run(0, 8, beat("Four sizes", "viewport", { value: "phone, tablet, desktop, 1440x900" }), origin), /names 4 sizes: RECAPP shows at most 3 side by side/);
   await recorder.close();
   const tablet = { width: 768, height: 1024 };
   const desktop = { width: 1280, height: 800 };
@@ -236,7 +247,7 @@ test("sizes side by side are recorded on one page at the first size, and the oth
   assert.equal(after.side, undefined);
   assert.deepEqual(after.viewport, { width: 390, height: 844 });
   const files = await readdir(dir);
-  assert.ok(!files.some((file) => file.startsWith("0004-side") || file.startsWith("0005-side")), "no pictures of other sizes after it");
+  assert.ok(!files.some((file) => file.startsWith("0006-side") || file.startsWith("0007-side")), "no pictures of other sizes after it");
 });
 
 test("a size set before the show opened a page is recorded without an address, so the blank page is not taken for one of the product's", { skip }, async () => {

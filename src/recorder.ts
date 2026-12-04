@@ -330,7 +330,8 @@ export class Recorder {
   private async shootSide(side: Side, file: string, url: string, share: number): Promise<SideShot> {
     const page = await this.sidePage(side);
     await resize(page, side.size);
-    await page.goto(url, { waitUntil: "load", timeout: NAVIGATION_TIMEOUT_MS });
+    const loaded = await page.goto(url, { waitUntil: "load", timeout: NAVIGATION_TIMEOUT_MS });
+    if (loaded === null) await page.reload({ waitUntil: "load", timeout: NAVIGATION_TIMEOUT_MS });
     await settle(page);
     if (share > 0) {
       const view = await viewOf(page);
@@ -352,6 +353,9 @@ export class Recorder {
         if (url === "") return empty;
         const shot = this.shootSide(side, name, url, share);
         return within(shot, SIDE_LIMIT_MS, () => new Error("The page did not open at this size in time")).catch(async () => {
+          const stale = side.page;
+          side.page = null;
+          await stale?.close().catch(() => {});
           await rm(join(this.dir, name), { force: true });
           return empty;
         });

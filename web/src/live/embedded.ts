@@ -584,6 +584,7 @@ export class EmbeddedFrame {
   private async copyAct(step: Step, pace: Pace): Promise<Acted> {
     this.dirty = true;
     this.copied = true;
+    this.view = null;
     if (!this.state.control) {
       this.disarmWait();
       this.set({ ...this.state, control: true, waiting: false, ended: null });

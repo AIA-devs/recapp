@@ -137,9 +137,18 @@ export async function guardPage(context: BrowserContext, page: Page, productUrl:
   await context.addInitScript(reportWindows, WINDOW_BINDING);
 
   context.on("page", (other) => {
-    if (other === page || opensOwn()) return;
-    report(refusedWindow(other.url()));
-    void other.close().catch(() => {});
+    if (other === page) return;
+    const refuse = () => {
+      report(refusedWindow(other.url()));
+      void other.close().catch(() => {});
+    };
+    if (!opensOwn()) return refuse();
+    void other.opener().then(
+      (opener) => {
+        if (opener) refuse();
+      },
+      () => {},
+    );
   });
 
   await guardTab(context, page, productUrl, report);
