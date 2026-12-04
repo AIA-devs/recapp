@@ -8,6 +8,7 @@ export interface ShownPicture {
 export interface ShowStep {
   id: number;
   opensPage: boolean;
+  resizes: boolean;
 }
 
 function ordered(steps: readonly ShowStep[]): ShowStep[] {
@@ -16,8 +17,10 @@ function ordered(steps: readonly ShowStep[]): ShowStep[] {
 }
 
 function start(steps: ShowStep[]): number | null {
-  const first = steps[0];
-  return first?.opensPage ? first.id : null;
+  const lead = steps.findIndex((step) => !step.resizes);
+  const first = steps[lead];
+  if (!first?.opensPage) return null;
+  return steps[lead - 1]?.id ?? first.id;
 }
 
 export function restoreTarget(picture: ShownPicture | null, steps: readonly ShowStep[]): number | null {
@@ -31,5 +34,8 @@ export function restoreTarget(picture: ShownPicture | null, steps: readonly Show
 }
 
 export function stepsOf(snapshots: readonly Snapshot[], presentation: Presentation): ShowStep[] {
-  return snapshots.map((snapshot) => ({ id: snapshot.id, opensPage: presentation.points[snapshot.pointIndex]?.beats[snapshot.beatIndex]?.action === "goto" }));
+  return snapshots.map((snapshot) => {
+    const action = presentation.points[snapshot.pointIndex]?.beats[snapshot.beatIndex]?.action;
+    return { id: snapshot.id, opensPage: action === "goto", resizes: action === "viewport" };
+  });
 }
