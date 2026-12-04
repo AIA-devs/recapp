@@ -196,6 +196,16 @@ test("a viewport step lays the same page out again at that size, with touch on a
   assert.deepEqual([picture.readUInt32BE(16), picture.readUInt32BE(20)], [780, 1688], "the phone snapshot is the phone's size at twice the pixels");
 });
 
+test("a size set before the show opened a page is recorded without an address, so the blank page is not taken for one of the product's", { skip }, async () => {
+  const dir = await folder();
+  const recorder = await Recorder.open(dir, origin);
+  const phone = await recorder.run(0, 0, beat("On a phone", "viewport", { value: "phone" }), origin);
+  const opened = await recorder.run(0, 1, beat("Open the page", "goto", { value: "/sizes" }), origin);
+  await recorder.close();
+  assert.equal(phone.url, "");
+  assert.equal(opened.url, `${origin}/sizes`);
+});
+
 test("an empty page is recorded as empty, so a later check has something to compare with", { skip }, async () => {
   const dir = await folder();
   const recorder = await Recorder.open(dir, origin);

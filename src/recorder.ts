@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { chromium, type Browser, type CDPSession, type Locator, type Page } from "playwright";
 import { GUARDED_CONTEXT, GUARDED_LAUNCH, guardPage, insideProduct, type Refusal } from "./guard.js";
 import { looksLikeLoginPage, mappedHost, pageSession, restoreSession, SESSION_MARK, signInWords, type ProductSession, type SignIn } from "./signin.js";
+import { noPage } from "./player/address.js";
 import { aimScroll, changedSpan, resultScroll, watchChanges, type Span, type View } from "./player/scroll.js";
 import { beforeFileFor, COLOR_SCHEME, VIEWPORT, type Beat, type Box, type PageShot, type Shot, type Snapshot, type SnapshotScroll } from "./presentation.js";
 import { keptSize, sizeOf, sizeProblem, touches, type Size } from "./viewport.js";
@@ -276,6 +277,11 @@ export class Recorder {
     return { file: name, height: (await viewOf(this.page)).page };
   }
 
+  private address(): string {
+    const url = this.page.url();
+    return noPage(url) ? "" : url;
+  }
+
   async close(): Promise<void> {
     openRecorders.delete(this);
     await this.browser.close().catch(() => {});
@@ -293,7 +299,7 @@ export class Recorder {
         limitMs: this.limitMs,
         onTarget: async (aimed) => {
           await this.page.screenshot({ path: join(this.dir, beforeFile), type: "png", timeout: PICTURE_TIMEOUT_MS });
-          taken.before = { file: beforeFile, url: this.page.url() };
+          taken.before = { file: beforeFile, url: this.address() };
           if (aimed.aim !== aimed.from) taken.page = await this.wholePage(pageFileFor(beforeFile));
         },
       });
@@ -307,7 +313,7 @@ export class Recorder {
       const scroll: SnapshotScroll | null =
         taken.page || after ? { from: acted.from, aim: acted.aim, landed: acted.landed, result: acted.result, before: taken.page, after } : null;
       const size = keptSize(this.page.viewportSize() ?? VIEWPORT);
-      return { id, pointIndex, beatIndex, file, url: this.page.url(), status: this.status, box: acted.box, before: taken.before, scroll, ...(size ? { viewport: size } : {}) };
+      return { id, pointIndex, beatIndex, file, url: this.address(), status: this.status, box: acted.box, before: taken.before, scroll, ...(size ? { viewport: size } : {}) };
     } catch (error) {
       if (error instanceof PageHung) this.hung = true;
       await Promise.all([beforeFile, file, ariaFileOf(file), pageFileFor(beforeFile), pageFileFor(file)].map((name) => rm(join(this.dir, name), { force: true })));
