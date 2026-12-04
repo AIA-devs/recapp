@@ -1,4 +1,4 @@
-import { chromium, type BrowserContext, type Page } from "playwright";
+import { chromium, type BrowserContext, type Page, type Request } from "playwright";
 import { runCommand } from "./app.js";
 import { GUARDED_CONTEXT, GUARDED_LAUNCH, guardPage, insideProduct, type Refusal } from "./guard.js";
 import { COLOR_SCHEME, VIEWPORT, type Beat } from "./presentation.js";
@@ -9,6 +9,9 @@ import { looksLikeLoginPage, type ProductSession } from "./signin.js";
 export const ACCOUNT_COMMAND_LIMIT_MS = 180_000;
 export const SIGN_IN_LIMIT_MS = 90_000;
 const STEP_LIMIT_MS = 30_000;
+const ANSWERS_LIMIT_MS = 20_000;
+const QUIET_MS = 500;
+const LASTING = new Set(["eventsource", "websocket"]);
 const ARIA_LIMIT = 6000;
 const HIDDEN = "(hidden)";
 const SHORTEST_HIDDEN = 4;
@@ -163,7 +166,26 @@ async function failure(page: Page, message: string, values: Values): Promise<Sig
   return new SignInFailed(hiddenText(message, values), page.url(), hiddenText(aria, values));
 }
 
-async function doStep(context: BrowserContext, page: Page, step: SignInStep, index: number, productUrl: string, values: Values): Promise<void> {
+export function answersOf(page: Page, limitMs = ANSWERS_LIMIT_MS): () => Promise<void> {
+  const open = new Set<Request>();
+  let changed = Date.now();
+  page.on("request", (request) => {
+    if (LASTING.has(request.resourceType())) return;
+    open.add(request);
+    changed = Date.now();
+  });
+  const done = (request: Request): void => {
+    if (open.delete(request)) changed = Date.now();
+  };
+  page.on("requestfinished", done);
+  page.on("requestfailed", done);
+  return async () => {
+    const until = Date.now() + limitMs;
+    while (Date.now() < until && (open.size > 0 || Date.now() - changed < QUIET_MS)) await new Promise((resolve) => setTimeout(resolve, 50));
+  };
+}
+
+async function doStep(context: BrowserContext, page: Page, step: SignInStep, index: number, productUrl: string, values: Values, answered: () => Promise<void>): Promise<void> {
   if (step.action === "cookie") {
     await context.addCookies([{ name: step.query.trim(), value: filled(step.value, values), url: new URL(productUrl).origin }]);
     return;
@@ -173,7 +195,13 @@ async function doStep(context: BrowserContext, page: Page, step: SignInStep, ind
     await page.evaluate(([key, value]) => window.localStorage.setItem(key ?? "", value ?? ""), [step.query.trim(), filled(step.value, values)]);
     return;
   }
-  await runBeat(page, beatOf(step, index, values), productUrl, { limitMs: STEP_LIMIT_MS });
+  await runBeat(page, beatOf(step, index, values), productUrl, {
+    limitMs: STEP_LIMIT_MS,
+    settle: async (acted) => {
+      await settle(acted);
+      await answered();
+    },
+  });
 }
 
 export async function signInProduct(recipe: SignInRecipe, productUrl: string, values: Values, limitMs = SIGN_IN_LIMIT_MS): Promise<ProductSession> {
@@ -184,10 +212,11 @@ export async function signInProduct(recipe: SignInRecipe, productUrl: string, va
     const page = await context.newPage();
     const refusals: Refusal[] = [];
     await guardPage(context, page, productUrl, (refusal) => refusals.push(refusal));
+    const answered = answersOf(page);
     const work = async (): Promise<ProductSession> => {
       for (const [index, step] of recipe.steps.entries()) {
         try {
-          await doStep(context, page, step, index, productUrl, values);
+          await doStep(context, page, step, index, productUrl, values, answered);
         } catch (error) {
           const said = error instanceof Error ? error.message.split("\n")[0] : String(error);
           throw await failure(page, `${stepWords(step, index)} did not work: ${said}`, values);

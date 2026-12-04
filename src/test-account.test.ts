@@ -50,6 +50,25 @@ before(async () => {
       });
       return;
     }
+    if (req.method === "POST" && req.url === "/action") {
+      let body = "";
+      req.on("data", (chunk: Buffer) => (body += chunk.toString()));
+      req.on("end", () => {
+        const sent = JSON.parse(body) as { email?: string; password?: string };
+        const right = sent.email === "owner@example.test" && sent.password === "s3cret-pass";
+        setTimeout(() => {
+          res.setHeader("content-type", "application/json");
+          if (!right) return void res.end('{"to":"/app-login"}');
+          res.writeHead(200, { "set-cookie": "sid=good; HttpOnly; Path=/" }).end('{"to":"/board"}');
+        }, 1500);
+      });
+      return;
+    }
+    if (req.url === "/app-login") {
+      return void res.end(
+        `<title>Sign in</title><form id="f"><label>Email <input name="email"></label><label>Password <input name="password" type="password"></label><button>Sign in</button></form><script>document.getElementById("f").addEventListener("submit", async (event) => { event.preventDefault(); const data = new FormData(event.target); const answer = await fetch("/action", { method: "POST", body: JSON.stringify({ email: data.get("email"), password: data.get("password") }) }); location.assign((await answer.json()).to); });</script>`,
+      );
+    }
     if (req.url?.startsWith("/login")) {
       return void res.end(`<title>Sign in</title><form method="post" action="/login"><label>Email <input name="email"></label><label>Password <input name="password" type="password"></label><button>Sign in</button></form>`);
     }
@@ -121,6 +140,12 @@ test("signs in through the product's own form and keeps its cookies and storage"
   assert.equal(session.origin, origin);
   assert.deepEqual(session.cookies, { sid: "good" });
   assert.deepEqual(session.session, { tab: "boats" });
+});
+
+test("a form that signs in with a script waits for the product's answer before the next page is opened", { skip }, async () => {
+  const steps = [step("goto", { value: "/app-login" }), ...FORM.slice(1)];
+  const session = await signInProduct(recipe({ steps }), `${origin}/`, { PASSWORD: "s3cret-pass" });
+  assert.deepEqual(session.cookies, { sid: "good" });
 });
 
 test("a cookie or a stored value from prepare signs in without a form", { skip }, async () => {
