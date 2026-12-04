@@ -278,7 +278,8 @@ test("lists the elements of the visuals so that the copy can point at one, and s
   assert.ok(prompt.indexOf('- limit: function node "Rate limit"') > prompt.indexOf("How to answer:"), "the lists come after the rules");
   assert.ok(prompt.indexOf("The show, with the time each point") > prompt.indexOf('- limit: function node "Rate limit"'));
   assert.match(prompt, /do not repeat the question.*do not end with an offer or an invitation/s);
-  assert.match(prompt, /the point first, by default in one to three short sentences and under forty words in all, and then stop\. Give the one thing that answers it, not everything you know about the subject\. Your answer is heard, not read: a listener cannot skim it/);
+  assert.match(prompt, /the way a tired senior developer answers a colleague who stopped them with a question: the point first, by default in one to three short sentences and under forty words in all, and then stop\. Give the one thing that answers it, not everything you know about the subject\. When it is about something that changed, say what it was and what it is now\. Your answer is heard, not read: a listener cannot skim it/);
+  assert.match(prompt, /No preamble, no praise of the question or of the work, do not repeat the question/);
   assert.match(prompt, /Only when they ask for detail in words, such as "explain in detail", "walk me through it" or "why exactly", answer at length/);
   assert.doesNotMatch(prompt, /one or two short sentences|thorough|complete answer/);
   assert.match(prompt, /Now answer the question between the question tags: the point first, as short as it can be while it still answers/);

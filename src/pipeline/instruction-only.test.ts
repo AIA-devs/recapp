@@ -5,7 +5,7 @@ import { sampleRecap } from "../ask/testing.js";
 import { sampleMr, samplePr } from "../forge/testing.js";
 import { BRIEF_SCHEMA, type Recap } from "../recap.js";
 import { brief, BRIEF_ANSWER_SCHEMA, instructionOnly, instructionPrompt, NO_REQUESTS, ONLY_TOOL_TURNS, prompt, SHOW_FIELDS, WORK_FIELDS } from "./brief.js";
-import { CODE_ONLY_COVERAGE, DEPTH, FOCUS_RUN, LINKS_ONLY_COVERAGE, prToolsPart, RUN_FROM_PROJECT, SEVERAL_LINKS } from "./instruction.js";
+import { CODE_ONLY_COVERAGE, DEPTH, FOCUS_RUN, LINKS_ONLY_COVERAGE, prToolsPart, RUN_FROM_PROJECT, SEVERAL_LINKS, VOICE } from "./instruction.js";
 import { runtimeFor } from "./index.js";
 import { EXPLAINING_TELL, prompt as showPrompt } from "./script.js";
 
@@ -163,6 +163,7 @@ test("the show of a recap made from the instruction alone explains the work, nev
   const scope = { kind: "focus" as const, text: MR.url, prs: [MR], run: null };
   const explained = showPrompt(null, run, scope, [], null, [], true);
   assert.ok(explained.includes(EXPLAINING_TELL));
+  assert.ok(explained.includes(VOICE), "an explained show is told in the same voice");
   assert.match(EXPLAINING_TELL, /never as the one who built it or decided it/);
   assert.doesNotMatch(explained, /You did this work|what was decided without them/);
   const built = showPrompt(null, run, scope);

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import type { Beat, Presentation } from "../presentation.js";
 import { figureRequestRule } from "../figures/rule.js";
 import type { Brief } from "../recap.js";
+import { VOICE } from "./instruction.js";
 import { languageRule } from "./language.js";
 import { FULL, PICTURES, picturesNote, prompt, REAL_SCREENS, SHORT, showMode, signInRule, SIZED, withoutBrowserBeats, writtenShow } from "./script.js";
 
@@ -32,6 +33,16 @@ test("asks for the product on screen first only for a web product", () => {
 test("speaks as the one who built the product and says what was unchecked in its place", () => {
   for (const kind of ["web_app", "api", "library"] as const) {
     const text = prompt(null, run(kind));
+    assert.ok(text.includes(`How to tell it:\n- ${VOICE}\n`), "every show is told in the voice of a tired senior developer");
+    assert.match(VOICE, /like a tired senior developer telling a colleague what changed/);
+    assert.match(VOICE, /Say what it was and what it is now/);
+    assert.match(VOICE, /Keep only what matters to them: what they will see or use differently, a decision they need to know about, and what is broken, unfinished or unchecked, which you never leave out\./);
+    assert.match(VOICE, /Drop the rest, even when it is true and new: detail beyond what they need to follow the change/);
+    assert.match(VOICE, /Leave out greetings and introductions, saying what you are about to show/);
+    assert.match(VOICE, /praise of the work or of the result, describing what they already see on the screen instead of what changed in it/);
+    assert.match(VOICE, /any summary, wrap-up or invitation at the end/);
+    assert.match(text, /one to three short sentences, no code, no file names/);
+    assert.match(text, /what works and what does not, in a sentence or two\./);
     assert.match(text, /speak as the one who built the product and knows it, never as if you were seeing it for the first time/);
     assert.match(text, /unchecked: say it where that thing is shown or among what is still open, as a fact about how you checked it/);
   }
@@ -41,9 +52,9 @@ test("asks for every action to be told in one short spoken sentence in the first
   for (const kind of ["web_app", "api"] as const) {
     const text = prompt(null, run(kind));
     assert.match(text, /A "do" beat is one action in the browser\. Its "text" is said aloud while the action happens/);
-    assert.match(text, /one short sentence in the first person saying what you do and, where it helps, why, such as "I type a second phone number, to show what happens when two people share a locker"/);
+    assert.match(text, /one short sentence in the first person saying what you do, and why only when the action does not make it plain, such as "I add a second phone number to the same locker"/);
     assert.match(text, /Never a bare label such as "Type another phone"/);
-    assert.match(text, /keep it under fifteen words/);
+    assert.match(text, /keep it under twelve words/);
     assert.doesNotMatch(text, /a few words in "text" describing it for the caption/);
     assert.match(text, /Everything in say and do beats is spoken, at most 12,000 characters for the whole show/);
   }
@@ -56,7 +67,7 @@ test("sizes the show to the work, with no floor of points, unless a length was a
     const sized = prompt(null, run(kind), null, templates);
     assert.doesNotMatch(sized, /three to seven points|three to/);
     assert.ok(sized.includes(SIZED));
-    assert.match(sized, /A small change, such as a word, a line, a label or one fix, is one point said in well under a minute, at most about 500 characters, with no visual/);
+    assert.match(sized, /A small change, such as a word, a line, a label or one fix, is one point said in about twenty seconds, at most about 300 characters, with no visual\. A feature or a few related changes takes two to four points\. Only a long piece of work with many requests takes more, up to seven\. Whatever the work, a point is at most about 400 characters of speech\./);
     assert.match(sized, /never to a set number of points/);
     assert.match(sized, /A visual is the default: every point that has no "do" beats gets one/);
     assert.match(sized, /At most 12 in the show/);
@@ -71,6 +82,7 @@ test("sizes the show to the work, with no floor of points, unless a length was a
     const full = prompt(null, run(kind), null, templates, "full");
     assert.ok(full.includes(FULL));
     assert.match(full, /every decision made without them and how each thing was checked, in up to seven points/);
+    assert.match(full, /Full means more things covered, not more words for each\./);
     assert.match(full, /At most 12 in the show/);
   }
   assert.match(prompt(null, run("library", "")), /For work that has nothing to click and takes more than a sentence or two to explain/);
