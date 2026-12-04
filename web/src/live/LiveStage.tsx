@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
-import { COPY_RING_MS, copyCursorAt, drawnCursor, framePlace, listedAt, listPlace, liveCover, liveLook, productAddress, shownLive, type CopyCursor, type DrawnCursor, type DrawnList, type EmbedState, type Size } from "../../../src/live-stage/embed.js";
-import { screenBox, type Frame } from "../../../src/player/frame.js";
+import { COPY_RING_MS, copyCursorAt, drawnCursor, framePlace, listedAt, listPlace, liveCover, liveLook, placeIn, productAddress, shownLive, sideChosen, type CopyCursor, type DrawnCursor, type DrawnList, type EmbedState, type Size } from "../../../src/live-stage/embed.js";
+import { pictureBoxes, pictureSizes, screenBox, sideBySide, type Frame } from "../../../src/player/frame.js";
 import { clock, percent } from "../format";
 import { Icon } from "../Icon";
 import { keepFocus } from "../player/focus";
@@ -60,12 +60,14 @@ function LiveBrowser({ engine, frame, viewport, images, shown, wished }: { engin
   const pictures = images.urls.size > 0 ? images : addresses;
   const framed = embedState.control;
   const handed = framed || embedState.waiting;
-  const realShown = shownLive(embedState);
+  const acted = frame.acting ? (controls?.show.timeline.segments[frame.segmentIndex]?.snapshotId ?? null) : null;
+  const sided = !framed && (sideBySide(frame.picture) || sideBySide(acted === null ? null : controls?.show.snapshots.get(acted)));
+  const realShown = !sided && shownLive(embedState);
   const look = liveLook(embedState);
 
   const point = controls?.show.points[frame.pointIndex] ?? null;
   const titled = frame.picture === null && !(point?.beats.some((beat) => beat.kind === "do") ?? false);
-  const cover = titled ? null : liveCover(embedState, frame.picture !== null);
+  const cover = titled ? null : sided ? "picture" : liveCover(embedState, frame.picture !== null);
   const segment = controls?.show.timeline.segments[frame.segmentIndex] ?? null;
   const own = frame.acting ? (segment?.snapshotId ?? null) : null;
   const stepAction = point?.beats[frame.beatIndex]?.action ?? "";
@@ -98,14 +100,22 @@ function LiveBrowser({ engine, frame, viewport, images, shown, wished }: { engin
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (fromControl(event.target) || handed || ended !== null || titled) return;
     event.preventDefault();
-    engine.takeControl();
+    const picture = frame.picture;
+    if (!sided || !picture) {
+      engine.takeControl();
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const chosen = sideChosen(pictureBoxes(picture, viewport), rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0);
+    const size = pictureSizes(picture)[chosen];
+    engine.takeControl(chosen > 0 && size ? { size, place: placeIn(picture.url) } : null);
   };
 
-  const address = productAddress(embedState.place, frame.address || null);
+  const address = sided ? frame.address : productAddress(embedState.place, frame.address || null);
   const returnAt = returnToShow?.at ?? null;
   const backLabel = `Back to the show${returnAt === null ? "" : ` at ${clock(returnAt)}`}`;
 
-  const tag = !shown ? null : framed ? "Live app · yours now" : realShown && !titled ? (wished ?? "Live app · click to try") : null;
+  const tag = !shown ? null : framed ? "Live app · yours now" : sided && embedState.offered && !titled ? (wished ?? "Live app · click a size to try it") : realShown && !titled ? (wished ?? "Live app · click to try") : null;
 
   return (
     <BrowserFrame address={address} tag={tag}>
@@ -118,6 +128,7 @@ function LiveBrowser({ engine, frame, viewport, images, shown, wished }: { engin
         data-embed={embedState.frame}
         data-in-step={embedState.inStep || undefined}
         data-shown={realShown ? "frame" : undefined}
+        data-side={sided || undefined}
         data-look={look}
         data-embed-waiting={embedState.waiting || undefined}
         data-ended={ended !== null || undefined}

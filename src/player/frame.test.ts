@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildTimeline, type Presentation } from "../presentation.js";
-import { DEVICE_SHARE, frameAt, imageFiles, otherLayout, screenBox, showOf, shownLayout, StageChoices, stageSwitchTo } from "./frame.js";
-import { at, DIAGRAM, MENU_BOX, NAME_BOX, paceOf, resizedSource, sampleShow, sampleSource, say, segmentOf, VOTE_BOX } from "./testing.js";
+import { DEVICE_SHARE, frameAt, imageFiles, otherLayout, pictureBoxes, screenBox, showOf, shownLayout, sideBoxes, SIDE_LABEL_SHARE, StageChoices, stageSwitchTo } from "./frame.js";
+import { at, DIAGRAM, MENU_BOX, NAME_BOX, paceOf, resizedSource, sampleShow, sampleSource, say, segmentOf, sideSource, VOTE_BOX } from "./testing.js";
 
 const show = sampleShow();
 const voteCenter = { x: VOTE_BOX.x + VOTE_BOX.width / 2, y: VOTE_BOX.y + VOTE_BOX.height / 2 };
@@ -393,6 +393,74 @@ test("a picture of another size is fitted into the stage as a centered device, a
   const wide = screenBox({ width: 1920, height: 1080 }, stage);
   assert.ok(Math.abs(wide.width - DEVICE_SHARE) < 1e-9);
   assert.ok(Math.abs(wide.top + wide.height / 2 - 0.5) < 1e-9);
+});
+
+const sided = showOf(sideSource());
+const tablet = { width: 768, height: 1024 };
+const desktop = { width: 1280, height: 800 };
+
+test("sizes given side by side are carried by every picture from that step on, and one size given later ends it", () => {
+  const list = segmentOf(sided, 0, 1);
+  const { swapAt } = paceOf(sided, list);
+  assert.equal(frameAt(sided, list.start + swapAt - 1).picture?.side, undefined, "the step before it had one size");
+  assert.deepEqual(frameAt(sided, list.start + swapAt).picture, {
+    snapshotId: 1,
+    file: "0001.png",
+    url: "http://localhost:4000/",
+    before: false,
+    viewport: phone,
+    side: [
+      { file: "0001-side1.png", viewport: tablet },
+      { file: "0001-side2.png", viewport: desktop },
+    ],
+  });
+  assert.deepEqual(frameAt(sided, at(segmentOf(sided, 0, 2), 0.5)).picture?.side?.map((shot) => shot.file), ["0001-side1.png", "0001-side2.png"]);
+  const back = segmentOf(sided, 0, 5);
+  assert.equal(frameAt(sided, back.end - 1).picture?.side, undefined);
+});
+
+test("side by side, an action in the first size keeps the other sizes as they were until the page changes, then shows them after it", () => {
+  const click = segmentOf(sided, 0, 3);
+  const pace = paceOf(sided, click);
+  const before = frameAt(sided, click.start + pace.swapAt - 1).picture;
+  assert.equal(before?.file, "0002-before.png");
+  assert.deepEqual(before?.side?.map((shot) => shot.file), ["0001-side1.png", "0001-side2.png"]);
+  const after = frameAt(sided, click.start + pace.swapAt).picture;
+  assert.equal(after?.file, "0002.png");
+  assert.deepEqual(after?.side?.map((shot) => shot.file), ["0002-side1.png", "0002-side2.png"]);
+  assert.deepEqual(frameAt(sided, click.start + pace.moveUntil).cursor, menuCenter, "the cursor moves in the first size's page");
+});
+
+test("the other sizes' pictures are loaded with the rest, and a size that had no page has nothing to load", () => {
+  const source = sideSource();
+  assert.deepEqual(imageFiles(source.snapshots), ["0000.png", "0001.png", "0001-side1.png", "0001-side2.png", "0002-before.png", "0002.png", "0002-side1.png", "0002-side2.png", "0003.png"]);
+  const blank = source.snapshots.map((snapshot) => (snapshot.side ? { ...snapshot, side: snapshot.side.map((shot) => ({ ...shot, file: "" })) } : snapshot));
+  assert.ok(!imageFiles(blank).some((file) => file.includes("side")));
+});
+
+test("sizes side by side share one scale, stand in their order with a gap, line up at the top and leave room for their labels", () => {
+  const stage = { width: 1280, height: 800 };
+  const boxes = sideBoxes([phone, tablet, desktop], stage);
+  assert.equal(boxes.length, 3);
+  const scales = boxes.map((box, index) => (box.width * stage.width) / [phone, tablet, desktop][index]!.width);
+  for (const scale of scales) assert.ok(Math.abs(scale - scales[0]!) < 1e-9, "one scale for every size, so the same text is the same size in each");
+  boxes.forEach((box, index) => {
+    const size = [phone, tablet, desktop][index]!;
+    assert.ok(Math.abs((box.width * stage.width) / (box.height * stage.height) - size.width / size.height) < 1e-9, "each keeps its shape");
+    assert.ok(Math.abs(box.top - boxes[0]!.top) < 1e-9, "they line up at the top");
+  });
+  assert.ok(boxes[0]!.left + boxes[0]!.width < boxes[1]!.left && boxes[1]!.left + boxes[1]!.width < boxes[2]!.left, "in their order, with a gap");
+  const left = boxes[0]!.left;
+  const right = boxes[2]!.left + boxes[2]!.width;
+  assert.ok(Math.abs(left + right - 1) < 1e-9, "the row is centred");
+  assert.ok(right - left <= DEVICE_SHARE + 1e-9);
+  const tallest = Math.max(...boxes.map((box) => box.top + box.height));
+  assert.ok(tallest + SIDE_LABEL_SHARE <= 1 - (1 - DEVICE_SHARE) / 2 + 1e-9, "the labels fit under the tallest");
+  const two = sideBoxes([phone, desktop], stage);
+  assert.ok(two[1]!.width > boxes[2]!.width, "two sizes get more room than three");
+  assert.deepEqual(sideBoxes([phone], stage), [screenBox(phone, stage)], "one size is a device on its own");
+  assert.deepEqual(pictureBoxes({ viewport: phone, side: [{ file: "a.png", viewport: tablet }] }, stage), sideBoxes([phone, tablet], stage));
+  assert.deepEqual(pictureBoxes({ side: [{ file: "a.png", viewport: phone }] }, stage), sideBoxes([desktop, phone], stage), "a first size of the stage's own size is the desktop");
 });
 
 function pictured(images: { path: string; label: string; file?: string }[], beats = [say("Here is how it looked before and after.")]): Presentation["points"][number] {

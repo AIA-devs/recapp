@@ -1,12 +1,12 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { chromium, type Browser, type CDPSession, type Locator, type Page } from "playwright";
-import { GUARDED_CONTEXT, GUARDED_LAUNCH, guardPage, insideProduct, type Refusal } from "./guard.js";
+import { chromium, type Browser, type BrowserContext, type CDPSession, type Locator, type Page } from "playwright";
+import { GUARDED_CONTEXT, GUARDED_LAUNCH, guardPage, guardTab, insideProduct, type Refusal } from "./guard.js";
 import { looksLikeLoginPage, mappedHost, pageSession, restoreSession, SESSION_MARK, signInWords, type ProductSession, type SignIn } from "./signin.js";
 import { noPage } from "./player/address.js";
 import { aimScroll, changedSpan, resultScroll, watchChanges, type Span, type View } from "./player/scroll.js";
-import { beforeFileFor, COLOR_SCHEME, VIEWPORT, type Beat, type Box, type PageShot, type Shot, type Snapshot, type SnapshotScroll } from "./presentation.js";
-import { keptSize, sizeOf, sizeProblem, touches, type Size } from "./viewport.js";
+import { beforeFileFor, COLOR_SCHEME, sideFileFor, VIEWPORT, type Beat, type Box, type PageShot, type Shot, type SideShot, type Snapshot, type SnapshotScroll } from "./presentation.js";
+import { keptSize, MOST_SIDE_BY_SIDE, sizesOf, sizesProblem, touches, type Size } from "./viewport.js";
 
 const TARGET_TIMEOUT_MS = 4000;
 const ACTION_TIMEOUT_MS = 6000;
@@ -16,6 +16,7 @@ const SETTLE_MS = 250;
 const ARIA_LIMIT = 6000;
 const ARIA_TIMEOUT_MS = 3000;
 const PICTURE_TIMEOUT_MS = 15_000;
+const SIDE_LIMIT_MS = 30_000;
 export const STEP_LIMIT_MS = 60_000;
 
 type Role = Parameters<Page["getByRole"]>[0];
@@ -130,8 +131,8 @@ export async function resize(page: Page, size: Size): Promise<void> {
 async function perform(page: Page, beat: Beat, baseUrl: string, step: StepOptions): Promise<{ box: Box | null; aimed: Aimed }> {
   const options = { timeout: ACTION_TIMEOUT_MS };
   if (beat.action === "viewport") {
-    const size = sizeOf(beat.value);
-    if (!size) throw new Error(sizeProblem(beat.value) ?? `The step "${beat.text}" does not say which size`);
+    const size = sizesOf(beat.value)?.[0];
+    if (!size) throw new Error(sizesProblem(beat.value) ?? `The step "${beat.text}" does not say which size`);
     const from = (await viewOf(page).catch(() => null))?.scroll ?? 0;
     await resize(page, size);
     return { box: null, aimed: { from, aim: from, near: null } };
@@ -195,6 +196,10 @@ export function pageFileFor(snapshotFile: string): string {
   return snapshotFile.replace(/\.png$/, "-page.png");
 }
 
+export function sideFilesOf(snapshotFile: string): string[] {
+  return Array.from({ length: MOST_SIDE_BY_SIDE - 1 }, (_unused, index) => sideFileFor(snapshotFile, index + 1));
+}
+
 export function ariaFileOf(snapshotFile: string): string {
   return snapshotFile.replace(/\.png$/, ".aria.yml");
 }
@@ -230,14 +235,23 @@ export async function closeAllRecorders(): Promise<void> {
   await Promise.all([...openRecorders].map((recorder) => recorder.close()));
 }
 
+interface Side {
+  size: Size;
+  page: Page | null;
+}
+
 export class Recorder {
   private count = 0;
   private status: number | null = null;
   private readonly refusals: Refusal[] = [];
   private hung = false;
+  private sides: Side[] = [];
+  private opening = 0;
 
   private constructor(
     private readonly browser: Browser,
+    private readonly context: BrowserContext,
+    private readonly productUrl: string,
     private readonly page: Page,
     private readonly dir: string,
     private readonly alsoKnownAs: string[],
@@ -262,8 +276,14 @@ export class Recorder {
         await context.addInitScript(`(${restoreSession.toString()})(${JSON.stringify(pageSession(signedIn.session))}, ${JSON.stringify(origin)}, ${JSON.stringify(SESSION_MARK)});`);
       }
       const page = await context.newPage();
-      const recorder = new Recorder(browser, page, dir, alsoKnownAs, limitMs);
-      await guardPage(context, page, productUrl, (refusal) => recorder.refusals.push(refusal));
+      const recorder = new Recorder(browser, context, productUrl, page, dir, alsoKnownAs, limitMs);
+      await guardPage(
+        context,
+        page,
+        productUrl,
+        (refusal) => recorder.refusals.push(refusal),
+        () => recorder.opening > 0,
+      );
       openRecorders.add(recorder);
       return recorder;
     } catch (error) {
@@ -287,6 +307,58 @@ export class Recorder {
     await this.browser.close().catch(() => {});
   }
 
+  private async placeSides(sizes: Size[]): Promise<void> {
+    const kept = this.sides;
+    this.sides = sizes.map((size, index) => ({ size, page: kept[index]?.page ?? null }));
+    await Promise.all(kept.slice(sizes.length).map((side) => side.page?.close().catch(() => {})));
+  }
+
+  private async sidePage(side: Side): Promise<Page> {
+    if (side.page && !side.page.isClosed()) return side.page;
+    this.opening++;
+    let page: Page;
+    try {
+      page = await this.context.newPage();
+    } finally {
+      this.opening--;
+    }
+    await guardTab(this.context, page, this.productUrl, () => {});
+    side.page = page;
+    return page;
+  }
+
+  private async shootSide(side: Side, file: string, url: string, share: number): Promise<SideShot> {
+    const page = await this.sidePage(side);
+    await resize(page, side.size);
+    await page.goto(url, { waitUntil: "load", timeout: NAVIGATION_TIMEOUT_MS });
+    await settle(page);
+    if (share > 0) {
+      const view = await viewOf(page);
+      await scrollTo(page, Math.round(share * Math.max(0, view.page - view.height)));
+    }
+    await page.screenshot({ path: join(this.dir, file), type: "png", timeout: PICTURE_TIMEOUT_MS });
+    return { file, viewport: { ...side.size } };
+  }
+
+  private async shootSides(file: string): Promise<SideShot[] | null> {
+    if (this.sides.length === 0) return null;
+    const url = this.address();
+    const view = url === "" ? null : await viewOf(this.page).catch(() => null);
+    const share = view && view.page > view.height ? view.scroll / (view.page - view.height) : 0;
+    return Promise.all(
+      this.sides.map(async (side, index) => {
+        const name = sideFileFor(file, index + 1);
+        const empty: SideShot = { file: "", viewport: { ...side.size } };
+        if (url === "") return empty;
+        const shot = this.shootSide(side, name, url, share);
+        return within(shot, SIDE_LIMIT_MS, () => new Error("The page did not open at this size in time")).catch(async () => {
+          await rm(join(this.dir, name), { force: true });
+          return empty;
+        });
+      }),
+    );
+  }
+
   async run(pointIndex: number, beatIndex: number, beat: Beat, baseUrl: string): Promise<Snapshot> {
     if (this.hung) throw new PageHung("The page stopped answering earlier in the show, so this step was not tried");
     const file = `${String(this.count).padStart(4, "0")}.png`;
@@ -305,6 +377,8 @@ export class Recorder {
       });
       const refused = this.refusals.find((refusal) => refusal.breaks);
       if (refused) throw new StepError(refused.text, this.page.url(), (await ariaOf(this.page)).slice(0, ARIA_LIMIT));
+      const sizes = beat.action === "viewport" ? sizesOf(beat.value) : null;
+      if (sizes) await this.placeSides(sizes.slice(1));
       await this.page.screenshot({ path: join(this.dir, file), type: "png", timeout: PICTURE_TIMEOUT_MS });
       const after = acted.result !== acted.landed ? await this.wholePage(pageFileFor(file)) : null;
       const aria = await readAria(this.page);
@@ -313,10 +387,11 @@ export class Recorder {
       const scroll: SnapshotScroll | null =
         taken.page || after ? { from: acted.from, aim: acted.aim, landed: acted.landed, result: acted.result, before: taken.page, after } : null;
       const size = keptSize(this.page.viewportSize() ?? VIEWPORT);
-      return { id, pointIndex, beatIndex, file, url: this.address(), status: this.status, box: acted.box, before: taken.before, scroll, ...(size ? { viewport: size } : {}) };
+      const side = await this.shootSides(file);
+      return { id, pointIndex, beatIndex, file, url: this.address(), status: this.status, box: acted.box, before: taken.before, scroll, ...(size ? { viewport: size } : {}), ...(side ? { side } : {}) };
     } catch (error) {
       if (error instanceof PageHung) this.hung = true;
-      await Promise.all([beforeFile, file, ariaFileOf(file), pageFileFor(beforeFile), pageFileFor(file)].map((name) => rm(join(this.dir, name), { force: true })));
+      await Promise.all([beforeFile, file, ariaFileOf(file), pageFileFor(beforeFile), pageFileFor(file), ...sideFilesOf(file)].map((name) => rm(join(this.dir, name), { force: true })));
       const refused = this.refusals.find((refusal) => refusal.breaks);
       if (!(error instanceof StepError)) throw error;
       const provider = this.refusals.find((refusal) => refusal.signIn !== undefined)?.signIn;

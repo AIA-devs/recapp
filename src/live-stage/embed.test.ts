@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { actionPace, segmentPace } from "../player/pace.js";
-import { screenBox } from "../player/frame.js";
+import { screenBox, sideBoxes } from "../player/frame.js";
 import type { Beat } from "../presentation.js";
-import { DESKTOP, PHONE as PHONE_SIZE } from "../viewport.js";
-import { actingTarget, copyResizesTo, framePlace, resizesTo, stepSize, frameKeepsFocus, frameTarget, openingOf, recordedPlace, passesKeyOn, viewerTakesPage, aimingAt, centreMs, stepTiming, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, frameScale, liveCover, liveLook, inStep, placeIn, planFrame, productAddress, productPath, productPlace, resumeOnPage, shownLive, targetIndex, typedTail, type EmbedState, listedAt, listPlace, optionIndex, LIST_ROW_PX, optionPoint, currentOption, listTimes } from "./embed.js";
+import { DESKTOP, PHONE as PHONE_SIZE, TABLET } from "../viewport.js";
+import { actingTarget, copyResizesTo, sideChosen, framePlace, resizesTo, stepSize, frameKeepsFocus, frameTarget, openingOf, recordedPlace, passesKeyOn, viewerTakesPage, aimingAt, centreMs, stepTiming, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, frameScale, liveCover, liveLook, inStep, placeIn, planFrame, productAddress, productPath, productPlace, resumeOnPage, shownLive, targetIndex, typedTail, type EmbedState, listedAt, listPlace, optionIndex, LIST_ROW_PX, optionPoint, currentOption, listTimes } from "./embed.js";
 
 test("the frame is sent to the place inside the product, whatever origin the show recorded", () => {
   assert.equal(placeIn("http://localhost:40595/#request"), "/#request");
@@ -62,6 +62,19 @@ test("a step of the show that changes the window's size takes the size it was re
   assert.deepEqual(copyResizesTo({ action: "viewport", value: "500x900" }), { width: 500, height: 900 });
   assert.equal(copyResizesTo({ action: "goto", value: "/" }), null);
   assert.throws(() => copyResizesTo({ action: "viewport", value: "5000x5000" }), /not a size RECAPP can show/);
+  assert.deepEqual(resizesTo({ beat: beat("viewport", "phone, tablet, desktop"), viewport: { ...PHONE_SIZE } }), PHONE_SIZE, "side by side, the frame takes the first size");
+  assert.deepEqual(copyResizesTo({ action: "viewport", value: "tablet, desktop" }), { width: 768, height: 1024 });
+});
+
+test("a click on sizes side by side picks the size under it, and a click between them the nearest one", () => {
+  const boxes = sideBoxes([PHONE_SIZE, TABLET, DESKTOP], DESKTOP);
+  const middle = (index: number) => boxes[index]!.left + boxes[index]!.width / 2;
+  assert.deepEqual([0, 1, 2].map((index) => sideChosen(boxes, middle(index))), [0, 1, 2]);
+  assert.equal(sideChosen(boxes, 0), 0);
+  assert.equal(sideChosen(boxes, 1), 2);
+  const gap = boxes[1]!.left - (boxes[0]!.left + boxes[0]!.width);
+  assert.equal(sideChosen(boxes, boxes[1]!.left - gap / 4), 1);
+  assert.equal(sideChosen(boxes, boxes[0]!.left + boxes[0]!.width + gap / 4), 0);
 });
 
 test("the address bar shows the frame's place on the product's address", () => {

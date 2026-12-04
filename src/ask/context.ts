@@ -11,6 +11,7 @@ import { enterableIds, holds, openedPart, shownIn, type Entry } from "./scene.js
 import type { Moment } from "./types.js";
 import type { ShowVisual, VisualElement } from "./visual.js";
 import { visualStepAt } from "../player/visual.js";
+import { sizeLabel, sizesOf, type Size } from "../viewport.js";
 
 const CLOCK = /^(\d{1,3}):([0-5]\d)$/;
 
@@ -46,6 +47,18 @@ export function outline(presentation: Presentation, timeline: Timeline, failures
   return lines.join("\n");
 }
 
+export function sizesAt(presentation: Presentation | null | undefined, pointIndex: number, beatIndex: number): Size[] | null {
+  let value: string | null = null;
+  presentation?.points.forEach((point, pointAt) => {
+    point.beats.forEach((beat, beatAt) => {
+      const reached = pointAt < pointIndex || (pointAt === pointIndex && beatAt <= beatIndex);
+      if (reached && beat.kind === "do" && beat.action === "viewport") value = beat.value;
+    });
+  });
+  const sizes = value === null ? null : sizesOf(value);
+  return sizes && sizes.length > 1 ? sizes : null;
+}
+
 export type ShowRecap = Pick<Recap, "presentation" | "timeline" | "failures"> & Partial<Pick<Recap, "options" | "language" | "scope">>;
 
 export function momentText(recap: Pick<Recap, "presentation" | "timeline">, at: Moment, live: LiveStatus | null): string {
@@ -63,6 +76,11 @@ export function momentText(recap: Pick<Recap, "presentation" | "timeline">, at: 
   } else if (at.url) {
     const snapshot = at.snapshotId === null ? "" : ` (snapshot ${at.snapshotId})`;
     lines.push(`The screen showed the product at ${at.url}${snapshot}.`);
+    const sizes = sizesAt(recap.presentation, at.pointIndex, at.beatIndex);
+    const [first, ...others] = sizes ?? [];
+    if (first && others.length > 0) {
+      lines.push(`It showed that page side by side at ${sizes?.map(sizeLabel).join(", ")}. The show acts in the first of them, ${sizeLabel(first)}; the others had opened the same address afresh, so they hold nothing that was clicked or typed. Your page tools act at the first size.`);
+    }
   } else {
     lines.push("The screen showed no page of the product at that moment.");
   }

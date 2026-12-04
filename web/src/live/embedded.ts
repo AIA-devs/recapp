@@ -35,6 +35,7 @@ import {
   type EmbedState,
   type FrameAt,
   type FrameStep,
+  type SideView,
   type StepTiming,
 } from "../../../src/live-stage/embed.js";
 import { FrameDriver, frameBase, frameOrigin, listState, type FrameEvent, type SelectState } from "./driver";
@@ -133,6 +134,7 @@ export class EmbeddedFrame {
   private pauseUntil = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private waitTimer: ReturnType<typeof setTimeout> | null = null;
+  private view: SideView | null = null;
   private readonly stopEvents: () => void;
 
   constructor(private readonly host: EmbedHost) {
@@ -261,8 +263,9 @@ export class EmbeddedFrame {
     this.troubled = false;
   }
 
-  takeControl(): void {
+  takeControl(view: SideView | null = null): void {
     if (this.state.control || this.state.waiting) return;
+    this.view = view;
     this.host.leave();
     if (this.sessionFailed || !this.usable) {
       this.stop(this.whyNot());
@@ -331,6 +334,7 @@ export class EmbeddedFrame {
 
   giveBack(): void {
     if (!this.state.control && !this.state.waiting && this.state.ended === null) return;
+    this.view = null;
     this.disarmWait();
     this.set({ ...this.state, control: false, waiting: false, ended: null });
     this.host.back();
@@ -339,6 +343,7 @@ export class EmbeddedFrame {
 
   release(): void {
     if (!this.state.control && !this.state.waiting && (this.state.ended === null || this.state.frame === "failed" || this.sessionFailed)) return;
+    this.view = null;
     this.disarmWait();
     this.set({ ...this.state, control: false, waiting: false, ended: null });
     this.resume();
@@ -355,6 +360,7 @@ export class EmbeddedFrame {
   }
 
   private stop(reason: string): void {
+    this.view = null;
     this.disarmWait();
     this.set({ ...this.state, control: false, waiting: false, ended: reason });
   }
@@ -686,7 +692,13 @@ export class EmbeddedFrame {
     }
     if (this.state.waiting && settled && inStep(this.seen())) {
       this.disarmWait();
+      const view = this.view;
+      this.view = null;
       this.set({ ...this.state, waiting: false, control: true, ended: null });
+      if (view) {
+        this.resize(view.size);
+        this.loadAgain(view.place);
+      }
       return;
     }
     this.set(this.state);

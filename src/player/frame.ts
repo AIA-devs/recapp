@@ -1,4 +1,4 @@
-import type { Box, Failure, Point, PointScene, Presentation, Segment, Snapshot, Timeline } from "../presentation.js";
+import type { Box, Failure, Point, PointScene, Presentation, Segment, SideShot, Snapshot, Timeline } from "../presentation.js";
 import { keptSize, sameSize, sizeOrDesktop, type Size } from "../viewport.js";
 import { estimateCues, splitSentences, type Cue, type CueSource } from "./sentences.js";
 import { spokenCount, timeTokens, tokensOf, type TimedToken } from "./words.js";
@@ -55,6 +55,7 @@ export interface Picture {
   before: boolean;
   page?: PagePicture;
   viewport?: Size;
+  side?: SideShot[];
 }
 
 export interface ScreenBox {
@@ -65,6 +66,8 @@ export interface ScreenBox {
 }
 
 export const DEVICE_SHARE = 0.94;
+export const SIDE_GAP_SHARE = 0.03;
+export const SIDE_LABEL_SHARE = 0.07;
 
 export interface ShowCue extends Cue {
   segmentIndex: number;
@@ -188,13 +191,43 @@ function ownOf(segment: Segment, snapshots: Map<number, Snapshot>): Snapshot | n
   return snapshot;
 }
 
-function sized(picture: Picture, snapshot: Snapshot): Picture {
+function sized(picture: Picture, snapshot: Snapshot, sideOf: Snapshot | null = snapshot): Picture {
   const viewport = snapshot.viewport ? keptSize(snapshot.viewport) : undefined;
-  return viewport ? { ...picture, viewport } : picture;
+  const side = sideOf?.side && sideOf.side.length > 0 ? sideOf.side.map((shot) => ({ file: shot.file, viewport: { ...shot.viewport } })) : undefined;
+  return { ...picture, ...(viewport ? { viewport } : {}), ...(side ? { side } : {}) };
 }
 
 function pictureOf(snapshot: Snapshot): Picture {
   return sized({ snapshotId: snapshot.id, file: snapshot.file, url: snapshot.url, before: false }, snapshot);
+}
+
+export function sideBoxes(sizes: readonly Size[], stage: Size): ScreenBox[] {
+  const usable = stage.width > 0 && stage.height > 0 && sizes.every((size) => size.width > 0 && size.height > 0);
+  if (sizes.length < 2 || !usable) return sizes.map((size) => screenBox(size, stage));
+  const gap = stage.width * SIDE_GAP_SHARE;
+  const label = stage.height * SIDE_LABEL_SHARE;
+  const wide = sizes.reduce((sum, size) => sum + size.width, 0);
+  const tall = Math.max(...sizes.map((size) => size.height));
+  const scale = Math.min((stage.width * DEVICE_SHARE - gap * (sizes.length - 1)) / wide, (stage.height * DEVICE_SHARE - label) / tall);
+  const top = (stage.height - tall * scale - label) / 2;
+  let left = (stage.width - wide * scale - gap * (sizes.length - 1)) / 2;
+  return sizes.map((size) => {
+    const box = { left: left / stage.width, top: top / stage.height, width: (size.width * scale) / stage.width, height: (size.height * scale) / stage.height };
+    left += size.width * scale + gap;
+    return box;
+  });
+}
+
+export function pictureSizes(picture: Pick<Picture, "viewport" | "side">): Size[] {
+  return [sizeOrDesktop(picture.viewport), ...(picture.side ?? []).map((shot) => sizeOrDesktop(shot.viewport))];
+}
+
+export function pictureBoxes(picture: Pick<Picture, "viewport" | "side">, stage: Size): ScreenBox[] {
+  return sideBoxes(pictureSizes(picture), stage);
+}
+
+export function sideBySide(picture: Pick<Picture, "side"> | null | undefined): boolean {
+  return (picture?.side?.length ?? 0) > 0;
 }
 
 export function screenBox(size: Size, stage: Size): ScreenBox {
@@ -354,7 +387,8 @@ export function spokenWordsAt(cue: ShowCue | undefined, time: number): number | 
 export function imageFiles(snapshots: Snapshot[]): string[] {
   return snapshots.flatMap((snapshot) => {
     const pages = [snapshot.scroll?.before?.file, snapshot.scroll?.after?.file].filter((file): file is string => typeof file === "string");
-    return [...(snapshot.before ? [snapshot.before.file] : []), snapshot.file, ...pages];
+    const side = (snapshot.side ?? []).map((shot) => shot.file).filter((file) => file !== "");
+    return [...(snapshot.before ? [snapshot.before.file] : []), snapshot.file, ...pages, ...side];
   });
 }
 
@@ -383,11 +417,14 @@ export function frameAt(show: Show, time: number): Frame {
   const scroll = own?.scroll ?? null;
   let picture: Picture | null = null;
   const before = own?.before ?? null;
+  const previousId = timeline.segments[segmentIndex - 1]?.snapshotId ?? null;
+  const previous = previousId === null ? null : (show.snapshots.get(previousId) ?? null);
+  const sideBefore = previous?.side ? previous : null;
   if (beforeAction && own && pace && before && scroll?.before) {
     const at = eased(scroll.from, scroll.aim, aimShare(pace, elapsed));
-    picture = sized({ snapshotId: own.id, file: scroll.before.file, url: before.url, before: true, page: { height: scroll.before.height, scroll: at } }, own);
+    picture = sized({ snapshotId: own.id, file: scroll.before.file, url: before.url, before: true, page: { height: scroll.before.height, scroll: at } }, own, sideBefore);
   } else if (beforeAction && own && before) {
-    picture = sized({ snapshotId: own.id, file: before.file, url: before.url, before: true }, own);
+    picture = sized({ snapshotId: own.id, file: before.file, url: before.url, before: true }, own, sideBefore);
   } else if (own && pace && scroll?.after) {
     picture = { ...pictureOf(own), file: scroll.after.file, page: { height: scroll.after.height, scroll: eased(scroll.landed, scroll.result, resultShare(pace, elapsed)) } };
   } else {

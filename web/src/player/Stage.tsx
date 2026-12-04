@@ -1,7 +1,8 @@
-import { createContext, useContext, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { shownAddress } from "../../../src/player/address.js";
-import { screenBox, type Frame, type Picture, type Position, type ScreenBox, type StageLayout } from "../../../src/player/frame.js";
+import { pictureBoxes, pictureSizes, screenBox, sideBySide, type Frame, type Picture, type Position, type ScreenBox, type StageLayout } from "../../../src/player/frame.js";
+import { sizeLabel } from "../../../src/viewport.js";
 import { arrived, drawn, NO_LAYERS, pruned, swapped, type Layer } from "../../../src/player/layers.js";
 import { typedTail } from "../../../src/live-stage/embed.js";
 import { percent } from "../format";
@@ -127,6 +128,7 @@ export function at(position: Position, size: Viewport, box: ScreenBox = WHOLE): 
 }
 
 function deviceOf(picture: Picture | null, viewport: Viewport): ScreenBox | null {
+  if (picture && sideBySide(picture)) return pictureBoxes(picture, viewport)[0] ?? null;
   if (!picture?.viewport) return null;
   const box = screenBox(picture.viewport, viewport);
   return box.width === 1 && box.height === 1 ? null : box;
@@ -172,7 +174,7 @@ function ScreenImage({ layer, viewport, src, onReady }: { layer: Layer; viewport
         data-before={picture?.before || undefined}
         data-scroll={picture?.page ? Math.round(picture.page.scroll) : undefined}
         data-shown={layer.shown || undefined}
-        data-device={device ? `${picture?.viewport?.width}x${picture?.viewport?.height}` : undefined}
+        data-device={device && picture ? sizeText(pictureSizes(picture)[0] ?? viewport) : undefined}
         style={picture ? placed(picture, viewport, layer.shown) : { visibility: "hidden" }}
         src={src}
         alt={layer.front && picture ? `The page at ${picture.url}` : ""}
@@ -180,6 +182,50 @@ function ScreenImage({ layer, viewport, src, onReady }: { layer: Layer; viewport
         onLoad={(event) => ready(event.currentTarget)}
         onError={() => onReady(file)}
       />
+    </>
+  );
+}
+
+function sizeText(size: Viewport): string {
+  return `${size.width}x${size.height}`;
+}
+
+export function SideFrames({ picture, viewport, images }: { picture: Picture; viewport: Viewport; images: SnapshotImages }) {
+  const boxes = pictureBoxes(picture, viewport);
+  const sizes = pictureSizes(picture);
+  return (
+    <>
+      {(picture.side ?? []).map((shot, index) => {
+        const box = boxes[index + 1];
+        if (!box) return null;
+        const src = shot.file === "" ? undefined : images.urls.get(shot.file);
+        return (
+          <Fragment key={index}>
+            <div className="screen-device" style={boxStyle(box)} />
+            {src && (
+              <img
+                className="screen-image"
+                data-testid="side-snapshot"
+                data-file={shot.file}
+                data-device={sizeText(shot.viewport)}
+                style={{ ...boxStyle(box), right: "auto", bottom: "auto" }}
+                src={src}
+                alt={`The page at ${picture.url}, ${sizeLabel(shot.viewport)}`}
+                draggable={false}
+              />
+            )}
+          </Fragment>
+        );
+      })}
+      {sizes.map((size, index) => {
+        const box = boxes[index];
+        if (!box) return null;
+        return (
+          <div key={index} className="screen-size" data-testid="screen-size" data-size={sizeText(size)} style={{ left: percent(box.left), width: percent(box.width), top: percent(box.top + box.height) }}>
+            {sizeLabel(size)}
+          </div>
+        );
+      })}
     </>
   );
 }
@@ -203,6 +249,7 @@ export function SnapshotScreen({ frame, viewport, images }: { frame: Frame; view
         <ScreenImage key={layer.file} layer={layer} viewport={viewport} src={images.urls.get(layer.file)} onReady={(file) => setLayers((before) => arrived(before, file))} />
       ))}
       {!shown.some((layer) => layer.front) && <img className="screen-image" data-testid="snapshot" hidden alt="" draggable={false} />}
+      {picture && sideBySide(picture) && <SideFrames picture={picture} viewport={viewport} images={images} />}
       {!picture && <div className="title-card">{frame.title}</div>}
       {frame.ring && <div className="ring" data-testid="ring" style={{ ...at(frame.ring, size, box), transform: `scale(${frame.ring.scale})`, opacity: frame.ring.opacity }} />}
       {frame.cursor && (

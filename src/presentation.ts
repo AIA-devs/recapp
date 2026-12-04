@@ -189,6 +189,11 @@ export interface SnapshotScroll {
   after: PageShot | null;
 }
 
+export interface SideShot {
+  file: string;
+  viewport: Size;
+}
+
 export interface Snapshot {
   id: number;
   pointIndex: number;
@@ -200,6 +205,7 @@ export interface Snapshot {
   before: Shot | null;
   scroll?: SnapshotScroll | null;
   viewport?: Size;
+  side?: SideShot[];
 }
 
 export function scrollsOf(snapshot: Pick<Snapshot, "scroll"> | null | undefined): Scrolls | null {
@@ -212,6 +218,10 @@ export function scrollsOf(snapshot: Pick<Snapshot, "scroll"> | null | undefined)
 
 export function beforeFileFor(file: string): string {
   return file.replace(/\.png$/, "-before.png");
+}
+
+export function sideFileFor(file: string, index: number): string {
+  return file.replace(/\.png$/, `-side${index}.png`);
 }
 
 export interface Failure {

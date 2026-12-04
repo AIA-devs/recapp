@@ -132,16 +132,20 @@ function reportWindows(binding: string): void {
   });
 }
 
-export async function guardPage(context: BrowserContext, page: Page, productUrl: string, report: (refusal: Refusal) => void): Promise<void> {
+export async function guardPage(context: BrowserContext, page: Page, productUrl: string, report: (refusal: Refusal) => void, opensOwn: () => boolean = () => false): Promise<void> {
   await context.exposeBinding(WINDOW_BINDING, (_source, url: unknown) => report(refusedWindow(typeof url === "string" ? url : "")));
   await context.addInitScript(reportWindows, WINDOW_BINDING);
 
   context.on("page", (other) => {
-    if (other === page) return;
+    if (other === page || opensOwn()) return;
     report(refusedWindow(other.url()));
     void other.close().catch(() => {});
   });
 
+  await guardTab(context, page, productUrl, report);
+}
+
+export async function guardTab(context: BrowserContext, page: Page, productUrl: string, report: (refusal: Refusal) => void): Promise<void> {
   page.on("dialog", (dialog) => {
     report(answeredDialog(dialog.type(), dialog.message()));
     void dialog.dismiss().catch(() => {});

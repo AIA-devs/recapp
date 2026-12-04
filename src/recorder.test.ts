@@ -196,6 +196,49 @@ test("a viewport step lays the same page out again at that size, with touch on a
   assert.deepEqual([picture.readUInt32BE(16), picture.readUInt32BE(20)], [780, 1688], "the phone snapshot is the phone's size at twice the pixels");
 });
 
+test("sizes side by side are recorded on one page at the first size, and the other sizes open the address it is at, each at its own size", { skip }, async () => {
+  const dir = await folder();
+  const recorder = await Recorder.open(dir, origin);
+  const early = await recorder.run(0, 0, beat("Phone, tablet and desktop side by side", "viewport", { value: "phone, tablet, desktop" }), origin);
+  const opened = await recorder.run(0, 1, beat("Open the page", "goto", { value: "/sizes" }), origin);
+  const menu = await recorder.run(0, 2, beat("Open the menu", "click", { find: "role", role: "button", query: "Menu" }), origin);
+  const second = await recorder.run(0, 3, beat("Open the second page", "goto", { value: "/second" }), origin);
+  const single = await recorder.run(0, 4, beat("Only the phone", "viewport", { value: "phone" }), origin);
+  const after = await recorder.run(0, 5, beat("Open the page again", "goto", { value: "/sizes" }), origin);
+  await assert.rejects(recorder.run(0, 6, beat("Four sizes", "viewport", { value: "phone, tablet, desktop, 1440x900" }), origin), /names 4 sizes: RECAPP shows at most 3 side by side/);
+  await recorder.close();
+  const tablet = { width: 768, height: 1024 };
+  const desktop = { width: 1280, height: 800 };
+  assert.deepEqual(early.viewport, { width: 390, height: 844 }, "the page the show acts in takes the first size");
+  assert.deepEqual(early.side, [
+    { file: "", viewport: tablet },
+    { file: "", viewport: desktop },
+  ], "before a page is open the other sizes have nothing to show");
+  assert.deepEqual(opened.viewport, { width: 390, height: 844 });
+  assert.deepEqual(opened.side, [
+    { file: "0001-side1.png", viewport: tablet },
+    { file: "0001-side2.png", viewport: desktop },
+  ]);
+  assert.match(await readFile(join(dir, "0001.aria.yml"), "utf8"), /paragraph: 390 touch/);
+  const pixels = async (file: string) => {
+    const picture = await readFile(join(dir, file));
+    return [picture.readUInt32BE(16), picture.readUInt32BE(20)];
+  };
+  assert.deepEqual(await pixels("0001.png"), [780, 1688]);
+  assert.deepEqual(await pixels("0001-side1.png"), [1536, 2048], "the tablet's picture is the tablet's size");
+  assert.deepEqual(await pixels("0001-side2.png"), [2560, 1600], "the desktop's picture is the desktop's size");
+  assert.ok(menu.box !== null, "the click happens in the first size, where the menu button is");
+  assert.deepEqual(menu.side?.map((shot) => shot.file), ["0002-side1.png", "0002-side2.png"]);
+  assert.equal(second.url, `${origin}/second`);
+  assert.deepEqual(second.side?.map((shot) => shot.file), ["0003-side1.png", "0003-side2.png"]);
+  assert.deepEqual(await pixels("0003-side2.png"), [2560, 1600]);
+  assert.equal(single.side, undefined, "one size given again ends the side by side");
+  assert.equal(after.side, undefined);
+  assert.deepEqual(after.viewport, { width: 390, height: 844 });
+  const files = await readdir(dir);
+  assert.ok(!files.some((file) => file.startsWith("0004-side") || file.startsWith("0005-side")), "no pictures of other sizes after it");
+});
+
 test("a size set before the show opened a page is recorded without an address, so the blank page is not taken for one of the product's", { skip }, async () => {
   const dir = await folder();
   const recorder = await Recorder.open(dir, origin);
