@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page } from "playwright";
 import { GUARDED_CONTEXT, guardPage, type Refusal } from "../guard.js";
 import { COLOR_SCHEME, VIEWPORT } from "../presentation.js";
-import { sizeOf, sizeProblem } from "../viewport.js";
+import { sizesOf, sizesProblem } from "../viewport.js";
 import type { DriverHandle } from "./driver/page.js";
 import { DriverLink, PROTOCOL, type Acted, type Command, type Commands, type CommandType, type DriverEvent, type FailureCode, type Pace, type Place, type Seen, type SerializedPage, type Step } from "./protocol.js";
 
@@ -112,8 +112,8 @@ export async function openHeadlessFrame(browser: Browser, embedOrigin: string, o
     async act(step, pace = "fast") {
       await ready();
       if (step.action === "viewport") {
-        const size = sizeOf(step.value);
-        if (!size) throw new Error(sizeProblem(step.value) ?? `"${step.value}" is not a size`);
+        const size = sizesOf(step.value)?.[0];
+        if (!size) throw new Error(sizesProblem(step.value) ?? `"${step.value}" is not a size`);
         await page.setViewportSize(size);
         await page
           .evaluate(

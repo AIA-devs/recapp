@@ -57,6 +57,20 @@ test("describes the moment, the page and the live session", () => {
   assert.doesNotMatch(live, /not available/);
 });
 
+test("tells the copy when the page was shown side by side at several sizes, and which of them the show acted in", () => {
+  const recap = sampleRecap();
+  assert.ok(recap.presentation);
+  assert.doesNotMatch(momentText(recap, at, null), /side by side/);
+  const points = recap.presentation.points.map((point, index) =>
+    index === 0 ? { ...point, beats: [{ kind: "do" as const, text: "Phone, tablet and desktop side by side", action: "viewport" as const, find: "" as const, role: "", query: "", value: "phone, tablet, desktop" }, ...point.beats] } : point,
+  );
+  const sided = { ...recap, presentation: { ...recap.presentation, points } };
+  const text = momentText(sided, at, null);
+  assert.match(text, /It showed that page side by side at Phone · 390 px, Tablet · 768 px, Desktop · 1280 px\. The show acts in the first of them, Phone · 390 px; the others had opened the same address afresh/);
+  const single = { ...recap, presentation: { ...recap.presentation, points: points.map((point, index) => (index === 1 ? { ...point, beats: [{ ...point.beats[0]!, kind: "do" as const, action: "viewport" as const, value: "tablet" }, ...point.beats] } : point)) } };
+  assert.doesNotMatch(momentText(single, { ...at, beatIndex: at.beatIndex + 1 }, null), /side by side/, "a single size given later ends the side by side");
+});
+
 test("tells the copy that the product is shown in light mode whatever the viewer's system uses, when the show has a page", () => {
   const recap = sampleRecap();
   const told = /RECAPP shows the product, in the recording and on the live page alike, the way a browser set to light mode shows it, whatever the viewer's own system is set to, so a product that follows the system's light or dark mode shows its light look here\. The player around it is dark\./;

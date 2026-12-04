@@ -33,6 +33,37 @@ export function sizeProblem(value: string): string | null {
   return `"${value}" is not a size RECAPP can show: give phone, tablet, desktop or WIDTHxHEIGHT between ${MIN_WIDTH}x${MIN_HEIGHT} and ${MAX_WIDTH}x${MAX_HEIGHT}`;
 }
 
+export const MOST_SIDE_BY_SIDE = 3;
+
+const LIST_SEPARATOR = /\s*(?:,|\+|\band\b)\s*/i;
+
+export function sizesOf(value: string): Size[] | null {
+  const parts = value.split(LIST_SEPARATOR).filter((part) => part.trim() !== "");
+  if (parts.length === 0 || parts.length > MOST_SIDE_BY_SIDE) return null;
+  const sizes: Size[] = [];
+  for (const part of parts) {
+    const size = sizeOf(part);
+    if (!size || sizes.some((other) => sameSize(other, size))) return null;
+    sizes.push(size);
+  }
+  return sizes;
+}
+
+export function sizesProblem(value: string): string | null {
+  if (sizesOf(value) !== null) return null;
+  const parts = value.split(LIST_SEPARATOR).filter((part) => part.trim() !== "");
+  if (parts.length > MOST_SIDE_BY_SIDE) return `"${value}" names ${parts.length} sizes: RECAPP shows at most ${MOST_SIDE_BY_SIDE} side by side`;
+  const wrong = parts.find((part) => sizeOf(part) === null);
+  if (wrong !== undefined || parts.length === 0) return sizeProblem(wrong ?? value);
+  return `"${value}" names the same size twice: give each size once`;
+}
+
+export function sizeLabel(size: Size): string {
+  const named = Object.entries(NAMED_SIZES).find(([, known]) => sameSize(known, size));
+  if (named) return `${named[0].charAt(0).toUpperCase()}${named[0].slice(1)} · ${size.width} px`;
+  return `${size.width} × ${size.height}`;
+}
+
 export function touches(size: Size): boolean {
   return size.width < TOUCH_BELOW;
 }

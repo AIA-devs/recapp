@@ -117,10 +117,13 @@ test("offers the catalog's templates for work with nothing to click, and keeps d
   assert.match(prompt(null, run("library", ""), null, templates), /where it helps, a visual\./);
 });
 
-test("a web show can change the window size, shows real screens instead of diagrams, and can show the thread's pictures", () => {
+test("a web show can change the window size or show several sizes side by side, shows real screens instead of diagrams, and can show the thread's pictures", () => {
   const web = prompt(null, run("web_app"));
   assert.match(web, /action "viewport": "value" is the size of the browser window from this beat on: "phone" \(390 by 844, a touch screen\), "tablet" \(768 by 1024, a touch screen\), "desktop" \(1280 by 800, the size every show starts at\)/);
-  assert.match(web, /show the same page at each size, one after the other/);
+  assert.match(web, /"value" can also list two or three different sizes, such as "phone, tablet, desktop": from that beat on the viewer sees the page at each of them side by side/);
+  assert.match(web, /Use a list whenever the work is about how screens look at several sizes/);
+  assert.match(web, /Side by side, the first size is the one you act in/);
+  assert.doesNotMatch(web, /one after the other/);
   assert.ok(web.includes(REAL_SCREENS));
   assert.match(REAL_SCREENS, /^A diagram never stands in for a screen\./);
   assert.ok(web.includes(PICTURES));

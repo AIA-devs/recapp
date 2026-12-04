@@ -3,7 +3,7 @@ import { restoreTarget, type ShowStep } from "../../../src/live-stage/target.js"
 import type { PlayerController } from "../../../src/player/controller.js";
 import { frameAt, type Show } from "../../../src/player/frame.js";
 import type { ReturnPoint } from "../../../src/player/returnPoint.js";
-import { actingTarget, aimingAt, centreMs, stepTiming, type FrameStep } from "../../../src/live-stage/embed.js";
+import { actingTarget, aimingAt, centreMs, stepTiming, type FrameStep, type SideView } from "../../../src/live-stage/embed.js";
 import { needFromPage, needFromRecording, NO_SIGN_IN, signedInSince, signInAddress, type SignInState } from "../../../src/live-stage/signin.js";
 import { PROTOCOL } from "../../../src/embed/protocol.js";
 import { SIGN_IN_MARK, type SignIn } from "../../../src/signin.js";
@@ -215,8 +215,8 @@ export class LiveEngine {
     this.embed.release();
   }
 
-  takeControl(): void {
-    this.embed.takeControl();
+  takeControl(view: SideView | null = null): void {
+    this.embed.takeControl(view);
   }
 
   retry(): void {

@@ -66,11 +66,11 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-async function buildRecap(demo: Demo, home: string, log: (line: string) => void): Promise<Recap> {
+async function buildRecap(demo: Demo, home: string, log: (line: string) => void, given: Beat[] | null = null): Promise<Recap> {
   const cwd = join(home, "products", demo.name);
   await mkdir(join(home, "products"), { recursive: true });
   await cp(join(ROOT, demo.folder), cwd, { recursive: true });
-  const shown = JSON.parse(await readFile(join(ROOT, demo.show), "utf8")) as { beats: Beat[] };
+  const shown = given ? { beats: given } : (JSON.parse(await readFile(join(ROOT, demo.show), "utf8")) as { beats: Beat[] });
   const beats: Beat[] = [];
   for (const [index, beat] of shown.beats.entries()) {
     beats.push({ kind: "say", text: `Step ${index + 1}: ${beat.text}.`, action: "", find: "", role: "", query: "", value: "" });
@@ -479,6 +479,103 @@ async function checkRestart(browser: Browser, home: string, runDir: string, buil
   return problems.map((problem) => `${demo.name}: ${problem}`);
 }
 
+const SIDE_BEATS: Beat[] = [
+  { kind: "do", text: "Open the home page", action: "goto", find: "", role: "", query: "", value: "/" },
+  { kind: "do", text: "Phone, tablet and desktop side by side", action: "viewport", find: "", role: "", query: "", value: "phone, tablet, desktop" },
+  { kind: "do", text: "Open the list of requests", action: "goto", find: "", role: "", query: "", value: "/requests" },
+  { kind: "do", text: "Back to the desktop", action: "viewport", find: "", role: "", query: "", value: "desktop" },
+];
+
+interface SideSeen {
+  side: boolean;
+  frames: number;
+  labels: string[];
+  size: string | null;
+}
+
+function lookSide(page: Page): Promise<SideSeen> {
+  return page.evaluate(() => ({
+    side: document.querySelector<HTMLElement>('[data-testid="live-surface"]')?.dataset.side === "true",
+    frames: document.querySelectorAll('[data-testid="side-snapshot"]').length,
+    labels: [...document.querySelectorAll<HTMLElement>('[data-testid="live-cover"] [data-testid="screen-size"]')].map((label) => label.textContent ?? ""),
+    size: document.querySelector<HTMLElement>('[data-testid="live-embed"]')?.dataset.size ?? null,
+  }));
+}
+
+async function checkSideBySide(browser: Browser, recapp: Recapp, built: Built, options: EmbeddedOptions, problems: string[]): Promise<void> {
+  const { recap } = built;
+  const expect = (ok: boolean, problem: string): boolean => {
+    if (!ok) problems.push(`side by side: ${problem}`);
+    return ok;
+  };
+  const log = (line: string) => options.log(`embedded side by side: ${line}`);
+  const sided = recap.snapshots.find((snapshot) => snapshot.url.endsWith("/requests"));
+  if (!expect(sided?.side?.length === 2 && sided.side.every((shot) => shot.file !== ""), `the page was not recorded at the other two sizes: ${JSON.stringify(sided ?? null)}`)) return;
+  const segment = recap.timeline?.segments.find((one) => one.snapshotId === sided?.id && one.kind === "do");
+  const duration = recap.timeline?.duration ?? 0;
+  const context = await browser.newContext({ viewport: DESKTOP, colorScheme: "light" });
+  const page = await context.newPage();
+  const shoot = async (name: string): Promise<void> => {
+    const path = join(options.screensDir, `embedded-side-${name}.png`);
+    await page.screenshot({ path });
+    options.screenshots.push(path);
+  };
+  const waitFor = async (limitMs: number, done: (seen: SideSeen, live: Seen) => boolean): Promise<boolean> => {
+    const deadline = Date.now() + limitMs;
+    while (Date.now() < deadline) {
+      if (done(await lookSide(page), await look(page))) return true;
+      await sleep(80);
+    }
+    return false;
+  };
+  const framePath = async (): Promise<string | null> => {
+    const frame = await (await page.$(FRAME))?.contentFrame();
+    return frame && URL.canParse(frame.url()) ? new URL(frame.url()).pathname : null;
+  };
+  try {
+    await page.goto(recapp.url(`/r/${recap.id}`), { waitUntil: "load" });
+    const ready = await until(page, READY_LIMIT_MS, (seen) => seen.shown);
+    if (!expect(ready !== null, `the real page did not come on the stage: ${JSON.stringify(await look(page))}`)) return;
+    await seek(page, (segment?.end ?? 0) + 300, duration);
+    await pause(page);
+    const shown = await waitFor(10_000, (seen) => seen.side && seen.frames === 2 && seen.labels.length === 3);
+    if (!expect(shown, `the stage did not show the page at three sizes side by side: ${JSON.stringify(await lookSide(page))}`)) return;
+    const seen = await lookSide(page);
+    expect(seen.labels.join(" | ") === "Phone · 390 px | Tablet · 768 px | Desktop · 1280 px", `the sizes are labelled ${JSON.stringify(seen.labels)}`);
+    await shoot("three");
+    log("the stage shows the list of requests at the phone, tablet and desktop sizes side by side, labelled");
+
+    const tablet = await page.locator('[data-testid="side-snapshot"]').first().boundingBox();
+    if (!expect(tablet !== null, "the tablet's picture has no place on the stage") || !tablet) return;
+    await page.mouse.click(tablet.x + tablet.width / 2, tablet.y + tablet.height / 2);
+    const taken = await waitFor(CONTROL_LIMIT_MS, (side, live) => live.framed && side.size === "768x1024" && !side.side);
+    await sleep(800);
+    const path = await framePath();
+    expect(taken, `a click on the tablet did not give the live page at the tablet's size: ${JSON.stringify({ ...(await lookSide(page)), ...(await look(page)) })}`);
+    expect(path === "/requests", `the live page at the tablet's size opened ${path} instead of /requests`);
+    await shoot("tablet-live");
+    if (taken) log(`a click on the tablet gave the live page alone at 768x1024 on ${path}`);
+
+    await page.click('[data-testid="back-to-show"]');
+    const back = await waitFor(10_000, (side, live) => !live.framed && side.side && side.frames === 2);
+    expect(back, `"Back to the show" did not bring the three sizes back: ${JSON.stringify(await lookSide(page))}`);
+    await pause(page);
+    await seek(page, (segment?.end ?? 0) + 300, duration);
+    await pause(page);
+    await waitFor(10_000, (side) => side.side && side.frames === 2);
+    const phone = await page.locator('[data-testid="live-cover"] [data-testid="snapshot"]').first().boundingBox();
+    if (!expect(phone !== null, "the phone's picture has no place on the stage") || !phone) return;
+    await page.mouse.click(phone.x + phone.width / 2, phone.y + phone.height / 2);
+    const phoneTaken = await waitFor(CONTROL_LIMIT_MS, (side, live) => live.framed && side.size === "390x844");
+    expect(phoneTaken, `a click on the phone did not give the live page at the phone's size: ${JSON.stringify({ ...(await lookSide(page)), ...(await look(page)) })}`);
+    expect((await framePath()) === "/requests", "the live page at the phone's size is not on /requests");
+    if (phoneTaken) log("a click on the phone gave the live page at 390x844, where the show acts");
+    await page.click('[data-testid="back-to-show"]').catch(() => undefined);
+  } finally {
+    await context.close();
+  }
+}
+
 export async function checkEmbeddedStage(options: EmbeddedOptions): Promise<string[]> {
   const home = join(options.runDir, "embedded-home");
   await mkdir(options.screensDir, { recursive: true });
@@ -491,11 +588,27 @@ export async function checkEmbeddedStage(options: EmbeddedOptions): Promise<stri
       problems.push(`${demo.name}: the show could not be recorded: ${message(error)}`);
     }
   }
+  const landing = DEMOS.find((demo) => demo.name === "landing");
+  let side: Built | null = null;
+  if (landing) {
+    const demo = { ...landing, name: "landing-side" };
+    side = await buildRecap(demo, home, options.log, SIDE_BEATS).then(
+      (recap) => ({ demo, recap }),
+      (error: unknown) => {
+        problems.push(`side by side: the show could not be recorded: ${message(error)}`);
+        return null;
+      },
+    );
+  }
   if (built.length === 0) return problems;
   const browser = await chromium.launch({ headless: true, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
   try {
     const recapp = await Recapp.start(home, join(options.runDir, "recapp-embedded.log"));
     try {
+      if (side) {
+        const one = side;
+        await checkSideBySide(browser, recapp, one, options, problems).catch((error: unknown) => problems.push(`side by side: ${message(error)}`));
+      }
       for (const one of built) await checkDemo(browser, recapp, one, options, problems).catch((error: unknown) => problems.push(`${one.demo.name}: ${message(error)}`));
     } finally {
       await recapp.stop();

@@ -1,5 +1,5 @@
 import { buildTimeline, type ActionName, type Beat, type Box, type Failure, type Presentation, type Segment, type Snapshot, type Timeline } from "../presentation.js";
-import { PHONE } from "../viewport.js";
+import { DESKTOP, PHONE, TABLET } from "../viewport.js";
 import type { Clock, FrameScheduler, Leader } from "./clock.js";
 import { showOf, type Show, type ShowSource } from "./frame.js";
 import { segmentPace, type ActionPace } from "./pace.js";
@@ -116,6 +116,31 @@ export function resizedSource(): ShowSource {
     { id: 1, pointIndex: 0, beatIndex: 1, file: "0001.png", url, status: 200, box: VOTE_BOX, before: { file: "0001-before.png", url } },
     { id: 2, pointIndex: 1, beatIndex: 0, file: "0002.png", url, status: 200, box: null, before: null, viewport: { ...PHONE } },
     { id: 3, pointIndex: 1, beatIndex: 2, file: "0003.png", url, status: 200, box: MENU_BOX, before: { file: "0003-before.png", url }, viewport: { ...PHONE } },
+  ];
+  return { presentation, timeline: buildTimeline(presentation, snapshots, []), snapshots, failures: [] };
+}
+
+export function sideSource(): ShowSource {
+  const url = "http://localhost:4000/";
+  const presentation: Presentation = {
+    points: [
+      {
+        title: "Three sizes",
+        relatesTo: [1],
+        beats: [act("Open the board", "goto", "/"), act("Phone, tablet and desktop side by side", "viewport", "phone, tablet, desktop"), say("Each size has its own layout."), act("Open the menu", "click"), say("The menu opens on the phone."), act("Back to the desktop", "viewport", "desktop")],
+        visual: quiet,
+      },
+    ],
+  };
+  const side = (id: string) => [
+    { file: `${id}-side1.png`, viewport: { ...TABLET } },
+    { file: `${id}-side2.png`, viewport: { ...DESKTOP } },
+  ];
+  const snapshots: Snapshot[] = [
+    { id: 0, pointIndex: 0, beatIndex: 0, file: "0000.png", url, status: 200, box: null, before: null },
+    { id: 1, pointIndex: 0, beatIndex: 1, file: "0001.png", url, status: 200, box: null, before: null, viewport: { ...PHONE }, side: side("0001") },
+    { id: 2, pointIndex: 0, beatIndex: 3, file: "0002.png", url, status: 200, box: MENU_BOX, before: { file: "0002-before.png", url }, viewport: { ...PHONE }, side: side("0002") },
+    { id: 3, pointIndex: 0, beatIndex: 5, file: "0003.png", url, status: 200, box: null, before: null },
   ];
   return { presentation, timeline: buildTimeline(presentation, snapshots, []), snapshots, failures: [] };
 }

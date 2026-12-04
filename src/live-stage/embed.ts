@@ -4,7 +4,7 @@ import type { ViewerInput, ViewerPress } from "../embed/protocol.js";
 import { actionForKey } from "../player/keys.js";
 import type { Beat } from "../presentation.js";
 import { noPage } from "../player/address.js";
-import { DESKTOP, sizeOf, sizeOrDesktop, sizeProblem } from "../viewport.js";
+import { DESKTOP, sizeOrDesktop, sizesOf, sizesProblem } from "../viewport.js";
 
 export interface Size {
   width: number;
@@ -253,9 +253,27 @@ export function resizesTo(step: Pick<FrameStep, "beat" | "viewport">): Size | nu
 
 export function copyResizesTo(step: Pick<Beat, "action" | "value">): Size | null {
   if (step.action !== "viewport") return null;
-  const size = sizeOf(step.value);
-  if (!size) throw new Error(sizeProblem(step.value) ?? `"${step.value}" is not a size`);
+  const size = sizesOf(step.value)?.[0];
+  if (!size) throw new Error(sizesProblem(step.value) ?? `"${step.value}" is not a size`);
   return size;
+}
+
+export function sideChosen(boxes: readonly { left: number; width: number }[], x: number): number {
+  let chosen = 0;
+  let nearest = Number.POSITIVE_INFINITY;
+  boxes.forEach((box, index) => {
+    const away = x < box.left ? box.left - x : x > box.left + box.width ? x - box.left - box.width : 0;
+    if (away < nearest) {
+      nearest = away;
+      chosen = index;
+    }
+  });
+  return chosen;
+}
+
+export interface SideView {
+  size: Size;
+  place: string;
 }
 
 export function productAddress(place: string | null, productUrl: string | null): string {
