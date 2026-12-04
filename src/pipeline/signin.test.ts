@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -11,6 +12,7 @@ import type { Beat, Presentation } from "../presentation.js";
 import type { Recap, SignInRecipe, SignInStep } from "../recap.js";
 import { closeAllRecorders } from "../recorder.js";
 import { SessionStore, signInKey } from "../signin-store.js";
+import { holdAccount } from "../test-account.js";
 import { RECORDING_STAGES, runtimeFor, startOver } from "./index.js";
 import { signInNote, snapshots } from "./snapshots.js";
 
@@ -162,8 +164,28 @@ test("with a test account in the brief, RECAPP prepares it, signs in, records th
   assert.equal(note, "4 snapshots, recorded signed in as a test owner, in the local database. The test account was removed again");
   assert.equal(await readFile(join(folder, "made.txt"), "utf8"), "made\n");
   assert.equal(await readFile(join(folder, "removed.txt"), "utf8"), "removed good\n");
-  assert.deepEqual((await sessions.read(signInKey(recap) ?? ""))?.cookies, { sid: "good" });
+  assert.equal(await sessions.read(signInKey(recap) ?? ""), null, "the sign-in of the removed account is not kept");
   assert.equal(asked, 0);
+});
+
+test("a recording made while the live page holds the test account signs in with it as it is and leaves it to the live page", { skip }, async () => {
+  const recap = recapOf();
+  const folder = await mkdtemp(join(dir, "shared-"));
+  recap.session.cwd = folder;
+  const recipe = withAccount(recap, [cookieStep("sid")], folder);
+  const live = await holdAccount(recipe, folder);
+  await live.prepare(join(folder, "live.log"), `${origin}/`);
+  await rm(join(folder, "made.txt"));
+  const sessions = new SessionStore(join(dir, "shared"));
+  const note = await record(recap, sessions);
+  assert.deepEqual(recap.failures, []);
+  assert.equal(note, "4 snapshots, recorded signed in as a test owner, in the local database. The test account was kept, because the live page or another recording still uses it");
+  assert.equal(existsSync(join(folder, "made.txt")), false, "the account was not prepared again");
+  assert.equal(existsSync(join(folder, "removed.txt")), false, "the account the live page uses was not removed");
+  assert.deepEqual((await sessions.read(signInKey(recap) ?? ""))?.cookies, { sid: "good" });
+  assert.equal(await live.release(join(folder, "live.log")), "removed");
+  assert.equal(await readFile(join(folder, "removed.txt"), "utf8"), "removed good\n");
+  assert.equal(await sessions.read(signInKey(recap) ?? ""), null);
 });
 
 test("sign-in steps that do not work go back to the copy once, and the fixed steps are kept in the brief", { skip }, async () => {

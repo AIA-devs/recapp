@@ -14,8 +14,7 @@ import { isEmpty, pageSession, renewedBy, savedFrom, type PostedSession, type Pr
 import type { Beat } from "../presentation.js";
 import { productDir, type Recap } from "../recap.js";
 import { PageHung, STEP_LIMIT_MS, within } from "../recorder.js";
-import { cleanUpAccount, hiddenText, prepareAccount, recipeOf, recipeProblem, signInProduct, type Values } from "../test-account.js";
-import type { SignInRecipe } from "../recap.js";
+import { hiddenText, holdAccount, recipeOf, recipeProblem, signInProduct, type AccountHold } from "../test-account.js";
 import { IdleTimer } from "./idle.js";
 import { placeOf, replaySteps } from "./replay.js";
 import { advance, ASLEEP, type LiveEvent, type LiveStatus } from "./status.js";
@@ -39,18 +38,12 @@ export interface SignInAddress {
   declared: string | null;
 }
 
-interface Account {
-  recipe: SignInRecipe;
-  cwd: string;
-  values: Values;
-}
-
 interface Running {
   app: RunningApp;
   embed: EmbedProxy;
   browser: Browser | null;
   swapping: boolean;
-  account: Account | null;
+  account: AccountHold | null;
 }
 
 interface Task {
@@ -382,7 +375,7 @@ export class LiveSession {
   private async start(wake: number): Promise<void> {
     let app: RunningApp | null = null;
     let embed: EmbedProxy | null = null;
-    let account: Account | null = null;
+    let account: AccountHold | null = null;
     try {
       const recap = this.prepared();
       const starter = this.embed;
@@ -413,7 +406,7 @@ export class LiveSession {
     }
   }
 
-  private async signInWithAccount(recap: Recap, productUrl: string, key: string | null): Promise<Account | null> {
+  private async signInWithAccount(recap: Recap, productUrl: string, key: string | null): Promise<AccountHold | null> {
     const recipe = recipeOf(recap.brief?.run);
     if (!recipe || key === null || !this.sessions) return null;
     const log = join(this.dir, "live.log");
@@ -422,20 +415,19 @@ export class LiveSession {
       await appendFile(log, `${problem}\n`).catch(() => {});
       return null;
     }
-    const account: Account = { recipe, cwd: productDir(recap), values: {} };
+    const account = await holdAccount(recipe, productDir(recap));
     try {
-      account.values = await prepareAccount(recipe, account.cwd, log, productUrl);
-      await this.sessions.write(key, await signInProduct(recipe, productUrl, account.values));
+      await account.keep(this.sessions, key, await signInProduct(recipe, productUrl, await account.prepare(log, productUrl)));
     } catch (error) {
       await appendFile(log, `Signing in with the test account did not work, so the live page opens without it: ${hiddenText(messageOf(error), account.values)}\n`).catch(() => {});
     }
     return account;
   }
 
-  private async removeAccount(account: Account | null): Promise<void> {
-    if (!account || account.recipe.cleanup === "") return;
+  private async removeAccount(account: AccountHold | null): Promise<void> {
+    if (!account) return;
     const log = join(this.dir, "live.log");
-    await cleanUpAccount(account.recipe, account.cwd, log, account.values).catch((error: unknown) =>
+    await account.release(log).catch((error: unknown) =>
       appendFile(log, `The test account could not be removed: ${hiddenText(messageOf(error), account.values)}\n`).catch(() => {}),
     );
   }

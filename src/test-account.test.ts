@@ -7,7 +7,9 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
 import type { Brief, SignInRecipe, SignInStep } from "./recap.js";
-import { cleanUpAccount, filled, hiddenText, namesProduction, prepareAccount, printedValues, recipeOf, recipeProblem, SignInFailed, signInProduct } from "./test-account.js";
+import type { ProductSession } from "./signin.js";
+import { SessionStore } from "./signin-store.js";
+import { cleanUpAccount, filled, hiddenText, holdAccount, namesProduction, prepareAccount, printedValues, recipeOf, recipeProblem, SignInFailed, signInProduct } from "./test-account.js";
 
 const skip = (await chromium.launch({ headless: true }).then(
   (found) => found.close().then(() => true),
@@ -133,6 +135,34 @@ test("a prepare command that fails says so and what it printed stays hidden in t
   const log = join(dir, "failed.log");
   await assert.rejects(prepareAccount(recipe({ prepare: "echo RECAPP_PASSWORD=s3cret-pass; exit 4" }), dir, log, "http://localhost:4870"), /^Error: The command that prepares the test account "echo RECAPP_PASSWORD=s3cret-pass; exit 4" ended with code 4/);
   assert.doesNotMatch(await readFile(log, "utf8"), /RECAPP_PASSWORD=s3cret-pass/);
+});
+
+test("a recording and a live page of one project share its test account, and the last of them removes it with the sign-in it left", async () => {
+  const folder = await mkdtemp(join(dir, "held-"));
+  const log = join(folder, "account.log");
+  const shared = recipe({ prepare: "echo made >> made.txt; echo RECAPP_ID=u-42", cleanup: 'echo "removed $RECAPP_ID" >> removed.txt' });
+  const store = new SessionStore(join(folder, "sessions"));
+  const saved = (savedAt: string): ProductSession => ({ origin: "http://localhost:3001", savedAt, cookies: { sid: "good" }, local: {}, session: {} });
+  const recording = await holdAccount(shared, folder);
+  const live = await holdAccount(shared, folder);
+  assert.deepEqual(await Promise.all([recording.prepare(log, "http://localhost:4870"), live.prepare(log, "http://localhost:4871")]), [{ ID: "u-42" }, { ID: "u-42" }]);
+  assert.equal(await readFile(join(folder, "made.txt"), "utf8"), "made\n", "prepare ran once");
+  await recording.keep(store, "lockers", saved("2026-12-04T10:00:00.000Z"));
+  await live.keep(store, "lockers", saved("2026-12-04T10:01:00.000Z"));
+  await live.keep(store, "boats", saved("2026-12-04T10:02:00.000Z"));
+  await store.write("boats", saved("2026-12-04T10:03:00.000Z"));
+  assert.equal(await recording.release(log), "kept");
+  assert.equal(await recording.release(log), "nothing");
+  await assert.rejects(readFile(join(folder, "removed.txt"), "utf8"), /ENOENT/, "the account the live page still uses is not removed");
+  assert.equal((await store.read("lockers"))?.savedAt, "2026-12-04T10:01:00.000Z");
+  assert.equal(await live.release(log), "removed");
+  assert.equal(await readFile(join(folder, "removed.txt"), "utf8"), "removed u-42\n");
+  assert.equal(await store.read("lockers"), null, "the sign-in of the removed account is not kept");
+  assert.equal((await store.read("boats"))?.savedAt, "2026-12-04T10:03:00.000Z", "a sign-in saved since then stays");
+  const again = await holdAccount(shared, folder);
+  await again.prepare(log, "http://localhost:4870");
+  assert.equal(await readFile(join(folder, "made.txt"), "utf8"), "made\nmade\n", "the next one prepares the account afresh");
+  assert.equal(await again.release(log), "removed");
 });
 
 test("signs in through the product's own form and keeps its cookies and storage", { skip }, async () => {

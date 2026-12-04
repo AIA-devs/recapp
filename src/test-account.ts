@@ -1,9 +1,12 @@
+import { appendFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { chromium, type BrowserContext, type Page, type Request } from "playwright";
 import { runCommand } from "./app.js";
 import { GUARDED_CONTEXT, GUARDED_LAUNCH, guardPage, insideProduct, type Refusal } from "./guard.js";
 import { COLOR_SCHEME, VIEWPORT, type Beat } from "./presentation.js";
 import { ariaOf, runBeat, settle, within } from "./recorder.js";
 import type { Brief, SignInRecipe, SignInStep } from "./recap.js";
+import type { SessionStore } from "./signin-store.js";
 import { looksLikeLoginPage, type ProductSession } from "./signin.js";
 
 export const ACCOUNT_COMMAND_LIMIT_MS = 180_000;
@@ -131,6 +134,93 @@ export async function prepareAccount(recipe: SignInRecipe, cwd: string, logPath:
 export async function cleanUpAccount(recipe: SignInRecipe, cwd: string, logPath: string, values: Values, timeoutMs = ACCOUNT_COMMAND_LIMIT_MS): Promise<void> {
   if (recipe.cleanup === "") return;
   await runCommand(recipe.cleanup, cwd, logPath, { what: "command that removes the test account", timeoutMs, env: valueEnv(values), hide: (output) => hiddenText(output, values) });
+}
+
+export type Released = "removed" | "kept" | "nothing";
+
+export interface AccountHold {
+  readonly values: Values;
+  prepare(logPath: string, productUrl: string): Promise<Values>;
+  keep(store: SessionStore, key: string, session: ProductSession): Promise<void>;
+  release(logPath: string, removing?: () => unknown): Promise<Released>;
+}
+
+interface Kept {
+  store: SessionStore;
+  key: string;
+  savedAt: string;
+}
+
+interface Held {
+  values: Values;
+  holders: number;
+  prepared: Promise<Values> | null;
+  leaving: Promise<void> | null;
+  kept: Kept[];
+}
+
+const held = new Map<string, Held>();
+
+function heldKey(recipe: SignInRecipe, cwd: string): string {
+  return JSON.stringify([resolve(cwd), recipe.prepare, recipe.cleanup]);
+}
+
+export async function holdAccount(recipe: SignInRecipe, cwd: string): Promise<AccountHold> {
+  const key = heldKey(recipe, cwd);
+  let entry = held.get(key);
+  while (entry?.leaving) {
+    await entry.leaving.catch(() => {});
+    entry = held.get(key);
+  }
+  if (!entry) {
+    entry = { values: {}, holders: 0, prepared: null, leaving: null, kept: [] };
+    held.set(key, entry);
+  }
+  const own = entry;
+  own.holders++;
+  let released = false;
+  return {
+    get values() {
+      return own.values;
+    },
+    async prepare(logPath, productUrl) {
+      if (recipe.prepare === "") return {};
+      if (own.prepared) {
+        await appendFile(logPath, "The test account is in use by another recording or live page of this project, so its prepare command was not run again\n").catch(() => {});
+        return own.prepared;
+      }
+      const prepared = prepareAccount(recipe, cwd, logPath, productUrl).then((values) => (own.values = values));
+      own.prepared = prepared;
+      prepared.catch(() => {
+        if (own.prepared === prepared) own.prepared = null;
+      });
+      return prepared;
+    },
+    async keep(store, sessionKey, session) {
+      await store.write(sessionKey, session);
+      own.kept = [...own.kept.filter((kept) => kept.key !== sessionKey || kept.store !== store), { store, key: sessionKey, savedAt: session.savedAt }];
+    },
+    async release(logPath, removing) {
+      if (released) return "nothing";
+      released = true;
+      if (--own.holders > 0) return "kept";
+      if (recipe.cleanup === "") {
+        held.delete(key);
+        return "nothing";
+      }
+      own.leaving = (async () => {
+        try {
+          await removing?.();
+          await cleanUpAccount(recipe, cwd, logPath, own.values);
+          for (const kept of own.kept) if ((await kept.store.read(kept.key))?.savedAt === kept.savedAt) await kept.store.remove(kept.key);
+        } finally {
+          held.delete(key);
+        }
+      })();
+      await own.leaving;
+      return "removed";
+    },
+  };
 }
 
 async function onLoginPage(page: Page): Promise<boolean> {
