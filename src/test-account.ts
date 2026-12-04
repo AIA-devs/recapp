@@ -1,14 +1,20 @@
-import { chromium, type BrowserContext, type Page } from "playwright";
+import { appendFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { chromium, type BrowserContext, type Page, type Request } from "playwright";
 import { runCommand } from "./app.js";
 import { GUARDED_CONTEXT, GUARDED_LAUNCH, guardPage, insideProduct, type Refusal } from "./guard.js";
 import { COLOR_SCHEME, VIEWPORT, type Beat } from "./presentation.js";
 import { ariaOf, runBeat, settle, within } from "./recorder.js";
 import type { Brief, SignInRecipe, SignInStep } from "./recap.js";
+import type { SessionStore } from "./signin-store.js";
 import { looksLikeLoginPage, type ProductSession } from "./signin.js";
 
 export const ACCOUNT_COMMAND_LIMIT_MS = 180_000;
 export const SIGN_IN_LIMIT_MS = 90_000;
 const STEP_LIMIT_MS = 30_000;
+const ANSWERS_LIMIT_MS = 20_000;
+const QUIET_MS = 500;
+const LASTING = new Set(["eventsource", "websocket"]);
 const ARIA_LIMIT = 6000;
 const HIDDEN = "(hidden)";
 const SHORTEST_HIDDEN = 4;
@@ -130,6 +136,93 @@ export async function cleanUpAccount(recipe: SignInRecipe, cwd: string, logPath:
   await runCommand(recipe.cleanup, cwd, logPath, { what: "command that removes the test account", timeoutMs, env: valueEnv(values), hide: (output) => hiddenText(output, values) });
 }
 
+export type Released = "removed" | "kept" | "nothing";
+
+export interface AccountHold {
+  readonly values: Values;
+  prepare(logPath: string, productUrl: string): Promise<Values>;
+  keep(store: SessionStore, key: string, session: ProductSession): Promise<void>;
+  release(logPath: string, removing?: () => unknown): Promise<Released>;
+}
+
+interface Kept {
+  store: SessionStore;
+  key: string;
+  savedAt: string;
+}
+
+interface Held {
+  values: Values;
+  holders: number;
+  prepared: Promise<Values> | null;
+  leaving: Promise<void> | null;
+  kept: Kept[];
+}
+
+const held = new Map<string, Held>();
+
+function heldKey(recipe: SignInRecipe, cwd: string): string {
+  return JSON.stringify([resolve(cwd), recipe.prepare, recipe.cleanup]);
+}
+
+export async function holdAccount(recipe: SignInRecipe, cwd: string): Promise<AccountHold> {
+  const key = heldKey(recipe, cwd);
+  let entry = held.get(key);
+  while (entry?.leaving) {
+    await entry.leaving.catch(() => {});
+    entry = held.get(key);
+  }
+  if (!entry) {
+    entry = { values: {}, holders: 0, prepared: null, leaving: null, kept: [] };
+    held.set(key, entry);
+  }
+  const own = entry;
+  own.holders++;
+  let released = false;
+  return {
+    get values() {
+      return own.values;
+    },
+    async prepare(logPath, productUrl) {
+      if (recipe.prepare === "") return {};
+      if (own.prepared) {
+        await appendFile(logPath, "The test account is in use by another recording or live page of this project, so its prepare command was not run again\n").catch(() => {});
+        return own.prepared;
+      }
+      const prepared = prepareAccount(recipe, cwd, logPath, productUrl).then((values) => (own.values = values));
+      own.prepared = prepared;
+      prepared.catch(() => {
+        if (own.prepared === prepared) own.prepared = null;
+      });
+      return prepared;
+    },
+    async keep(store, sessionKey, session) {
+      await store.write(sessionKey, session);
+      own.kept = [...own.kept.filter((kept) => kept.key !== sessionKey || kept.store !== store), { store, key: sessionKey, savedAt: session.savedAt }];
+    },
+    async release(logPath, removing) {
+      if (released) return "nothing";
+      released = true;
+      if (--own.holders > 0) return "kept";
+      if (recipe.cleanup === "") {
+        held.delete(key);
+        return "nothing";
+      }
+      own.leaving = (async () => {
+        try {
+          await removing?.();
+          await cleanUpAccount(recipe, cwd, logPath, own.values);
+          for (const kept of own.kept) if ((await kept.store.read(kept.key))?.savedAt === kept.savedAt) await kept.store.remove(kept.key);
+        } finally {
+          held.delete(key);
+        }
+      })();
+      await own.leaving;
+      return "removed";
+    },
+  };
+}
+
 async function onLoginPage(page: Page): Promise<boolean> {
   const asks = await page
     .locator('input[type="password"]:visible')
@@ -163,7 +256,26 @@ async function failure(page: Page, message: string, values: Values): Promise<Sig
   return new SignInFailed(hiddenText(message, values), page.url(), hiddenText(aria, values));
 }
 
-async function doStep(context: BrowserContext, page: Page, step: SignInStep, index: number, productUrl: string, values: Values): Promise<void> {
+export function answersOf(page: Page, limitMs = ANSWERS_LIMIT_MS): () => Promise<void> {
+  const open = new Set<Request>();
+  let changed = Date.now();
+  page.on("request", (request) => {
+    if (LASTING.has(request.resourceType())) return;
+    open.add(request);
+    changed = Date.now();
+  });
+  const done = (request: Request): void => {
+    if (open.delete(request)) changed = Date.now();
+  };
+  page.on("requestfinished", done);
+  page.on("requestfailed", done);
+  return async () => {
+    const until = Date.now() + limitMs;
+    while (Date.now() < until && (open.size > 0 || Date.now() - changed < QUIET_MS)) await new Promise((resolve) => setTimeout(resolve, 50));
+  };
+}
+
+async function doStep(context: BrowserContext, page: Page, step: SignInStep, index: number, productUrl: string, values: Values, answered: () => Promise<void>): Promise<void> {
   if (step.action === "cookie") {
     await context.addCookies([{ name: step.query.trim(), value: filled(step.value, values), url: new URL(productUrl).origin }]);
     return;
@@ -173,7 +285,13 @@ async function doStep(context: BrowserContext, page: Page, step: SignInStep, ind
     await page.evaluate(([key, value]) => window.localStorage.setItem(key ?? "", value ?? ""), [step.query.trim(), filled(step.value, values)]);
     return;
   }
-  await runBeat(page, beatOf(step, index, values), productUrl, { limitMs: STEP_LIMIT_MS });
+  await runBeat(page, beatOf(step, index, values), productUrl, {
+    limitMs: STEP_LIMIT_MS,
+    settle: async (acted) => {
+      await settle(acted);
+      await answered();
+    },
+  });
 }
 
 export async function signInProduct(recipe: SignInRecipe, productUrl: string, values: Values, limitMs = SIGN_IN_LIMIT_MS): Promise<ProductSession> {
@@ -184,10 +302,11 @@ export async function signInProduct(recipe: SignInRecipe, productUrl: string, va
     const page = await context.newPage();
     const refusals: Refusal[] = [];
     await guardPage(context, page, productUrl, (refusal) => refusals.push(refusal));
+    const answered = answersOf(page);
     const work = async (): Promise<ProductSession> => {
       for (const [index, step] of recipe.steps.entries()) {
         try {
-          await doStep(context, page, step, index, productUrl, values);
+          await doStep(context, page, step, index, productUrl, values, answered);
         } catch (error) {
           const said = error instanceof Error ? error.message.split("\n")[0] : String(error);
           throw await failure(page, `${stepWords(step, index)} did not work: ${said}`, values);

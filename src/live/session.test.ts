@@ -356,5 +356,6 @@ test("a recap with a test account signs the live page in when it wakes and remov
   assert.equal(await (await fetch(`${origin}/whoami`)).text(), "sid=good", "the frame gets the account's cookie without a sign-in of the viewer's own");
   await live.sleep();
   assert.equal(await readFile(join(project, "account.txt"), "utf8"), "removed good\n");
+  assert.equal(await store.read(signInKey(account) ?? ""), null, "the sign-in of the removed account is not kept");
   assert.doesNotMatch(readFileSync(join(dir, "live.log"), "utf8"), /RECAPP_SID=good/);
 });

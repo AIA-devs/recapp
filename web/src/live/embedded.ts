@@ -10,16 +10,19 @@ import {
   copyResizesTo,
   EMBED_OFF,
   frameKeepsFocus,
+  frameTarget,
   passesKeyOn,
   inStep,
   onFrameFailure,
   listPlace,
+  openingOf,
   optionIndex,
   optionPoint,
-  placeIn,
   planFrame,
+  recordedPlace,
   resizesTo,
   reviveDelay,
+  START_PLACE,
   stepMismatch,
   stepSize,
   targetIndex,
@@ -47,7 +50,6 @@ const PING_LIMIT_MS = 1000;
 const TYPED_KEPT_MS = 900;
 const WAKE_GRACE_MS = 4000;
 const LAYOUT_LIMIT_MS = 250;
-const START_PLACE = "/";
 
 function freshPlace(place: string): string {
   const url = new URL(place, "http://product.invalid");
@@ -427,7 +429,7 @@ export class EmbeddedFrame {
   }
 
   private seen(): FrameAt {
-    return { at: this.at, target: this.target, dirty: this.dirty, doing: this.doing };
+    return { at: this.at, target: frameTarget(this.target, this.state.waiting || this.state.control), dirty: this.dirty, doing: this.doing };
   }
 
   private pump(): void {
@@ -483,12 +485,11 @@ export class EmbeddedFrame {
       note = `The product's data was not put back before this replay: ${messageOf(error)}.`;
     }
     if (ticket !== this.loads || !this.up) return;
-    const first = this.steps[0];
-    const opens = first?.beat.action === "goto";
-    this.resize(stepSize(this.steps, opens ? 0 : -1));
-    const page = await this.driver.load(freshPlace(opens && first ? placeIn(first.beat.value) : START_PLACE), LOAD_LIMIT_MS);
+    const opening = openingOf(this.steps, this.seen().target ?? -1);
+    this.resize(stepSize(this.steps, opening.at));
+    const page = await this.driver.load(freshPlace(opening.place), LOAD_LIMIT_MS);
     if (ticket !== this.loads) return;
-    this.at = opens ? 0 : -1;
+    this.at = opening.at;
     this.set({ ...this.state, frame: "ready", place: page.place, note });
   }
 
@@ -518,7 +519,7 @@ export class EmbeddedFrame {
         return;
       }
       if (ticket !== this.loads) return;
-      const wanted = step.url === "" ? null : placeIn(step.url);
+      const wanted = recordedPlace(step.url);
       const page = wanted === null || done.page.place === wanted ? done.page : ((await this.driver.reach(wanted, PLACE_LIMIT_MS)) ?? done.page);
       if (ticket !== this.loads) return;
       const outline = step.beat.action === "fill" ? await this.driver.look().then((seen) => seen.aria, () => null) : null;

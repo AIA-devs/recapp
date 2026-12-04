@@ -5,6 +5,7 @@ import { MAX_SESSION_BYTES, postedSession, SESSION_PATH, type PostedSession } fr
 import { ALIVE_PATH, AWAY_COOKIE, DRIVER_PATH, OUTSIDE_MARK, STALLED_MARK } from "./protocol.js";
 
 const HOP_HEADERS = new Set(["connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade", "te", "trailer", "proxy-authorization", "proxy-authenticate"]);
+const FORWARDED_ADDRESS = ["forwarded", "x-forwarded-host", "x-forwarded-proto", "x-forwarded-port", "x-forwarded-server", "x-forwarded-ssl", "x-forwarded-scheme", "x-original-host"];
 const RECAPP_COOKIE = /^recapp_(key_|away$)/;
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const LOCAL_NAMES = new Set(["localhost", "127.0.0.1", "[::1]", "0.0.0.0"]);
@@ -153,6 +154,7 @@ function upstreamHeaders(req: IncomingMessage, target: URL, kept: Record<string,
   for (const [name, value] of Object.entries(req.headers)) {
     if (!HOP_HEADERS.has(name)) headers[name] = value;
   }
+  for (const name of FORWARDED_ADDRESS) delete headers[name];
   headers.host = hostOf(target);
   headers["accept-encoding"] = "identity";
   const cookie = withKeptCookies(withoutRecappCookies(req.headers.cookie), kept);

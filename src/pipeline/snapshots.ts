@@ -4,7 +4,7 @@ import { BRIEF_SCHEMA, productDir, type SignInRecipe, type SignInStep } from "..
 import { Recorder, SignInNeeded, StepError } from "../recorder.js";
 import { signInKey, signInSessions, type SessionStore } from "../signin-store.js";
 import { shownOrigin, signInWords, type ProductSession, type SignIn } from "../signin.js";
-import { accountWords, cleanUpAccount, hiddenText, prepareAccount, recipeOf, recipeProblem, SignInFailed, signInProduct, type Values } from "../test-account.js";
+import { accountWords, hiddenText, holdAccount, recipeOf, recipeProblem, SignInFailed, signInProduct, type AccountHold, type Values } from "../test-account.js";
 import { beatIssues } from "../visuals/fill.js";
 import type { Stage, StageContext } from "./index.js";
 import { languageOf, languageRule } from "./language.js";
@@ -104,28 +104,33 @@ function messageOf(error: unknown): string {
 }
 
 async function signInWithAccount(context: StageContext, recipe: SignInRecipe, productUrl: string, key: string, store: SessionStore): Promise<AccountRun> {
-  const { recap, runtime } = context;
-  const log = join(runtime.dir, "app.log");
-  const cwd = productDir(recap);
   const problem = recipeProblem(recipe);
   if (problem) return { said: problem, signedIn: false, cleanUp: NOTHING_TO_CLEAN };
-  let values: Values = {};
+  const log = join(context.runtime.dir, "app.log");
+  const hold = await holdAccount(recipe, productDir(context.recap));
   let removing: Promise<string> | null = null;
-  const remove = async (): Promise<string> => {
-    if (recipe.cleanup === "") return "";
-    await context.note("Removing the test account");
-    return cleanUpAccount(recipe, cwd, log, values).then(
-      () => ". The test account was removed again",
-      (error: unknown) => `. The test account could not be removed: ${hiddenText(messageOf(error), values)}`,
-    );
-  };
-  const cleanUp = (): Promise<string> => (removing ??= remove());
+  const cleanUp = (): Promise<string> =>
+    (removing ??= hold.release(log, () => context.note("Removing the test account")).then(
+      (released) => (released === "removed" ? ". The test account was removed again" : released === "kept" ? ". The test account was kept, because the live page or another recording still uses it" : ""),
+      (error: unknown) => `. The test account could not be removed: ${hiddenText(messageOf(error), hold.values)}`,
+    ));
+  try {
+    return { ...(await signInHeld(context, recipe, productUrl, key, store, hold, log)), cleanUp };
+  } catch (error) {
+    await cleanUp();
+    throw error;
+  }
+}
+
+async function signInHeld(context: StageContext, recipe: SignInRecipe, productUrl: string, key: string, store: SessionStore, hold: AccountHold, log: string): Promise<Omit<AccountRun, "cleanUp">> {
+  const { recap } = context;
+  let values: Values = {};
   if (recipe.prepare !== "") {
     await context.note(`Preparing the test account: ${accountWords(recipe)}`);
     try {
-      values = await prepareAccount(recipe, cwd, log, productUrl);
+      values = await hold.prepare(log, productUrl);
     } catch (error) {
-      return { said: `The test account could not be prepared, so the show was recorded without signing in: ${messageOf(error)}`, signedIn: false, cleanUp };
+      return { said: `The test account could not be prepared, so the show was recorded without signing in: ${messageOf(error)}`, signedIn: false };
     }
   }
   await context.note(`Signing in as ${accountWords(recipe)}`);
@@ -134,13 +139,13 @@ async function signInWithAccount(context: StageContext, recipe: SignInRecipe, pr
   for (;;) {
     try {
       const session: ProductSession = await signInProduct(tried, productUrl, values);
-      await store.write(key, session);
+      await hold.keep(store, key, session);
       if (fixed && recap.brief) recap.brief.run.signIn = { ...(recap.brief.run.signIn ?? tried), steps: tried.steps };
-      return { said: `recorded signed in as ${accountWords(recipe)}${fixed ? ", with sign-in steps the copy fixed" : ""}`, signedIn: true, cleanUp };
+      return { said: `recorded signed in as ${accountWords(recipe)}${fixed ? ", with sign-in steps the copy fixed" : ""}`, signedIn: true };
     } catch (error) {
       const failed = error instanceof SignInFailed ? error : null;
       const steps = failed && !fixed ? await repairSignIn(context, tried, failed) : null;
-      if (!steps) return { said: `Signing in as ${accountWords(recipe)} did not work, so the show was recorded without it: ${hiddenText(messageOf(error), values)}`, signedIn: false, cleanUp };
+      if (!steps) return { said: `Signing in as ${accountWords(recipe)} did not work, so the show was recorded without it: ${hiddenText(messageOf(error), values)}`, signedIn: false };
       tried = { ...tried, steps };
       fixed = true;
     }
