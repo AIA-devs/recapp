@@ -1252,9 +1252,23 @@ export function driver(config: DriverConfig, view: DriverView): void {
     window.addEventListener("keyup", onSpace, true);
   }
 
+  const CONTAINED = "html,body{overscroll-behavior:contain !important}";
+  let sheet: CSSStyleSheet | null = null;
+  let style: HTMLStyleElement | null = null;
   const contain = (): void => {
     if (!framed) return;
-    for (const root of [document.documentElement, document.body]) root?.style.setProperty("overscroll-behavior", "contain", "important");
+    if (style === null) {
+      try {
+        sheet ??= new CSSStyleSheet();
+        if (sheet.cssRules.length === 0) sheet.replaceSync(CONTAINED);
+        if (!document.adoptedStyleSheets.includes(sheet)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+        return;
+      } catch {}
+    }
+    if (style?.isConnected) return;
+    style = document.createElement("style");
+    style.textContent = CONTAINED;
+    (document.head ?? document.documentElement).append(style);
   };
   contain();
   document.addEventListener("DOMContentLoaded", contain);
