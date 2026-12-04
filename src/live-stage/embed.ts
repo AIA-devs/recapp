@@ -3,6 +3,7 @@ import { acted, clickShare, segmentPace, travelled, type ActionPace } from "../p
 import type { ViewerInput, ViewerPress } from "../embed/protocol.js";
 import { actionForKey } from "../player/keys.js";
 import type { Beat } from "../presentation.js";
+import { noPage } from "../player/address.js";
 import { DESKTOP, sizeOf, sizeOrDesktop, sizeProblem } from "../viewport.js";
 
 export interface Size {
@@ -119,6 +120,10 @@ export interface FrameAt {
   doing?: number | null;
 }
 
+export function frameTarget(target: number | null, handed: boolean): number | null {
+  return target ?? (handed ? -1 : null);
+}
+
 export function planFrame(seen: FrameAt): FramePlan {
   const { at, target, dirty } = seen;
   if (target === null) return { kind: "none" };
@@ -175,6 +180,25 @@ export function targetIndex(order: readonly number[], target: number | null): nu
   if (target === null) return null;
   const index = order.indexOf(target);
   return index < 0 ? null : index;
+}
+
+export const START_PLACE = "/";
+
+export function recordedPlace(url: string): string | null {
+  return url === "" || noPage(url) ? null : placeIn(url);
+}
+
+export interface Opening {
+  place: string;
+  at: number;
+}
+
+export function openingOf(steps: readonly { beat: Pick<Beat, "action" | "value"> }[], target: number): Opening {
+  const first = steps.findIndex((step) => step.beat.action !== "viewport");
+  const lead = first < 0 ? steps.length : first;
+  const opener = first < 0 ? null : steps[first];
+  const opens = opener?.beat.action === "goto";
+  return { place: opens && opener ? placeIn(opener.beat.value) : START_PLACE, at: Math.min(opens ? lead : lead - 1, target) };
 }
 
 export function placeIn(url: string): string {
@@ -236,7 +260,7 @@ export function copyResizesTo(step: Pick<Beat, "action" | "value">): Size | null
 
 export function productAddress(place: string | null, productUrl: string | null): string {
   if (place === null) return productUrl ?? "";
-  if (productUrl === null || !URL.canParse(productUrl)) return place;
+  if (productUrl === null || !URL.canParse(place, productUrl)) return place;
   return new URL(place, productUrl).href;
 }
 
@@ -335,10 +359,8 @@ function shown(value: string): string {
 }
 
 export function stepMismatch(step: FrameStep, seen: StepSeen): string | null {
-  if (step.url !== "") {
-    const wanted = placeIn(step.url);
-    if (seen.place !== wanted) return `the page is at ${seen.place} instead of ${wanted}`;
-  }
+  const wanted = recordedPlace(step.url);
+  if (wanted !== null && seen.place !== wanted) return `the page is at ${seen.place} instead of ${wanted}`;
   if (step.beat.action === "fill" && step.beat.find !== "css" && seen.outline !== null) {
     const values = fieldValues(seen.outline, step.beat.query);
     const masked = (value: string) => /^•+$/.test(value) && value.length === [...step.beat.value].length;

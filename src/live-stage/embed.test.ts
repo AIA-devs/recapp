@@ -4,7 +4,7 @@ import { actionPace, segmentPace } from "../player/pace.js";
 import { screenBox } from "../player/frame.js";
 import type { Beat } from "../presentation.js";
 import { DESKTOP, PHONE as PHONE_SIZE } from "../viewport.js";
-import { actingTarget, copyResizesTo, framePlace, resizesTo, stepSize, frameKeepsFocus, passesKeyOn, viewerTakesPage, aimingAt, centreMs, stepTiming, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, frameScale, liveCover, liveLook, inStep, placeIn, planFrame, productAddress, productPath, productPlace, resumeOnPage, shownLive, targetIndex, typedTail, type EmbedState, listedAt, listPlace, optionIndex, LIST_ROW_PX, optionPoint, currentOption, listTimes } from "./embed.js";
+import { actingTarget, copyResizesTo, framePlace, resizesTo, stepSize, frameKeepsFocus, frameTarget, openingOf, recordedPlace, passesKeyOn, viewerTakesPage, aimingAt, centreMs, stepTiming, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, frameScale, liveCover, liveLook, inStep, placeIn, planFrame, productAddress, productPath, productPlace, resumeOnPage, shownLive, targetIndex, typedTail, type EmbedState, listedAt, listPlace, optionIndex, LIST_ROW_PX, optionPoint, currentOption, listTimes } from "./embed.js";
 
 test("the frame is sent to the place inside the product, whatever origin the show recorded", () => {
   assert.equal(placeIn("http://localhost:40595/#request"), "/#request");
@@ -68,6 +68,43 @@ test("the address bar shows the frame's place on the product's address", () => {
   assert.equal(productAddress("/requests", "http://localhost:40595/#request"), "http://localhost:40595/requests");
   assert.equal(productAddress(null, "http://localhost:40595/"), "http://localhost:40595/");
   assert.equal(productAddress("/x", null), "/x");
+});
+
+test("a show that starts before the product opened a page keeps the live address without breaking the stage", () => {
+  assert.equal(productAddress("/boats", "about:blank"), "/boats");
+  assert.equal(productAddress("/login?next=%2F", "about:blank"), "/login?next=%2F");
+  assert.equal(productAddress(null, "about:blank"), "about:blank");
+});
+
+test("a step recorded before the product opened a page asks for no place", () => {
+  assert.equal(recordedPlace("about:blank"), null);
+  assert.equal(recordedPlace(""), null);
+  assert.equal(recordedPlace("http://localhost:46523/portal/boats"), "/portal/boats");
+  const sized = { snapshotId: 0, url: "about:blank", beat: { kind: "do" as const, text: "Use a desktop window", action: "viewport" as const, find: "" as const, role: "", query: "", value: "1440x900" } };
+  assert.equal(stepMismatch(sized, { place: "/boats", outline: null }), null);
+});
+
+test("a fresh page opens at the show's first page: its first address when only window sizes come before it, else the start page", () => {
+  const step = (action: Beat["action"], value = "") => ({ beat: { action, value } });
+  const sized = [step("viewport", "1440x900"), step("goto", "/portal/boats"), step("viewport", "phone"), step("click")];
+  assert.deepEqual(openingOf(sized, 3), { place: "/portal/boats", at: 1 });
+  assert.deepEqual(openingOf(sized, 0), { place: "/portal/boats", at: 0 }, "a show paused on its first window size is not taken past it");
+  assert.deepEqual(openingOf(sized, -1), { place: "/portal/boats", at: -1 }, "before the first step the viewer gets the first page");
+  assert.deepEqual(openingOf([step("goto", "http://localhost:4000/ideas"), step("click")], 1), { place: "/ideas", at: 0 });
+  assert.deepEqual(openingOf([step("click"), step("goto", "/requests")], 1), { place: "/", at: -1 });
+  assert.deepEqual(openingOf([step("viewport", "phone"), step("click"), step("goto", "/x")], 2), { place: "/", at: 0 });
+  assert.deepEqual(openingOf([step("viewport", "phone"), step("viewport", "tablet")], 1), { place: "/", at: 1 });
+});
+
+test("before the show reaches its first step, the frame waits for the viewer and then opens the first page for them", () => {
+  assert.equal(frameTarget(null, false), null);
+  assert.equal(frameTarget(null, true), -1);
+  assert.equal(frameTarget(4, true), 4);
+  assert.deepEqual(planFrame({ at: null, target: frameTarget(null, true), dirty: false }), { kind: "fresh" });
+  assert.deepEqual(planFrame({ at: 3, target: frameTarget(null, true), dirty: false }), { kind: "fresh" });
+  assert.deepEqual(planFrame({ at: -1, target: frameTarget(null, true), dirty: false }), { kind: "none" });
+  assert.equal(inStep({ at: -1, target: frameTarget(null, true), dirty: false }), true);
+  assert.equal(inStep({ at: -1, target: frameTarget(null, false), dirty: false }), false);
 });
 
 test("the frame plays the next step of the show when the show moves on by one", () => {
