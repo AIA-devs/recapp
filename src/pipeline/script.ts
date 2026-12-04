@@ -12,7 +12,7 @@ import { handsFrom } from "../turns.js";
 import { maxVisuals, normalBeat, templateList } from "../visuals/fill.js";
 import { openLibrary, type CatalogEntry } from "../visuals/library.js";
 import type { Stage } from "./index.js";
-import { DEPTH, instructionBlock } from "./instruction.js";
+import { DEPTH, instructionBlock, VOICE } from "./instruction.js";
 import { languageOf, languageRule, rewritePrompt, wrongLanguage } from "./language.js";
 import { MAX_NARRATION_CHARACTERS } from "./narration.js";
 
@@ -27,9 +27,9 @@ export function showMode(run: Run | null | undefined): ShowMode {
   return "diagrams";
 }
 
-const SAY = `- A "say" beat is what you say aloud, in "text". It will be spoken, so write the way a person talks to a colleague: short sentences, no code, no file names, nothing that has to be read out symbol by symbol.`;
+const SAY = `- A "say" beat is what you say aloud, in "text". It will be spoken, so write it the way you would say it to a colleague: one to three short sentences, no code, no file names, nothing that has to be read out symbol by symbol.`;
 
-const DO = `- A "do" beat is one action in the browser. Its "text" is said aloud while the action happens, slowly enough to follow, and is its caption: one short sentence in the first person saying what you do and, where it helps, why, such as "I type a second phone number, to show what happens when two people share a locker". Never a bare label such as "Type another phone". The action waits until the sentence is said, so keep it under fifteen words and say anything longer in a say beat.
+const DO = `- A "do" beat is one action in the browser. Its "text" is said aloud while the action happens, slowly enough to follow, and is its caption: one short sentence in the first person saying what you do, and why only when the action does not make it plain, such as "I add a second phone number to the same locker". Never a bare label such as "Type another phone". The action waits until the sentence is said, so keep it under twelve words and say anything longer in a say beat.
   - action "goto": "value" is the path to open, such as /signup.
   - action "click", "fill", "select" or "hover": say how to find the element with "find". Prefer "role" (with "role" such as button, link, textbox or checkbox, and "query" as its visible name), then "label" or "placeholder" (with "query" as that text), then "text", and "css" only when nothing else identifies it. "value" is what to type or which option to pick.
   - action "press": "value" is the key, such as Enter.
@@ -171,13 +171,13 @@ export function scopeShow(scope: RecapScope | null | undefined): string {
 }
 
 export const SIZED =
-  "Size the show to the work, never to a set number of points. It is spoken at about 1,000 characters a minute. A small change, such as a word, a line, a label or one fix, is one point said in well under a minute, at most about 500 characters, with no visual. A feature or a few related changes takes two to four points. Only a long piece of work with many requests takes more, up to seven. Within that, give each thing the time it is worth: what they can see on the screen needs a sentence, not an explanation, and a beat that does not earn its place goes.";
+  "Size the show to the work, never to a set number of points. It is spoken at about 1,000 characters a minute. A small change, such as a word, a line, a label or one fix, is one point said in about twenty seconds, at most about 300 characters, with no visual. A feature or a few related changes takes two to four points. Only a long piece of work with many requests takes more, up to seven. Whatever the work, a point is at most about 400 characters of speech. Within that, give each thing the time it is worth: what they can see on the screen needs a sentence, not an explanation, and a beat that does not earn its place goes.";
 
 export const SHORT =
   "They asked for a short recap. Keep the whole show to about a minute, at most about 1,000 characters, in one to three points, however large the work, and shorter when the work is small. Say what they have now, what differs from what they asked and what is still open or unchecked, a sentence each, and leave out how it was built.";
 
 export const FULL =
-  "They asked for a full recap. Go through every thing they asked for, every decision made without them and how each thing was checked, in up to seven points, and take the time that needs. Do not stretch a small change to fill it: it stays a point or two.";
+  "They asked for a full recap. Go through every thing they asked for, every decision made without them and how each thing was checked, in up to seven points, and take the time that needs. Full means more things covered, not more words for each. Do not stretch a small change to fill it: it stays a point or two.";
 
 export function sizeRule(length: RecapLength | null | undefined): string {
   if (length === "short") return SHORT;
@@ -205,7 +205,7 @@ export function prompt(language: string | null, run: Run | null | undefined, sco
     mode === "diagrams"
       ? "RECAPP will play it to the person like a video with your voice over it: you talk, and diagrams change on screen in front of them."
       : "RECAPP will play it to the person like a video with your voice over it: you talk, a real browser does what you say, and the screen changes in front of them.";
-  const opening = mode === "browser" ? "Open with where things stand, with the product already on screen: what works and what does not." : "Open with where things stand: what works and what does not.";
+  const opening = mode === "browser" ? "Open with where things stand, with the product already on screen: what works and what does not, in a sentence or two." : "Open with where things stand: what works and what does not, in a sentence or two.";
   return `Now prepare the show. ${intro} They can stop you at any point to ask a question.${narrowed ? `\n\n${narrowed}` : ""}
 
 Split it into points, the places worth stopping at, as few as the work needs. Each point is a list of beats in the order they happen:
@@ -217,6 +217,7 @@ ${screen(mode, run, templates, length)}
 Set "step" to 0 on every beat and leave "visuals" as an empty list: both are for a later step.
 
 How to tell it:
+- ${VOICE}
 ${explaining ? EXPLAINING_TELL : BUILT_TELL}
 - ${opening}
 ${explaining ? EXPLAINING_ITEMS : BUILT_ITEMS}

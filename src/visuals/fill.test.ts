@@ -9,6 +9,7 @@ import { rawRequest } from "../figures/testing.js";
 import type { Beat, Point, Presentation, ShowAnswer, VisualEntry } from "../presentation.js";
 import { applyFill, bareLongPoints, beatIssues, fillNote, keptBeats, fillPrompt, fillVisuals, MAX_REPAIRS, MAX_VISUALS, maxVisuals, normalBeat, quietIssues, repairPrompt, selectWanted, SHORT_VISUALS, standIn, type Wanted } from "./fill.js";
 import { LIBRARY_ROOT, openLibrary, type Library } from "./library.js";
+import { VOICE } from "../pipeline/instruction.js";
 
 const say = (text: string): Beat => ({ kind: "say", text, action: "", find: "", role: "", query: "", value: "" });
 const show = (step: number, text = `Step ${step}`): Beat => ({ kind: "show", text, action: "", find: "", role: "", query: "", value: "", step });
@@ -315,9 +316,10 @@ test("the prompts carry the beats as written and the issues with their hints", a
   assert.match(text, /Never move the view in every step/);
   assert.match(text, /\{ "open": null \} comes back out/);
   assert.match(text, /Its "text" is said aloud while the step plays and is its caption: one short sentence, in the voice of the one who built it, saying what happens in the step: what goes from where to where and why/);
-  assert.match(text, /It starts with the step, so say it as the picture moves, not after\. Keep it under fifteen words: the picture holds its last state until the sentence is said\./);
+  assert.match(text, /It starts with the step, so say it as the picture moves, not after\. Keep it under twelve words: the picture holds its last state until the sentence is said\./);
   assert.match(text, /Never leave a step in which something moves or changes without its sentence\./);
-  assert.match(text, /none repeats what the step's sentence says/);
+  assert.match(text, /The say beats around the show beats carry only what the steps' sentences leave out, such as what a step means for them: none leads into a step or repeats what its sentence says\./);
+  assert.ok(text.includes(`${VOICE} The show beats and any say beat you reword are said this way too.`), "the sentences of the visuals keep the voice of the show");
   assert.match(text, /within 12,000 characters/);
   assert.match(text, /Show the state the algorithm keeps, not the components that run it\./);
   assert.match(text, /An algorithm may use up to sixteen nodes and up to twenty steps/);

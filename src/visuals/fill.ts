@@ -1,6 +1,7 @@
 import type { FigureHint } from "../figures/figure-index.js";
 import { requestsOf } from "../figures/request.js";
 import { figureRequestRule } from "../figures/rule.js";
+import { VOICE } from "../pipeline/instruction.js";
 import { languageRule, wrongLanguage } from "../pipeline/language.js";
 import { MAX_NARRATION_CHARACTERS } from "../pipeline/narration.js";
 import { CHAT_PHASES, type Beat, type ChatPhase, type Point, type PointScene, type Presentation, type SceneVisual, type ShowAnswer, type Turn, type VisualEntry } from "../presentation.js";
@@ -181,7 +182,7 @@ Answer with "points" as an empty list and one entry in "visuals" for each of the
 - "data": every field of the scene except "template" and "steps", as the schema and the example show, such as "title", "nodes" and "edges".
 - "steps": what changes, one step at a time. A step is a state: the picture at a step must make sense to someone who jumps straight to it.
 - "illustrative": true when the picture needs example data that the thread, the code and the commits do not have, such as a small made-up graph to show how a walk works; false otherwise. RECAPP then puts a visible "example" chip on the picture, and the narration must not present such a picture as measured.
-- "beats": all of the point's beats again, in order, with a "show" beat where each step plays. A show beat has kind "show", "step" the number of the step counted from 0, "text", and empty strings in the other fields. Its "text" is said aloud while the step plays and is its caption: one short sentence, in the voice of the one who built it, saying what happens in the step: what goes from where to where and why, or what changes and what it means, such as "The form posts the drop-off to my server, which takes one at a time". It starts with the step, so say it as the picture moves, not after. Keep it under fifteen words: the picture holds its last state until the sentence is said. Never leave a step in which something moves or changes without its sentence. Show every step once, in order. The say beats around the show beats carry the rest of the narration: one before a show beat can lead into it, one after it can say what it means, but none repeats what the step's sentence says. Keep the do beats exactly as they are and keep the say beats, rewording one only where it has to match the picture or to leave out what a step's sentence now says. Set "step" to 0 on say and do beats.
+- "beats": all of the point's beats again, in order, with a "show" beat where each step plays. A show beat has kind "show", "step" the number of the step counted from 0, "text", and empty strings in the other fields. Its "text" is said aloud while the step plays and is its caption: one short sentence, in the voice of the one who built it, saying what happens in the step: what goes from where to where and why, or what changes and what it means, such as "The form posts the drop-off to my server, which takes one at a time". It starts with the step, so say it as the picture moves, not after. Keep it under twelve words: the picture holds its last state until the sentence is said. Never leave a step in which something moves or changes without its sentence. Show every step once, in order. The say beats around the show beats carry only what the steps' sentences leave out, such as what a step means for them: none leads into a step or repeats what its sentence says. Keep the do beats exactly as they are and keep the say beats, rewording one only where it has to match the picture or to leave out what a step's sentence now says. Set "step" to 0 on say and do beats.
 
 What makes a good visual:
 - It shows the real thing this work built or changed. Name the parts as they are in the code, such as the route, the function and the file where data is kept, and give "ref" with the file for the parts you can point to. Mark what this work added or changed with "change".
@@ -209,6 +210,8 @@ Algorithms and math get pictures of the algorithm and the math themselves, not b
 - Math is a derivation revealed term by term: the formula first, then each value substituted at the sentence that says it, then the result, with units. A conversion between two scales, such as seconds and blocks, is two aligned scales.
 - A counterfactual, such as "without that rule thousands of pools would drop to zero", is drawn as a faded or dashed version of the bad outcome next to the real one, and removed at the next step.
 - Drill-down follows the narration: when it moves from the whole to one part, open that part; when it comes back, close it.
+
+${VOICE} The show beats and any say beat you reword are said this way too.
 
 ${languageRule(language)} The labels, titles and notes in the pictures are prose too.
 
