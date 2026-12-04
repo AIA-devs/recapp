@@ -59,6 +59,12 @@ before(async () => {
           res.end();
         }
       }, 120);
+    } else if (pathname === "/action" && req.method === "POST") {
+      const asked = req.headers["x-forwarded-host"] ?? req.headers.host;
+      const from = req.headers.origin && URL.canParse(req.headers.origin) ? new URL(req.headers.origin).host : null;
+      req.resume();
+      if (from !== asked) res.writeHead(500, { "content-type": "text/plain" }).end(`Invalid Server Actions request: ${from} is not ${asked}`);
+      else res.writeHead(303, { location: `${req.headers["x-forwarded-proto"] ?? "http"}://${asked}/portal` }).end();
     } else if (pathname === "/echo" && req.method === "POST") {
       const chunks: Buffer[] = [];
       req.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -141,6 +147,23 @@ test("the product sees its own address and never RECAPP's cookie", async () => {
   assert.equal(seen.origin, `http://127.0.0.1:${productPort}`);
   assert.equal(seen.referer, `http://127.0.0.1:${productPort}/form?x=1`);
   assert.equal(answer.headers.get("set-cookie"), "session=1; Path=/; SameSite=Lax");
+});
+
+test("a request the tailnet forwarded reaches the product as one made to its own address, so its check of the origin passes and its redirects stay inside", async () => {
+  const served = new Access({ key: KEY, listenHost: "127.0.0.1", port: RECAPP_PORT, publicUrl: "https://claude-box.example.ts.net:4821" });
+  const live = await embedProxies({ gate: served, host: "127.0.0.1", port: RECAPP_PORT, holdMs: 200 })(`http://127.0.0.1:${productPort}/`, () => {});
+  try {
+    const page = "claude-box.example.ts.net:4850";
+    const tailnet = { ...remote, cookie: viewerCookie, host: page, origin: `https://${page}`, "x-forwarded-host": page, "x-forwarded-proto": "https", "x-forwarded-port": "4850", forwarded: `for=100.64.0.7;host=${page};proto=https`, "content-type": "text/plain;charset=UTF-8", "next-action": "7f3a" };
+    const answer = await ask("/action", tailnet, "[]", live.port);
+    assert.equal(answer.status, 303, answer.body);
+    assert.equal(answer.headers.location, "/portal");
+    const seen = JSON.parse((await ask("/headers", tailnet, undefined, live.port)).body) as Record<string, string>;
+    for (const name of ["forwarded", "x-forwarded-host", "x-forwarded-proto", "x-forwarded-port"]) assert.equal(seen[name], undefined, name);
+    assert.equal(seen["x-forwarded-for"], "100.64.0.7");
+  } finally {
+    await live.close();
+  }
 });
 
 test("the cookies of a kept sign-in go to the product with every request, and the viewer's own cookies win", async () => {
