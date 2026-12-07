@@ -126,7 +126,56 @@ export interface Merged {
 export type RecapScope =
   | { kind: "changes"; from: string; requests: string[]; language?: string | null }
   | { kind: "focus"; text: string; links?: PullRequestLink[]; prs: PullRequest[]; run: string | null }
-  | { kind: "items"; kept: string[]; left: string[]; since: boolean };
+  | { kind: "items"; kept: string[]; left: string[]; since: boolean }
+  | DiveScope;
+
+/** Where in its parent a recap of one part was asked for: the moment, the point and the element of its picture, when one was selected. */
+export interface DiveAnchor {
+  time: number;
+  pointIndex: number | null;
+  pointTitle: string | null;
+  element: { id: string; type: string; label: string } | null;
+  screen?: { path: string | null; live: boolean };
+}
+
+/** A recap of one part of another recap, asked for while watching it: what to explain, in their words, and where they asked. */
+export interface DiveScope {
+  kind: "dive";
+  parent: string;
+  text: string;
+  anchor: DiveAnchor;
+  language?: string | null;
+  parentTitle?: string | null;
+  /** The parent's copy of the thread, which the brief forks: it knows the show and what was said about it. */
+  copyFrom?: string | null;
+  /** How the parent starts the product: the only way a recap of a part may start it, never a command of its own brief. */
+  run?: Brief["run"] | null;
+  /** The parent's pull requests, so the copy keeps the tools that read their code. */
+  prs?: PullRequest[];
+}
+
+export const NO_RUN: Brief["run"] = { kind: "none", install: "", start: "", url: "", portEnv: "", reset: "", notes: "" };
+
+export function diveOf(scope: RecapScope | null | undefined): DiveScope | null {
+  return scope?.kind === "dive" ? scope : null;
+}
+
+/** What they asked a recap of a part to explain, or, when they wrote nothing, what pressing the button means. */
+export function diveAsked(scope: Pick<DiveScope, "text" | "anchor">): string {
+  if (scope.text !== "") return scope.text;
+  if (scope.anchor.element) return `How ${scope.anchor.element.label} works, in detail`;
+  if (scope.anchor.screen?.path) return `How the screen at ${scope.anchor.screen.path} works, in detail`;
+  if (scope.anchor.screen?.live) return "How this screen works, in detail";
+  if (scope.anchor.pointTitle) return `${scope.anchor.pointTitle}, in detail`;
+  return "This part, in detail";
+}
+
+export function sameDiveAnchor(a: DiveAnchor | null, b: DiveAnchor | null): boolean {
+  return (a?.pointIndex ?? null) === (b?.pointIndex ?? null) &&
+    (a?.element?.id ?? null) === (b?.element?.id ?? null) &&
+    (a?.screen?.path ?? null) === (b?.screen?.path ?? null) &&
+    (a?.screen?.live ?? false) === (b?.screen?.live ?? false);
+}
 
 export interface EarlierRecap {
   id: string;
@@ -192,6 +241,7 @@ function capital(text: string): string {
 }
 
 export function scopeLabel(scope: RecapScope | null | undefined): string | null {
+  if (scope?.kind === "dive") return `Part: ${diveAsked(scope)}`;
   if (scope?.kind === "items") {
     const count = `${scope.kept.length} of ${scope.kept.length + scope.left.length} items`;
     return scope.since ? `Since the last recap: ${count}` : `Chosen: ${count}`;
@@ -271,6 +321,11 @@ export interface RecapSummary {
   status: RecapStatus;
   durationMs: number | null;
   stage: { name: string; index: number; total: number } | null;
+  /** The recap this one goes deeper into, and where in it; null for a recap of a thread. */
+  parent: string | null;
+  anchor: DiveAnchor | null;
+  /** What a recap of one part was asked to explain, in their words. */
+  asked: string | null;
 }
 
 const text = { type: "string" } as const;

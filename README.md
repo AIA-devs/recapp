@@ -24,6 +24,7 @@ Type `/recapp` in Claude Code or `$recapp` in Codex. A voice walks you through w
 - **Just talk.** Start speaking and the show pauses. The answer is spoken back, and then the show picks up from the sentence you interrupted. You can type too.
 - **Answers from someone who was there.** Questions go to a copy of your thread that holds the whole conversation. It can read the code and try things on the live page while you watch.
 - **Take the wheel.** Click the screen and it's your app, live, in the state the show was in. "Back to the show" when you're done.
+- **Go deeper into one part.** Select an object in a diagram and press “Recap this,” or ask for a recap by voice. The Recaps tab shows the tree of visual explanations, including live demos where the product can show the part in action.
 - **Say what should change.** "Make that button bigger" is written down with the moment and a picture of the page. Nothing is changed until you review the list and send it. Then each change goes to the coding agent on your machine that has the context for it, or to a new one, and you can recap just those changes.
 
 ## Install

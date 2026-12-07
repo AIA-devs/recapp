@@ -38,6 +38,7 @@ export const app: Stage = {
     if (!run || run.url === "") throw new Error("The recap does not say where the product runs, so the browser steps cannot be shown");
     const pr = runPullRequest(recap.scope);
     const kept = recap.workdir !== undefined && recap.workdir !== null && existsSync(recap.workdir);
+    if (recap.scope?.kind === "dive" && recap.workdir && !kept) throw new Error("The code folder used by the parent recap is gone");
     if (pr && !recap.merge && kept) {
       await context.note(`This recap was made before RECAPP merged pull requests, so the product starts from the folder it used then: ${recap.workdir}`);
     } else if (pr && !(recap.merge?.url === pr.url && kept)) {

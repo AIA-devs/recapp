@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { figureRequestsDir } from "../config.js";
+import { DIVE_ITEMS, DIVE_OPENING, DIVE_SIZE, DIVE_TELL, diveShow } from "../dive/prompt.js";
 import { PICTURES_FOLDER } from "../landing/static/paths.js";
 import { pictureRoots, takePictures, type TakenPictures } from "../pictures.js";
 import { recordFigureRequests } from "../figures/collect.js";
@@ -167,6 +168,7 @@ export function scopeShow(scope: RecapScope | null | undefined): string {
   if (!scope) return "";
   if (scope.kind === "changes") return CHANGES_SHOW;
   if (scope.kind === "items") return itemsShow(scope);
+  if (scope.kind === "dive") return diveShow(scope);
   return focusShow(scope);
 }
 
@@ -205,7 +207,11 @@ export function prompt(language: string | null, run: Run | null | undefined, sco
     mode === "diagrams"
       ? "RECAPP will play it to the person like a video with your voice over it: you talk, and diagrams change on screen in front of them."
       : "RECAPP will play it to the person like a video with your voice over it: you talk, a real browser does what you say, and the screen changes in front of them.";
-  const opening = mode === "browser" ? "Open with where things stand, with the product already on screen: what works and what does not, in a sentence or two." : "Open with where things stand: what works and what does not, in a sentence or two.";
+  const dive = scope?.kind === "dive";
+  const recapOpening = mode === "browser"
+    ? "Open with where things stand, with the product already on screen: what works and what does not, in a sentence or two."
+    : "Open with where things stand: what works and what does not, in a sentence or two.";
+  const opening = dive ? DIVE_OPENING : recapOpening;
   return `Now prepare the show. ${intro} They can stop you at any point to ask a question.${narrowed ? `\n\n${narrowed}` : ""}
 
 Split it into points, the places worth stopping at, as few as the work needs. Each point is a list of beats in the order they happen:
@@ -218,10 +224,10 @@ Set "step" to 0 on every beat and leave "visuals" as an empty list: both are for
 
 How to tell it:
 - ${VOICE}
-${explaining ? EXPLAINING_TELL : BUILT_TELL}
+${dive ? DIVE_TELL : explaining ? EXPLAINING_TELL : BUILT_TELL}
 - ${opening}
-${explaining ? EXPLAINING_ITEMS : BUILT_ITEMS}
-- ${sizeRule(length)}${length === "short" ? "" : " A part of the story split into one point per mechanism may take the show up to ten points."}
+${dive ? DIVE_ITEMS : explaining ? EXPLAINING_ITEMS : BUILT_ITEMS}
+- ${dive ? DIVE_SIZE : sizeRule(length)}${dive || length === "short" ? "" : " A part of the story split into one point per mechanism may take the show up to ten points."}
 - ${DEPTH.replace(/\n/g, "\n  ")}
 - Everything in say and do beats is spoken, at most ${MAX_NARRATION_CHARACTERS.toLocaleString("en-US")} characters for the whole show; what goes beyond that plays without voice.
 

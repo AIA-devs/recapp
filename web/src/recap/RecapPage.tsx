@@ -14,6 +14,9 @@ import { Player } from "../player/Player";
 import { ReturnProvider } from "../player/ReturnToShow";
 import { isPlayable, showKey, ShowProvider, type PlayableRecap } from "../player/ShowProvider";
 import { useReplacedRecap } from "../player/voiceSwitch";
+import { RecapsProvider } from "../recaps/RecapsProvider";
+import { RecapsTab, RecapsTabLabel } from "../recaps/RecapsTab";
+import { STATIC_BASE } from "../static/mode";
 import { Logo } from "../Icon";
 import { Crumbs } from "../player/Chrome";
 import { embedMode } from "../player/embed";
@@ -63,6 +66,7 @@ function RecapLayout({ recap, status, playable, embed }: { recap: RecapView; sta
           tabs={[
             { id: "ask", label: "Ask", content: <AskTab /> },
             { id: "changes", label: <ChangesTabLabel />, content: <ChangesTab /> },
+            ...(STATIC_BASE === null ? [{ id: "recaps", label: <RecapsTabLabel />, content: <RecapsTab /> }] : []),
           ]}
         />
       </div>
@@ -115,11 +119,13 @@ export function RecapPage({ id }: { id: string }) {
       <ReturnProvider recapId={recap.id} live={hasLivePage(playable?.recap ?? null)}>
         <LiveProvider recap={playable?.recap ?? null}>
           <ConversationProvider recap={recap}>
-            <ChangesProvider recap={recap}>
-              <VoiceProvider recap={recap} deferMic={embed}>
-                <RecapLayout recap={recap} status={status} playable={playable !== null} embed={embed} />
-              </VoiceProvider>
-            </ChangesProvider>
+            <RecapsProvider recap={recap}>
+              <ChangesProvider recap={recap}>
+                <VoiceProvider recap={recap} deferMic={embed}>
+                  <RecapLayout recap={recap} status={status} playable={playable !== null} embed={embed} />
+                </VoiceProvider>
+              </ChangesProvider>
+            </RecapsProvider>
           </ConversationProvider>
         </LiveProvider>
       </ReturnProvider>

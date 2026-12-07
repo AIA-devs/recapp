@@ -10,17 +10,19 @@ import { cachedSpeech } from "./voice/cache.js";
 import { CONTENT_TYPES, RECORDING_PATH, refersTo } from "./voice/route.js";
 import { choiceRoutes } from "./voice/choice-route.js";
 import { voiceRoutes } from "./voice/routes.js";
-import { changeRoutes } from "./changes/index.js";
+import { changeRoutes, REMOTE_VARIABLE } from "./changes/index.js";
 import type { SessionRef } from "./agents/types.js";
 import { appendLog, LOG_FILE, logLines } from "./debug/narration-log.js";
 import { daemonHost, daemonPort, embedOrigins, pageFramers, publicBaseUrl, recappHome, resolvePublicUrl, VERSION } from "./config.js";
-import { closeAllLive, registerLiveRoutes, sleepLive } from "./live/index.js";
+import { closeAllLive, findLivePage, registerLiveRoutes, sleepLive } from "./live/index.js";
 import { ChoiceRefused, choose, earlierRecap, viewed } from "./pipeline/choice.js";
 import { RECORDING_STAGES, runPipeline, stages, startOver } from "./pipeline/index.js";
 import { LINKS_STAGE } from "./pipeline/links.js";
 import { CACHE_DAYS, PR_CACHE_DIR, pruneCache } from "./forge/tools.js";
 import { narrationRoutes } from "./pipeline/narration-route.js";
-import { RECAP_LENGTHS, recapLength, scopeLinks, type Recap, type RecapLength, type RecapOptions, type RecapScope, type RecapStatus, type RecapSummary, type RecapView } from "./recap.js";
+import { DiveStarter, type Inherited } from "./dive/start.js";
+import { diveRoutes } from "./dive/routes.js";
+import { diveAsked, diveOf, RECAP_LENGTHS, recapLength, scopeLinks, type Recap, type RecapLength, type RecapOptions, type RecapScope, type RecapStatus, type RecapSummary, type RecapView } from "./recap.js";
 import { focusScopeFrom, scopeLabel } from "./pr.js";
 import { closeAllRecorders } from "./recorder.js";
 import { RecapStore } from "./store.js";
@@ -154,6 +156,7 @@ export function overallStatus(recap: Recap, running: boolean): RecapStatus {
 function summary(recap: Recap, running: boolean): RecapSummary {
   const index = recap.stages.findIndex((stage) => stage.status === "running");
   const stage = recap.stages[index];
+  const dive = diveOf(recap.scope);
   return {
     id: recap.id,
     createdAt: recap.createdAt,
@@ -164,6 +167,9 @@ function summary(recap: Recap, running: boolean): RecapSummary {
     status: overallStatus(recap, running),
     durationMs: recap.timeline?.duration ?? null,
     stage: stage ? { name: stage.name, index: index + 1, total: recap.stages.length } : null,
+    parent: dive?.parent ?? null,
+    anchor: dive?.anchor ?? null,
+    asked: dive ? diveAsked(dive) : null,
   };
 }
 
@@ -193,10 +199,10 @@ export async function serve(): Promise<void> {
   const build = buildId();
   await store.load();
   const access = await Access.open(recappHome(), host, port, publicUrl);
-  const ask = askRoutes({ store, host, port });
+  const ask = askRoutes({ store, host, port, local: (req) => access.local(req) });
   const voice = voiceRoutes({ store });
 
-  async function begin(session: SessionRef, options: RecapOptions, scope: RecapScope | null = null): Promise<Recap> {
+  async function begin(session: SessionRef, options: RecapOptions, scope: RecapScope | null = null, inherited: Inherited | null = null): Promise<Recap> {
     const adapter = adapterFor(session.agent);
     if (!adapter) throw new HttpError(400, "Unknown agent");
     const recap = store.create(
@@ -206,17 +212,41 @@ export async function serve(): Promise<void> {
     );
     if (scope) recap.scope = scope;
     else recap.earlier = earlierRecap(store.list(), recap);
-    await store.save(recap);
+    if (inherited?.workdir) recap.workdir = inherited.workdir;
+    if (inherited?.merge) recap.merge = inherited.merge;
     preparing.add(recap.id);
+    try {
+      await store.save(recap);
+    } catch (error) {
+      preparing.delete(recap.id);
+      store.forget(recap.id);
+      throw error;
+    }
     const controller = new AbortController();
     pipelines.add(controller);
-    void runPipeline(recap, adapter, store.dirFor(recap.id), (updated) => store.save(updated), controller.signal).finally(() => {
-      pipelines.delete(controller);
-      preparing.delete(recap.id);
-    });
+    void runPipeline(recap, adapter, store.dirFor(recap.id), (updated) => store.save(updated), controller.signal, null, stages, ask.service.readCopy.bind(ask.service))
+      .catch((error: unknown) => console.error(`Could not prepare recap ${recap.id}:`, error))
+      .finally(() => {
+        pipelines.delete(controller);
+        preparing.delete(recap.id);
+      });
     return recap;
   }
 
+  const starter = new DiveStarter({
+    recaps: store,
+    startRecap: begin,
+    preparing: (id) => preparing.has(id),
+    async liveUrl(id) {
+      const page = findLivePage(id);
+      if (page?.status().state !== "ready") return null;
+      return page.look().then(({ url }) => url, () => null);
+    },
+    publish: (id, event) => ask.service.hub.publish(id, event),
+    remote: () => process.env[REMOTE_VARIABLE] === "1",
+  });
+  const dives = diveRoutes({ store, starter, link: (id) => access.link(`${baseUrl}/r/${id}`), local: (req) => access.local(req) });
+  ask.service.dives(starter);
   const changes = changeRoutes({ store, ask, access, baseUrl, port, startRecap: begin, preparing: (id: string) => preparing.has(id) });
   const narrations = narrationRoutes({ store, preparing: (id: string) => preparing.has(id) });
   const voiceChoice = choiceRoutes();
@@ -344,6 +374,7 @@ export async function serve(): Promise<void> {
 
     if (await voice(req, res)) return;
     if (await ask(req, res)) return;
+    if (await dives(req, res)) return;
     if (await changes(req, res)) return;
     if (await narrations(req, res)) return;
     if (await voiceChoice(req, res)) return;

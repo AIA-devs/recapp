@@ -183,7 +183,7 @@ test("a new spoken question stops the speech of the one being answered", async (
 test("an answer that fails stops its speech", async () => {
   const { service, events } = await setup(async (options) => {
     options.onText("This much was said before it broke. And then");
-    await pause(40);
+    await until(() => events.some((event) => event.event === "speech"));
     throw new Error("The copy stopped");
   });
   await service.ask("abcd1234", "Why?", at, { spoken: true });

@@ -16,7 +16,7 @@ function tools(onRecordChange?: (args: Record<string, unknown>) => Promise<{ tex
 test("record_change sits next to the four answer tools and is allowed without asking", () => {
   assert.deepEqual(
     TOOLS.map((tool) => tool.name),
-    ["look_at_page", "act_on_page", "point_at_moment", "point_at_visual", "continue_show", RECORD_CHANGE, EDIT_CHANGE, REMOVE_CHANGE],
+    ["look_at_page", "act_on_page", "point_at_moment", "point_at_visual", "continue_show", "start_recap", RECORD_CHANGE, EDIT_CHANGE, REMOVE_CHANGE],
   );
   assert.ok(allowedToolNames().includes("mcp__recapp__record_change"));
   assert.deepEqual((RECORD_CHANGE_TOOL.inputSchema as { required: string[] }).required, ["request", "understood"]);

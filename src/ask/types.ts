@@ -38,6 +38,8 @@ export interface Question {
   speech?: SpokenPart[];
   goOn?: boolean;
   who?: string;
+  /** Asked on the machine RECAPP runs on, so what only a local viewer may do can be done for it. */
+  fromHere?: true;
 }
 
 export interface AnswerDelta {

@@ -35,7 +35,8 @@ function readable(pr: PullRequestRef): boolean {
 
 /** What the copy gets on top of its own tools in this recap: RECAPP's read-only pull request tools, and the folder of the merged pull request. */
 export function copyAccess(recap: Pick<Recap, "scope" | "merge">, cli: string = CLI): CopyAccess | null {
-  const prs = recap.scope?.kind === "focus" ? recap.scope.prs.filter(readable) : [];
+  const scope = recap.scope;
+  const prs = (scope?.kind === "focus" ? scope.prs : scope?.kind === "dive" ? (scope.prs ?? []) : []).filter(readable);
   const merged = recap.merge?.top ?? null;
   if (prs.length === 0 && merged === null) return null;
   return {

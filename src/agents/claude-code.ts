@@ -484,7 +484,7 @@ async function askOnce(session: SessionRef, prompt: string, schema: object, opti
   if (result.is_error) throw new Error(`Claude Code reported an error: ${String(result.result ?? "").slice(0, 600)}`);
   const data = structuredData(result);
   if (data === undefined) throw new Error("Claude Code answered without the structured recap");
-  const copyId = result.session_id ?? options.copyId;
+  const copyId = result.session_id ?? (options.fork ? undefined : options.copyId);
   if (!copyId) throw new Error("Claude Code did not say which session the copy is");
   return { data, copyId, durationMs };
 }

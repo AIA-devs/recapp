@@ -1,8 +1,10 @@
 import { fromPerson } from "../agents/automatic.js";
 import type { UserRequest } from "../agents/types.js";
-import { BRIEF_SCHEMA, type Brief, type Merged, type RecapScope } from "../recap.js";
+import { DIVE_COVERAGE, diveBriefPart } from "../dive/prompt.js";
+import { askedText, partName } from "../dive/scope.js";
+import { BRIEF_SCHEMA, diveOf, NO_RUN, type Brief, type DiveScope, type Merged, type RecapScope } from "../recap.js";
 import { firstAfter } from "./choice.js";
-import type { Stage } from "./index.js";
+import type { Stage, StageContext } from "./index.js";
 import { DEPTH, fenced, focusPart, linkedNoun } from "./instruction.js";
 import { askedLanguage, languageNote, languageRule, rewritePrompt, threadLanguage, wrongLanguage } from "./language.js";
 
@@ -123,6 +125,54 @@ export function readingNote(focus: Focus | null, turns: number, language: string
   return `The thread has nothing in it but /recapp, so the recap is made from ${what}, ${language}. A large change takes ten minutes or more.`;
 }
 
+/** The brief's prompt for a recap of one part of a recap. */
+export function divePrompt(scope: DiveScope, language: string | null): string {
+  return `${diveBriefPart(scope)}
+
+Their request is number 1.
+
+${fieldsPart("from the code of that part or, for proposed work, from the design discussed in this thread", DIVE_COVERAGE)}
+
+${languageRule(language)} Be exact about what you could not check: a recap that hides it is useless to them. You can read files in the project to confirm details. Do not change anything.`;
+}
+
+/** The product is started as the parent starts it, or not at all: never with a command the brief of a part wrote, whose request a viewer typed. */
+export function diveRun(written: Brief["run"], dive: DiveScope): Brief["run"] {
+  if (written.kind === "none" || !dive.run || dive.run.kind === "none") return NO_RUN;
+  return dive.run;
+}
+
+async function diveBrief(context: StageContext, dive: DiveScope): Promise<void> {
+  const { recap, adapter } = context;
+  const request: UserRequest = { index: 1, text: askedText(dive), timestamp: null };
+  recap.language = askedLanguage(recap) ?? dive.language ?? threadLanguage([request.text]) ?? null;
+  const language = recap.language;
+  await context.note(`Gathering context for ${partName(dive.anchor)}, ${languageNote(recap)}`);
+  const model = recap.options.model ?? undefined;
+  const write = async (copyId: string | null) => {
+    const source = copyId && copyId !== recap.session.sessionId ? copyId : null;
+    if (!source) await waitForThread(context);
+    dive.copyFrom = source;
+    const fork = source ? { copyId: source, fork: true } : {};
+    const answer = await adapter.ask<Brief>(recap.session, divePrompt(dive, language), BRIEF_SCHEMA, { ...fork, model, signal: context.signal });
+    if (answer.copyId === (source ?? recap.session.sessionId)) throw new Error("The agent did not start a separate copy for this recap");
+    return answer;
+  };
+  let answer = context.readCopy ? await context.readCopy(dive.parent, write) : await write(dive.copyFrom ?? null);
+  let took = answer.durationMs;
+  const wrote = wrongLanguage(language, briefProse(answer.data));
+  if (language && wrote) {
+    await context.note(`The copy wrote the brief in ${wrote}, so it is asked to write it again in ${language}`);
+    answer = await adapter.ask<Brief>(recap.session, rewritePrompt(language, wrote), BRIEF_SCHEMA, { copyId: answer.copyId, model, signal: context.signal });
+    took += answer.durationMs;
+  }
+  recap.requests = [request];
+  recap.fromInstruction = false;
+  recap.brief = { ...answer.data, run: diveRun(answer.data.run, dive) };
+  recap.copyId = answer.copyId;
+  await context.note(`Read in ${Math.round(took / 1000)} s: ${plural(answer.data.items.length, "piece", "pieces")} of ${partName(dive.anchor)}; ${languageNote(recap)}`);
+}
+
 function fieldsPart(source: string, work: string = WORK_FIELDS): string {
   return `Fill in the recap ${source}:
 
@@ -180,15 +230,21 @@ function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
+async function waitForThread(context: StageContext): Promise<void> {
+  await context.note("Waiting for the thread to finish its turn");
+  const idle = await context.adapter.waitUntilIdle(context.recap.session, IDLE_TIMEOUT_MS);
+  if (!idle) throw new Error("The thread is still working. Start RECAPP again when it has finished.");
+}
+
 export const brief: Stage = {
   name: "brief",
   after: ["links"],
 
   async run(context) {
     const { recap, adapter } = context;
-    await context.note("Waiting for the thread to finish its turn");
-    const idle = await adapter.waitUntilIdle(recap.session, IDLE_TIMEOUT_MS);
-    if (!idle) throw new Error("The thread is still working. Start RECAPP again when it has finished.");
+    const dive = diveOf(recap.scope);
+    if (dive) return diveBrief(context, dive);
+    await waitForThread(context);
 
     const scope = recap.scope ?? null;
     const changes = scope?.kind === "changes" ? scope : null;

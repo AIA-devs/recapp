@@ -4,6 +4,7 @@ import type { ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { AgentAdapter, ToolServer } from "../agents/types.js";
 import type { CurrentChange } from "../changes/current.js";
+import type { DiveStarter } from "../dive/start.js";
 import { withCopyAccess } from "../forge/copy.js";
 import type { Recap } from "../recap.js";
 import { activityOf } from "./activity.js";
@@ -56,6 +57,7 @@ export interface AskServiceOptions {
 
 export interface AskOptions {
   spoken?: boolean;
+  fromHere?: boolean;
 }
 
 export class TooMany extends Error {}
@@ -111,6 +113,7 @@ export class AskService {
   private readonly active = new Map<string, Active>();
   private readonly silenced = new Set<string>();
   private extension: AskExtension | null = null;
+  private diveStarter: DiveStarter | null = null;
   private readonly toldChanges = new Map<string, string>();
 
   constructor(private readonly options: AskServiceOptions) {
@@ -119,6 +122,22 @@ export class AskService {
 
   extend(extension: AskExtension): void {
     this.extension = extension;
+  }
+
+  dives(starter: DiveStarter): void {
+    this.diveStarter = starter;
+  }
+
+  private async startDive(recapId: string, question: Question, what: string, originatingQuestion: Question | null): Promise<ToolResult> {
+    if (!this.diveStarter) return { text: "A recap of a part cannot be started here.", isError: true };
+    if (question.status !== "answering") return { text: "The question is no longer being answered, so no recap was started.", isError: true };
+    try {
+      const { recap, created, asked } = await this.diveStarter.start(recapId, what, originatingQuestion?.at ?? question.at, question.id, question.fromHere === true);
+      if (!created) return { text: `A recap of that part, "${asked}", was already asked for (${recap.id}): it is in their Recaps tab under this recap, where they can open it. Tell them so in one short sentence.`, isError: false };
+      return { text: `The recap of "${asked}" is being prepared now (${recap.id}). It appears in their Recaps tab under this recap and can be opened there once its first point is ready. Tell them so in one short sentence, and do not explain the part yourself now.`, isError: false };
+    } catch (error) {
+      return { text: `No recap was started: ${message(error)}`, isError: true };
+    }
   }
 
   async withCopy(recapId: string, job: (copyId: string | null) => Promise<string | null>): Promise<void> {
@@ -142,6 +161,20 @@ export class AskService {
       }
     });
     if (failure !== null) throw failure;
+  }
+
+  /** Read the current copy while no answer or other queued job is writing to it. */
+  readCopy<T>(recapId: string, read: (copyId: string | null) => Promise<T>): Promise<T> {
+    return new Promise((resolve, reject) => {
+      void this.withCopy(recapId, async (copyId) => {
+        try {
+          resolve(await read(copyId));
+        } catch (error) {
+          reject(error);
+        }
+        return null;
+      }).catch(reject);
+    });
   }
 
   book(recapId: string): Promise<QuestionBook> {
@@ -173,6 +206,7 @@ export class AskService {
       throw new TooMany(`${book.waiting().length} questions are already waiting. Ask again when one of them is answered.`);
     }
     const question = book.add(text, at);
+    if (options.fromHere) question.fromHere = true;
     if (options.spoken) {
       question.speech = [];
       this.stopSpeech(recapId);
@@ -346,6 +380,7 @@ export class AskService {
       const live = this.liveFor(recapId);
       const visuals = showVisuals(recap.presentation, await (this.options.describe ?? libraryDescribe)().catch(() => null));
       const extension = this.extension;
+      const diveAvailable = this.diveStarter?.canStart(question.fromHere === true) ?? false;
       const tools = new AnswerTools({
         live,
         at: question.at,
@@ -361,6 +396,10 @@ export class AskService {
         onGoOn: () => {
           if (question.status === "answering") question.goOn = true;
         },
+        onStartRecap: diveAvailable ? (what, fromQuestion) => {
+          const earlier = book.get(fromQuestion);
+          return this.startDive(recapId, question, what, earlier?.status === "done" ? earlier : null);
+        } : undefined,
         onRecordChange: extension ? (args) => extension.recordChange(recapId, question, live, args) : undefined,
         onEditChange: extension ? (args) => extension.editChange(recapId, question, args) : undefined,
         onRemoveChange: extension ? (args) => extension.removeChange(recapId, question, args) : undefined,
@@ -376,11 +415,11 @@ export class AskService {
       const outline = !book.session.outlined;
       let streamed = false;
       try {
-        const result = await adapter.stream(recap.session, questionPrompt(recap, question.text, question.at, live ? statusOf(live) : null, { outline, visuals, changes }), {
+        const result = await adapter.stream(recap.session, questionPrompt(recap, question.text, question.at, live ? statusOf(live) : null, { outline, visuals, changes, diveAvailable, questionId }), {
           copyId,
           model: recap.options.model ?? undefined,
           toolServers: { [TOOL_SERVER]: this.options.toolServer },
-          allowedTools: allowedToolNames(),
+          allowedTools: allowedToolNames(diveAvailable),
           env: { [ENDPOINT_VARIABLE]: this.options.toolEndpoint(recapId, questionId), [TOKEN_VARIABLE]: token },
           signal: abort.signal,
           timeoutMs: this.options.timeoutMs ?? ANSWER_TIMEOUT_MS,

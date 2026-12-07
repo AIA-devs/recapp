@@ -1,3 +1,4 @@
+import { diveScope } from "../dive/scope.js";
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -197,4 +198,9 @@ test("the copy gets the tools only for pull requests RECAPP read itself, and the
   assert.equal(copyAccess({ scope: { kind: "focus", text: "x", prs: [], run: null }, merge: null }), null);
   const older = { kind: "focus" as const, text: "x", prs: [{ url: "https://github.com/a/b/pull/1", owner: "a", repo: "b", number: 1, headSha: HEAD_SHA } as never], run: null };
   assert.equal(copyAccess({ scope: older, merge: null }), null);
+  const moment = { time: 0, pointIndex: 0, beatIndex: 0, snapshotId: null, url: null };
+  const parent = { id: "parent", scope, presentation: null, brief: null };
+  const dive = diveScope(parent, "What does this change?", moment);
+  const nested = diveScope({ ...parent, id: "child", scope: dive }, "Go into the details", moment);
+  assert.deepEqual(copyAccess({ scope: nested, merge: null })?.allowedTools, prToolNames());
 });
