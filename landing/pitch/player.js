@@ -110,10 +110,15 @@
     return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
   }
 
+  function pressable(target) {
+    if (!target || typeof target.closest !== "function") return false;
+    return target.closest("a[href], button") !== null;
+  }
+
   document.addEventListener("keydown", function (event) {
     if (!active || event.defaultPrevented) return;
     if (event.code !== "Space" && event.key !== " ") return;
-    if (event.altKey || event.ctrlKey || event.metaKey || typing(event.target)) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || typing(event.target) || pressable(event.target)) return;
     event.preventDefault();
     if (event.repeat) return;
     post("recapp:toggle");
@@ -137,7 +142,7 @@
 
   function holdDeckWhileLoading() {
     var holding = true;
-    var events = ["wheel", "touchstart", "pointerdown"];
+    var events = ["wheel", "touchstart", "pointerdown", "keydown"];
     function release() {
       if (!holding) return;
       holding = false;

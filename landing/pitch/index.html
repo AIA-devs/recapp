@@ -98,14 +98,14 @@
     <div class="cta-body">
       <h2 class="cta-title">One link instead of<br>a demo meeting.</h2>
       <p class="cta-description">Request access for your team.</p>
-      <form class="access" id="access" novalidate>
+      <form class="access" id="access" method="post" action="/api/access" novalidate>
         <div class="access-row">
           <label class="access-label" for="access-email">Work email</label>
-          <input class="access-input" id="access-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="you@company.com" required>
-          <input class="access-trap" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <input class="access-input" id="access-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="you@company.com" aria-describedby="access-status" required>
+          <input class="access-trap" name="check" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
           <button class="button access-submit" type="submit">Request access</button>
         </div>
-        <p class="access-status" role="status" aria-live="polite" hidden></p>
+        <p class="access-status" id="access-status" role="status" aria-live="polite" tabindex="-1"></p>
         <p class="access-note">We use your address only to reply about access. <a href="/privacy.html">Privacy</a></p>
       </form>
     </div>

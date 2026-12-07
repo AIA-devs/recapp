@@ -95,7 +95,7 @@
       else if (index + 1 < steps.length) go(index + 1);
       return true;
     }
-    if (name === "Enter" && pressable(event.target)) return false;
+    if ((name === "Enter" || name === " ") && pressable(event.target)) return false;
     if (event.repeat) return true;
     go(index + (forward ? 1 : -1));
     return true;

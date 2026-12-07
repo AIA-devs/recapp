@@ -4,14 +4,19 @@ import { jsonResponse, limitedBody } from "./http.js";
 
 export const MAX_ACCESS_BYTES = 4096;
 export const MAX_EMAIL_CHARS = 254;
-export const MAX_PAGE_CHARS = 200;
 export const ACCESS_TIMEOUT_MS = 8000;
+export const VISITOR_LIMIT = 5;
+export const TOTAL_LIMIT = 30;
+export const LIMIT_WINDOW_MS = 10 * 60 * 1000;
 export const TELEGRAM_API = "https://api.telegram.org";
 export const INVALID_EMAIL = "Check the email address.";
 export const NOT_SET_UP = "Access requests cannot be taken on this page right now.";
 export const NOT_DELIVERED = "The request did not go through. Try again in a minute.";
+export const TOO_MANY = "Too many requests. Try again later.";
 
-const EMAIL = /^[^\s@<>()",;:\\]+@[^\s@<>()",;:\\]+\.[^\s@<>()",;:\\.]{2,}$/;
+const EMAIL = /^[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
+const HOME_PAGE = /^\/(index\.html)?$/;
+const PITCH_PAGE = /^\/pitch(\/(index\.html)?)?$/;
 
 export interface AccessOptions {
   env?: NodeJS.ProcessEnv;
@@ -26,8 +31,34 @@ export function emailOf(raw: unknown): string | null {
 }
 
 export function pageOf(raw: unknown): string | null {
-  if (typeof raw !== "string" || !raw.startsWith("/") || /[\u0000-\u001f\u007f]/.test(raw)) return null;
-  return raw.slice(0, MAX_PAGE_CHARS);
+  if (typeof raw !== "string") return null;
+  if (HOME_PAGE.test(raw)) return "/";
+  if (PITCH_PAGE.test(raw)) return "/pitch/";
+  return null;
+}
+
+interface Taken {
+  visitors: Map<string, number[]>;
+  all: number[];
+}
+
+function visitorOf(given: Request): string {
+  return given.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || given.headers.get("x-real-ip")?.trim() || "unknown";
+}
+
+function take(taken: Taken, visitor: string, at: number): boolean {
+  const from = at - LIMIT_WINDOW_MS;
+  taken.all = taken.all.filter((time) => time > from);
+  for (const [key, times] of taken.visitors) {
+    const kept = times.filter((time) => time > from);
+    if (kept.length > 0) taken.visitors.set(key, kept);
+    else taken.visitors.delete(key);
+  }
+  const mine = taken.visitors.get(visitor) ?? [];
+  if (mine.length >= VISITOR_LIMIT || taken.all.length >= TOTAL_LIMIT) return false;
+  taken.visitors.set(visitor, [...mine, at]);
+  taken.all.push(at);
+  return true;
 }
 
 export function accessMessage(email: string, page: string | null, at: Date): string {
@@ -63,12 +94,12 @@ async function deliver(env: NodeJS.ProcessEnv, text: string): Promise<void> {
   }
 }
 
-async function request(given: Request, env: NodeJS.ProcessEnv, now: () => Date): Promise<Response> {
+async function request(given: Request, env: NodeJS.ProcessEnv, now: () => Date, taken: Taken): Promise<Response> {
   try {
     if (given.method !== "POST") throw new RequestError(405, "Use POST");
     if (!(given.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) throw new RequestError(415, "Send the request as JSON");
     const raw = await limitedBody(given, MAX_ACCESS_BYTES, "The request is too large");
-    let body: { email?: unknown; page?: unknown; website?: unknown };
+    let body: { email?: unknown; page?: unknown; check?: unknown };
     try {
       const parsed: unknown = JSON.parse(new TextDecoder().decode(raw));
       if (typeof parsed !== "object" || parsed === null) throw new Error("not an object");
@@ -78,8 +109,10 @@ async function request(given: Request, env: NodeJS.ProcessEnv, now: () => Date):
     }
     const email = emailOf(body.email);
     if (!email) throw new RequestError(400, INVALID_EMAIL);
-    if (typeof body.website === "string" && body.website.trim() !== "") return jsonResponse(200, { ok: true });
-    await deliver(env, accessMessage(email, pageOf(body.page), now()));
+    if (typeof body.check === "string" && body.check.trim() !== "") return jsonResponse(200, { ok: true });
+    const at = now();
+    if (!take(taken, visitorOf(given), at.getTime())) throw new RequestError(429, TOO_MANY);
+    await deliver(env, accessMessage(email, pageOf(body.page), at));
     return jsonResponse(200, { ok: true });
   } catch (error) {
     if (error instanceof RequestError) return jsonResponse(error.status, { error: error.message });
@@ -90,5 +123,6 @@ async function request(given: Request, env: NodeJS.ProcessEnv, now: () => Date):
 export function accessHandler(options: AccessOptions = {}): FunctionHandler {
   const env = options.env ?? process.env;
   const now = options.now ?? (() => new Date());
-  return { fetch: (given) => request(given, env, now) };
+  const taken: Taken = { visitors: new Map(), all: [] };
+  return { fetch: (given) => request(given, env, now, taken) };
 }

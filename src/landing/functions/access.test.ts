@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accessHandler, accessMessage, emailOf, INVALID_EMAIL, MAX_ACCESS_BYTES, MAX_PAGE_CHARS, NOT_DELIVERED, NOT_SET_UP, pageOf } from "./access.js";
+import { accessHandler, accessMessage, emailOf, INVALID_EMAIL, LIMIT_WINDOW_MS, MAX_ACCESS_BYTES, NOT_DELIVERED, NOT_SET_UP, pageOf, TOO_MANY, TOTAL_LIMIT, VISITOR_LIMIT } from "./access.js";
 import { fakeServer, type FakeServer } from "./testing.js";
 
 const AT = new Date("2026-12-08T10:15:42.000Z");
@@ -12,9 +12,9 @@ function telegram(status = 200): Promise<FakeServer> {
   });
 }
 
-function handler(server: FakeServer | null, extra: Record<string, string> = {}) {
+function handler(server: FakeServer | null, extra: Record<string, string> = {}, now: () => Date = () => AT) {
   const env: NodeJS.ProcessEnv = { TELEGRAM_BOT_TOKEN: "123:abc", TELEGRAM_CHAT_ID: "-100200", ...(server ? { TELEGRAM_BASE_URL: `${server.url}/` } : {}), ...extra };
-  return accessHandler({ env, now: () => AT });
+  return accessHandler({ env, now });
 }
 
 function post(body: unknown, headers: Record<string, string> = {}): Request {
@@ -24,7 +24,7 @@ function post(body: unknown, headers: Record<string, string> = {}): Request {
 test("an access request is sent to the Telegram chat as plain text", async () => {
   const server = await telegram();
   try {
-    const response = await handler(server).fetch(post({ email: "  maya@hollowoak.co ", page: "/pitch/" }));
+    const response = await handler(server).fetch(post({ email: "  maya@hollowoak.co ", page: "/pitch/index.html" }));
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { ok: true });
     assert.equal(response.headers.get("cache-control"), "no-store");
@@ -45,7 +45,7 @@ test("an access request is sent to the Telegram chat as plain text", async () =>
 test("an address that is not an email is refused and nothing is sent", async () => {
   const server = await telegram();
   try {
-    for (const email of ["", "maya", "maya@", "maya@hollowoak", "maya @hollowoak.co", "maya@hollowoak.c", "a@b.co\nBcc: x@y.zz", `${"a".repeat(250)}@b.co`, 12, null]) {
+    for (const email of ["", "maya", "maya@", "maya@hollowoak", "maya @hollowoak.co", "maya@hollowoak.c", "a@b.co\nBcc: x@y.zz", "admin\u202emoc.elgoog@x.co", "see/phish.example@x.co", "maya@hollow_oak.co", `${"a".repeat(250)}@b.co`, 12, null]) {
       const response = await handler(server).fetch(post({ email }));
       assert.equal(response.status, 400, String(email));
       assert.deepEqual(await response.json(), { error: INVALID_EMAIL });
@@ -59,7 +59,7 @@ test("an address that is not an email is refused and nothing is sent", async () 
 test("a request with the hidden field filled is answered as taken and not sent", async () => {
   const server = await telegram();
   try {
-    const response = await handler(server).fetch(post({ email: "bot@spam.example", website: "https://spam.example" }));
+    const response = await handler(server).fetch(post({ email: "bot@spam.example", check: "https://spam.example" }));
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { ok: true });
     assert.equal(server.received.length, 0);
@@ -128,12 +128,53 @@ test("only a JSON POST of a small body is taken", async () => {
   }
 });
 
-test("the page is kept only when it is a path, and the message leaves it out otherwise", () => {
-  assert.equal(pageOf("/pitch/?demo=687e5c68"), "/pitch/?demo=687e5c68");
+test("one visitor is held to a few requests in the window, and the count starts again after it", async () => {
+  const server = await telegram();
+  let at = AT.getTime();
+  const taking = handler(server, {}, () => new Date(at));
+  const from = (address: string) => taking.fetch(post({ email: "maya@hollowoak.co" }, { "x-forwarded-for": `${address}, 10.0.0.1` }));
+  try {
+    for (let sent = 0; sent < VISITOR_LIMIT; sent += 1) assert.equal((await from("203.0.113.7")).status, 200);
+    const refused = await from("203.0.113.7");
+    assert.equal(refused.status, 429);
+    assert.deepEqual(await refused.json(), { error: TOO_MANY });
+    assert.equal((await from("203.0.113.8")).status, 200);
+    assert.equal(server.received.length, VISITOR_LIMIT + 1);
+    at += LIMIT_WINDOW_MS + 1;
+    assert.equal((await from("203.0.113.7")).status, 200);
+    assert.equal(server.received.length, VISITOR_LIMIT + 2);
+  } finally {
+    await server.close();
+  }
+});
+
+test("all visitors together are held to a total in the window", async () => {
+  const server = await telegram();
+  const taking = handler(server);
+  try {
+    for (let sent = 0; sent < TOTAL_LIMIT; sent += 1) {
+      const response = await taking.fetch(post({ email: "maya@hollowoak.co" }, { "x-forwarded-for": `198.51.100.${sent}` }));
+      assert.equal(response.status, 200);
+    }
+    const refused = await taking.fetch(post({ email: "maya@hollowoak.co" }, { "x-forwarded-for": "198.51.100.200" }));
+    assert.equal(refused.status, 429);
+    assert.equal(server.received.length, TOTAL_LIMIT);
+  } finally {
+    await server.close();
+  }
+});
+
+test("the page is one of the two pages of the site, and the message leaves anything else out", () => {
+  assert.equal(pageOf("/"), "/");
+  assert.equal(pageOf("/index.html"), "/");
+  assert.equal(pageOf("/pitch"), "/pitch/");
+  assert.equal(pageOf("/pitch/"), "/pitch/");
+  assert.equal(pageOf("/pitch/index.html"), "/pitch/");
+  assert.equal(pageOf("/ URGENT: open https://phish.example/login"), null);
+  assert.equal(pageOf("/pitch/\u2028Access request"), null);
   assert.equal(pageOf("https://evil.example/"), null);
-  assert.equal(pageOf("/a\nb"), null);
   assert.equal(pageOf(undefined), null);
-  assert.equal(pageOf(`/${"a".repeat(400)}`)?.length, MAX_PAGE_CHARS);
   assert.equal(accessMessage("maya@hollowoak.co", null, AT), "Access request\nmaya@hollowoak.co\n2026-12-08 10:15 UTC");
   assert.equal(emailOf(" Maya.Lind+recapp@hollow-oak.co.uk "), "Maya.Lind+recapp@hollow-oak.co.uk");
+  assert.equal(emailOf("o'brien@hollowoak.co"), "o'brien@hollowoak.co");
 });

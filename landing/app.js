@@ -230,9 +230,14 @@
     return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
   }
 
+  function pressable(target) {
+    if (!target || typeof target.closest !== "function") return false;
+    return target.closest("a[href], button") !== null;
+  }
+
   document.addEventListener("keydown", function (event) {
     if (event.code !== "Space" && event.key !== " ") return;
-    if (event.altKey || event.ctrlKey || event.metaKey || typing(event.target)) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || typing(event.target) || pressable(event.target)) return;
     event.preventDefault();
     if (event.repeat) return;
     pageAskedAt = Date.now();
