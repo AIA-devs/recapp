@@ -1,9 +1,9 @@
 import { RequestError } from "../../ask/question.js";
 import type { FunctionHandler } from "./data.js";
+import { acceptedEmail } from "../page/email.js";
 import { jsonResponse, limitedBody } from "./http.js";
 
 export const MAX_ACCESS_BYTES = 4096;
-export const MAX_EMAIL_CHARS = 254;
 export const ACCESS_TIMEOUT_MS = 8000;
 export const VISITOR_LIMIT = 5;
 export const TOTAL_LIMIT = 30;
@@ -14,7 +14,6 @@ export const NOT_SET_UP = "Access requests cannot be taken on this page right no
 export const NOT_DELIVERED = "The request did not go through. Try again in a minute.";
 export const TOO_MANY = "Too many requests. Try again later.";
 
-const EMAIL = /^[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
 const HOME_PAGE = /^\/(index\.html)?$/;
 const PITCH_PAGE = /^\/pitch(\/(index\.html)?)?$/;
 
@@ -26,8 +25,7 @@ export interface AccessOptions {
 export function emailOf(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const email = raw.trim();
-  if (email.length === 0 || email.length > MAX_EMAIL_CHARS || !EMAIL.test(email)) return null;
-  return email;
+  return acceptedEmail(email) ? email : null;
 }
 
 export function pageOf(raw: unknown): string | null {
