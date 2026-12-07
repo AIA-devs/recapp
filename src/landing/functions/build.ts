@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build, type Plugin } from "vite";
@@ -34,6 +34,7 @@ export interface FunctionData {
 
 export const TOUR_SHOW = join("landing", "demos", "wip-board", "show.json");
 const ENTRY = "\0landing-function";
+const MODULE_MARK = /^\/\/ \S+\.(?:[cm]?js|json)\r?\n/gm;
 const HANDLERS = {
   ask: { module: "ask.js", factory: "askHandler" },
   transcribe: { module: "transcribe.js", factory: "transcribeHandler" },
@@ -139,7 +140,9 @@ async function bundle(name: string, code: string, outDir: string): Promise<strin
       },
     },
   });
-  return join(outDir, `${name}.mjs`);
+  const file = join(outDir, `${name}.mjs`);
+  await writeFile(file, (await readFile(file, "utf8")).replace(MODULE_MARK, ""));
+  return file;
 }
 
 export async function buildFunctions(options: FunctionsOptions): Promise<string[]> {

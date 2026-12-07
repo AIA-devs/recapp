@@ -1,4 +1,3 @@
-// dist/ask/question.js
 var RequestError = class extends Error {
 	status;
 	constructor(status, message) {
@@ -6,7 +5,10 @@ var RequestError = class extends Error {
 		this.status = status;
 	}
 };
-// dist/landing/functions/http.js
+var EMAIL = /^[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
+function acceptedEmail(email) {
+	return email.length > 0 && email.length <= 254 && EMAIL.test(email);
+}
 function jsonResponse(status, body) {
 	return new Response(JSON.stringify(body), {
 		status,
@@ -42,7 +44,6 @@ async function limitedBody(request, limit, tooLarge) {
 	}
 	return body;
 }
-// dist/landing/functions/access.js
 var MAX_ACCESS_BYTES = 4096;
 var ACCESS_TIMEOUT_MS = 8e3;
 var LIMIT_WINDOW_MS = 6e5;
@@ -50,14 +51,12 @@ var INVALID_EMAIL = "Check the email address.";
 var NOT_SET_UP = "Access requests cannot be taken on this page right now.";
 var NOT_DELIVERED = "The request did not go through. Try again in a minute.";
 var TOO_MANY = "Too many requests. Try again later.";
-var EMAIL = /^[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
 var HOME_PAGE = /^\/(index\.html)?$/;
 var PITCH_PAGE = /^\/pitch(\/(index\.html)?)?$/;
 function emailOf(raw) {
 	if (typeof raw !== "string") return null;
 	const email = raw.trim();
-	if (email.length === 0 || email.length > 254 || !EMAIL.test(email)) return null;
-	return email;
+	return acceptedEmail(email) ? email : null;
 }
 function pageOf(raw) {
 	if (typeof raw !== "string") return null;
