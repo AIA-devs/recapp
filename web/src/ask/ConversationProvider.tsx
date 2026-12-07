@@ -9,13 +9,14 @@ import { shownLayout } from "../../../src/player/frame.js";
 import { crossSite, readinessOf, refusalOf, type Readiness } from "../../../src/conversation/readiness.js";
 import { visualOnScreen } from "../../../src/player/visual.js";
 import type { RecapView } from "../../../src/recap.js";
-import { eventsUrl, pointedUrl, questionsUrl } from "../api";
+import { eventsUrl, pointedUrl, questionsUrl, recapsUrl } from "../api";
 import { turnHub } from "../player/turnHub";
 import { questionMatches } from "../../../src/turns.js";
 import { STATIC_BASE } from "../static/mode";
 import { useLive, type LiveControls } from "../live/LiveProvider";
 import { useReturnToShow, type ReturnToShow } from "../player/ReturnToShow";
 import { useMoment, useShowControls, type Moment, type ShowControls } from "../player/ShowProvider";
+import { startedFrom, type StartedRecap } from "../recaps/started";
 
 export type { Readiness };
 
@@ -47,6 +48,8 @@ export interface ConversationValue {
   begin(): void;
   cancel(): void;
   ask(text: string, options?: AskOptions): Promise<AskOutcome>;
+  started: readonly StartedRecap[];
+  recap(text: string): Promise<AskOutcome>;
   mark(): AskedMoment | null;
   leave(at: AskedMoment | null): AskedMoment | null;
   seek(ms: number): void;
@@ -349,6 +352,26 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
     [conversation, recapId],
   );
   const { connection, denial, deny, reconnect, tap } = useEventStream(recapId, conversation, onPointer, onVisual);
+  const [started, setStarted] = useState<readonly StartedRecap[]>([]);
+  const keepStarted = useCallback((found: StartedRecap, over: boolean) => {
+    setStarted((current) => {
+      const at = current.findIndex((one) => one.id === found.id);
+      if (at === -1) return [...current, found];
+      return over ? current.map((one, index) => (index === at ? found : one)) : current;
+    });
+  }, []);
+  useEffect(
+    () =>
+      tap({
+        events: ["recap"],
+        onOpen: () => {},
+        onMessage: (_event, data) => {
+          const found = startedFrom(data);
+          if (found) keepStarted(found, true);
+        },
+      }),
+    [tap, keepStarted],
+  );
   const readiness = readinessOf(recap, controls !== null, denial !== null);
   const ready = readiness.ready;
   const reason = readiness.ready ? "" : readiness.reason;
@@ -424,6 +447,29 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
     [recapId, stableReadiness, leaveShow, deny],
   );
 
+  const startRecap = useCallback(
+    async (text: string): Promise<AskOutcome> => {
+      const now = momentNow(controlsRef.current, momentRef.current, liveRef.current);
+      const at = draft.current ? withChoices(draft.current, now) : now;
+      if (!at) return { ok: false, status: null, error: "The show is loading." };
+      let response: Response;
+      try {
+        response = await fetch(recapsUrl(recapId), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: text.trim(), at }) });
+      } catch {
+        return { ok: false, status: null, error: "RECAPP could not be reached. Check that it is still running, then try again." };
+      }
+      const body = (await response.json().catch(() => ({}))) as { id?: unknown; asked?: unknown; anchor?: unknown; error?: unknown };
+      if ((response.status === 201 || response.status === 200) && typeof body.id === "string") {
+        draft.current = null;
+        const found = startedFrom(JSON.stringify({ ...body, parent: recapId }));
+        if (found) keepStarted(found, false);
+        return { ok: true, id: body.id };
+      }
+      return { ok: false, status: response.status, error: errorOf(body) ?? "RECAPP could not start the recap." };
+    },
+    [recapId, keepStarted],
+  );
+
   const goOn = useCallback(() => {
     draft.current = null;
     const player = controlsRef.current?.player;
@@ -464,8 +510,8 @@ export function ConversationProvider({ recap, children }: { recap: RecapView; ch
   }, []);
 
   const value = useMemo<ConversationValue>(
-    () => ({ recapId, conversation, connection, denial, readiness: stableReadiness, begin, cancel, ask, mark, leave, seek, goOn, reconnect, tap }),
-    [recapId, conversation, connection, denial, stableReadiness, begin, cancel, ask, mark, leave, seek, goOn, reconnect, tap],
+    () => ({ recapId, conversation, connection, denial, readiness: stableReadiness, begin, cancel, ask, started, recap: startRecap, mark, leave, seek, goOn, reconnect, tap }),
+    [recapId, conversation, connection, denial, stableReadiness, begin, cancel, ask, started, startRecap, mark, leave, seek, goOn, reconnect, tap],
   );
 
   return <ConversationContext.Provider value={value}>{children}</ConversationContext.Provider>;

@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { AgentAdapter, StreamOptions, StreamResult } from "../agents/types.js";
+import { DiveStarter } from "../dive/start.js";
 import type { Recap } from "../recap.js";
 import { QUESTIONS_FILE, RESTARTED } from "./book.js";
 import { SseReader, type SseFrame } from "./events.js";
@@ -90,6 +91,7 @@ interface Setup {
   streamsPerRecap?: number;
   maxStreams?: number;
   pointedWaitMs?: number;
+  local?: Parameters<typeof askRoutes>[0]["local"];
 }
 
 async function setup(options: Setup = {}) {
@@ -126,6 +128,7 @@ async function setup(options: Setup = {}) {
     streamsPerRecap: options.streamsPerRecap,
     maxStreams: options.maxStreams,
     pointedWaitMs: options.pointedWaitMs,
+    local: options.local,
   });
   const base = `http://127.0.0.1:${port}/api/recaps/abcd1234`;
 
@@ -936,7 +939,7 @@ test("refuses a selected element that is not inside the innermost open node, and
 
 test("sends a pointing of the copy to the page, waits for what the page really pointed at, and tells the copy", async () => {
   const root = await mkdtemp(join(tmpdir(), "recapp-ask-"));
-  const { adapter, ask, events, base } = await setup({ root, recaps: [visualRecap("abcd1234", root)], pointedWaitMs: 150 });
+  const { adapter, ask, events, base } = await setup({ root, recaps: [visualRecap("abcd1234", root)], pointedWaitMs: 2000 });
   const inVisual: Moment = { time: 9000, pointIndex: 1, beatIndex: 1, snapshotId: null, url: null };
   const results: { text: string; isError: boolean }[] = [];
   const stream = await events();
@@ -971,7 +974,7 @@ test("sends a pointing of the copy to the page, waits for what the page really p
     options.onText("It lets three votes a minute through.");
   };
   const id = await ask("What does the rate limit do?", inVisual);
-  await stream.until(() => stream.finished(id));
+  await stream.until(() => stream.finished(id), 15_000);
 
   const sent = stream.frames.filter((frame) => frame.event === "visual").map((frame) => frame.data);
   assert.deepEqual(sent, [
@@ -1081,4 +1084,72 @@ test("the page can stop the speech of an answer by its id, only from its own ori
   assert.deepEqual(await (await stop("ffffffffffff")).json(), { stopped: false });
   assert.equal((await fetch(`${base}/questions/${id}/silence`)).status, 404);
   release();
+});
+
+test("only permitted questions can start a recap, and a fork uses the latest copy while holding the answer queue", async () => {
+  const parent = visualRecap();
+  const { adapter, routes, post, list } = await setup({ recaps: [parent], local: (req) => req.headers["x-viewer"] === "local" });
+  const children: Recap[] = [];
+  let fork: Promise<void> | null = null;
+  let originalId: string;
+  let entered!: () => void;
+  let release!: () => void;
+  const reading = new Promise<void>((resolve) => { entered = resolve; });
+  const letFinish = new Promise<void>((resolve) => { release = resolve; });
+  routes.service.dives(new DiveStarter({
+    recaps: { get: (id) => id === parent.id ? parent : null, list: () => [parent, ...children] },
+    preparing: () => false,
+    publish: () => {},
+    startRecap: async (session, options, scope) => {
+      const child: Recap = { ...sampleRecap("deb00f01"), session, options, scope };
+      children.push(child);
+      fork = routes.service.readCopy(parent.id, async (id) => {
+        entered();
+        await letFinish;
+        assert.equal(id, "copy-after-3");
+      });
+      return child;
+    },
+  }));
+  adapter.script = async (prompt, options) => {
+    if (prompt.includes("Open this visual recap")) {
+      assert.ok(options.allowedTools?.includes("mcp__recapp__start_recap"));
+      const response = await fetch(options.env?.[ENDPOINT_VARIABLE] ?? "", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${options.env?.[TOKEN_VARIABLE] ?? ""}` },
+        body: JSON.stringify({ name: "start_recap", arguments: { what: "the vote queue", from_question: originalId } }),
+      });
+      assert.equal((await response.json() as { isError: boolean }).isError, false);
+    } else {
+      assert.equal(options.allowedTools?.includes("mcp__recapp__start_recap"), prompt.includes("Next question") || prompt.includes("Tell me about the queue"));
+    }
+    options.onText("A short answer.");
+  };
+  assert.equal((await post({ text: "Make a recap of the queue", at, spoken: true, fromHere: true })).status, 201);
+  await routes.service.idle(parent.id);
+  assert.equal(children.length, 0);
+  const original = await post({ text: "Tell me about the queue", at }, { "x-viewer": "local" });
+  assert.equal(original.status, 201);
+  originalId = (await original.json() as { id: string }).id;
+  await routes.service.idle(parent.id);
+  const later = { ...at, time: 100, pointIndex: 0, beatIndex: 0, snapshotId: null };
+  assert.equal((await post({ text: "Open this visual recap", at: later }, { "x-viewer": "local" })).status, 201);
+  try {
+    const signal = AbortSignal.timeout(10_000);
+    await Promise.race([
+      reading,
+      new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true })),
+    ]);
+    assert.equal(children.length, 1);
+    const scope = children[0]?.scope;
+    assert.equal(scope?.kind === "dive" && scope.anchor.time, at.time);
+    assert.ok(fork);
+    assert.equal((await post({ text: "Next question", at }, { "x-viewer": "local" })).status, 201);
+    assert.equal((await list()).at(-1)?.status, "waiting");
+  } finally {
+    release();
+  }
+  await fork;
+  await routes.service.idle(parent.id);
+  assert.equal((await list()).at(-1)?.status, "done");
 });

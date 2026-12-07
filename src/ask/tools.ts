@@ -1,3 +1,4 @@
+import { MAX_DIVE_TEXT } from "../dive/scope.js";
 import { EDIT_CHANGE_TOOL, RECORD_CHANGE_TOOL, REMOVE_CHANGE_TOOL } from "../changes/tool.js";
 import { clock, parseClock } from "./context.js";
 import type { LivePage } from "./live.js";
@@ -9,6 +10,7 @@ import { pointingTime, type ShowVisual, type VisualElement } from "./visual.js";
 export { beatFrom, NOT_AVAILABLE, productPath } from "./page.js";
 
 export const TOOL_SERVER = "recapp";
+export const START_RECAP = "start_recap";
 export const MAX_POINTED = 6;
 export const POINTER_TEXT_CHARS = 80;
 
@@ -77,13 +79,27 @@ export const TOOLS: ToolDefinition[] = [
       "Let the show go on for the viewer once your short reply has been said: it goes back to the moment they left the show, out of any part of a diagram they went into, and plays from the start of that sentence. Use it when they want the show to go on rather than to ask something.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
+  {
+    name: START_RECAP,
+    description:
+      "Start a recap of one part of this recap: a new show of its own, with its own points, pictures and, where the part can be seen in the product, the live product, that explains how that part works in depth. It is made in the background in a few minutes and appears in their Recaps tab under this recap. what says what to explain in their words, with what they want about length or depth, such as \"how the indexer handles a reorg, in short\"; the part they selected in the picture or the point they asked at is sent with it. Call it only when they asked for a recap, a show, a drawing or a visual explanation of a part, or confirmed they want the visual recap you offered. When they confirm an earlier request, from_question is the reference of that earlier question.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["what"],
+      properties: {
+        what: { type: "string", maxLength: MAX_DIVE_TEXT },
+        from_question: { type: "string", description: "Reference of the original question when confirming a recap you offered in an earlier answer." },
+      },
+    },
+  },
   RECORD_CHANGE_TOOL,
   EDIT_CHANGE_TOOL,
   REMOVE_CHANGE_TOOL,
 ];
 
-export function allowedToolNames(): string[] {
-  return TOOLS.map((tool) => `mcp__${TOOL_SERVER}__${tool.name}`);
+export function allowedToolNames(diveAvailable = true): string[] {
+  return TOOLS.filter((tool) => diveAvailable || tool.name !== START_RECAP).map((tool) => `mcp__${TOOL_SERVER}__${tool.name}`);
 }
 
 export interface ToolResult {
@@ -118,6 +134,7 @@ export interface ToolContext {
   timeline?: Timeline | null;
   onPointVisual?(pointing: PointedVisual): Promise<PointingOutcome>;
   onGoOn?(): void;
+  onStartRecap?(what: string, fromQuestion: string): Promise<ToolResult>;
   onRecordChange?(args: Record<string, unknown>): Promise<ToolResult>;
   onEditChange?(args: Record<string, unknown>): Promise<ToolResult>;
   onRemoveChange?(args: Record<string, unknown>): Promise<ToolResult>;
@@ -149,6 +166,7 @@ export class AnswerTools {
       if (name === "point_at_moment") return this.point(args);
       if (name === "point_at_visual") return await this.pointVisual(args);
       if (name === "continue_show") return this.goOn();
+      if (name === START_RECAP) return await (this.context.onStartRecap?.(field(args, "what"), field(args, "from_question")) ?? { text: "A recap of a part cannot be started from here.", isError: true });
       if (name === RECORD_CHANGE_TOOL.name) return await (this.context.onRecordChange?.(args) ?? { text: NO_CHANGES, isError: true });
       if (name === EDIT_CHANGE_TOOL.name) return await (this.context.onEditChange?.(args) ?? { text: NO_LIST, isError: true });
       if (name === REMOVE_CHANGE_TOOL.name) return await (this.context.onRemoveChange?.(args) ?? { text: NO_LIST, isError: true });

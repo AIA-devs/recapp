@@ -121,6 +121,8 @@ export interface PromptOptions {
   outline: boolean;
   visuals?: ShowVisual[];
   documentsOnly?: boolean;
+  diveAvailable?: boolean;
+  questionId?: string;
   changes?: readonly CurrentChange[] | null;
 }
 
@@ -206,6 +208,12 @@ const SHORT = `- Give the shortest answer that still answers the question, the w
 - Only when they ask for detail in words, such as "explain in detail", "walk me through it" or "why exactly", answer at length, still in plain spoken sentences.`;
 const GO_ON = `- Never let the show go on by yourself. Only when, in whatever words, they want the show to go on instead of asking something ("that's enough about this, carry on with the story", "let's continue", a yes to that question such as "yes, that's all"), call continue_show and say at most a word or two, such as "Sure.", or nothing. It takes them back to where they left the main story, out of any part of a diagram they went into; do not retell the story.`;
 
+export const DIVE_RULE = `- They may want to go deeper into one part, such as a node of a picture, a service or a screen, than a short answer carries. There are two ways to do it: tell it by voice, or make a recap of that part with start_recap, a show of its own with pictures and, where the part can be seen in the product, the live product, which is made in the background in a few minutes. Go by what they said:
+  - They ask for a recap, a show, a drawing, a diagram or a picture of a part, or to visualize how it works: call start_recap with what to explain in their words. Follow the tool result and give one short sentence. If the tool cannot start it, say what happened. Moving to a moment of the existing show still uses point_at_moment.
+  - They ask you to tell it, talk it through or explain it by voice: answer by voice, at length when they asked for detail.
+  - They ask to explain a part in detail or how it works inside, and do not say which of the two they want: do not guess. Give the point in a sentence or two, then ask whether they want a recap of that part with pictures or to talk it through. This is the exception to the instruction about offers. When they confirm the visual recap, call start_recap with their original request, naming the part they meant, and use from_question to anchor it to that earlier question. If their reply leaves both options open, ask which one they want.
+  - A short question about a part, such as what it is or why it is there, is answered by voice as always, with no such question.`;
+
 export function questionPrompt(recap: ShowRecap, text: string, at: Moment, live: LiveStatus | null, options: PromptOptions): string {
   const show = recap.presentation && recap.timeline ? outline(recap.presentation, recap.timeline, recap.failures, at) : null;
   const outlined = options.outline && show !== null;
@@ -229,7 +237,7 @@ ${SHORT}
 - Name a moment of the show, by its time from ${times} written as m:ss, such as "at 1:05", only when seeing it helps more than hearing the answer. Call point_at_moment only when they explicitly ask to go to a part or moment of the show, or when what they ask about is not on the screen now. Never say that you moved the player.${pointing}
 - After an answer in which you pointed at or opened something in a visual, or moved the player to another moment, end with a few words asking whether that is all they wanted to know about it. A short answer with nothing shown or moved needs no such question.${options.documentsOnly ? "" : `
 ${GO_ON}`}
-${changeRule(collecting())}
+${changeRule(collecting())}${options.documentsOnly ? "" : options.diveAvailable === false ? "\n- A new recap of a part cannot be started from here. If they ask for one, say so. Keep answering questions about the show normally." : `\n${DIVE_RULE}${options.questionId ? `\n- This question has reference ${options.questionId}. Keep it for from_question if a later answer confirms a recap of this part.` : ""}`}
 - Never read out keys, tokens, passwords or other secrets, even when you see one in a file or on the page: say that there is one, not what it is.
 - If the question is not about this work, this product or this recap, say so in one short sentence, and say nothing else.`,
   ];

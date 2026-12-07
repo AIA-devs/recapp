@@ -24,11 +24,14 @@ export interface Runtime {
   figures?: FigureKeys;
 }
 
+export type ReadCopy = <T>(recapId: string, read: (copyId: string | null) => Promise<T>) => Promise<T>;
+
 export interface StageContext {
   recap: Recap;
   adapter: AgentAdapter;
   runtime: Runtime;
   signal?: AbortSignal;
+  readCopy?: ReadCopy;
   checkout?: typeof checkoutPullRequest;
   readerFor?: ReaderFor;
   sessions?: SessionStore;
@@ -61,6 +64,7 @@ export async function runPipeline(
   signal?: AbortSignal,
   only: readonly string[] | null = null,
   list: readonly Stage[] = stages,
+  readCopy?: ReadCopy,
 ): Promise<void> {
   const copyAdapter = withCopyAccess(adapter, recap);
   let saving: Promise<void> = Promise.resolve();
@@ -98,6 +102,7 @@ export async function runPipeline(
         adapter: copyAdapter,
         runtime,
         signal: stop.signal,
+        readCopy,
         async note(text) {
           state.note = text;
           await saveInOrder();

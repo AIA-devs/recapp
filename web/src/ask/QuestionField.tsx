@@ -18,11 +18,13 @@ function keepInView(field: HTMLTextAreaElement): void {
 
 export interface QuestionSubject {
   label: string;
+  recapId?: string;
   remove: () => void;
 }
 
 export interface QuestionFieldProps {
   send: (text: string) => Promise<AskOutcome>;
+  recap?: (text: string) => Promise<AskOutcome>;
   begin?: () => void;
   cancel?: () => void;
   disabledReason: string | null;
@@ -30,7 +32,7 @@ export interface QuestionFieldProps {
   context: ReactNode;
 }
 
-export function QuestionField({ send, begin, cancel, disabledReason, subject = null, context }: QuestionFieldProps) {
+export function QuestionField({ send, recap, begin, cancel, disabledReason, subject = null, context }: QuestionFieldProps) {
   const controls = useShowControls();
   const field = useRef<HTMLTextAreaElement>(null);
   const release = useRef<(() => void) | null>(null);
@@ -79,12 +81,11 @@ export function QuestionField({ send, begin, cancel, disabledReason, subject = n
     };
   }, [disabled, sending]);
 
-  const submit = async () => {
-    if (sending || disabled || text.trim() === "") return;
+  const deliver = async (to: (text: string) => Promise<AskOutcome>) => {
     const sent = text;
     setSending(true);
     try {
-      const outcome = await send(sent);
+      const outcome = await to(sent);
       if (outcome.ok) {
         setText((current) => (current === sent ? "" : current));
         setError(null);
@@ -96,6 +97,16 @@ export function QuestionField({ send, begin, cancel, disabledReason, subject = n
     } finally {
       setSending(false);
     }
+  };
+
+  const submit = async () => {
+    if (sending || disabled || text.trim() === "") return;
+    await deliver(send);
+  };
+
+  const startRecap = async () => {
+    if (sending || disabled || !recap) return;
+    await deliver(recap);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -134,25 +145,38 @@ export function QuestionField({ send, begin, cancel, disabledReason, subject = n
   return (
     <form className="ask-form" data-testid="ask-form" onSubmit={onSubmit} aria-busy={sending}>
       {attached && (
-        <div className="chip ask-subject" data-tone="accent" data-testid="ask-subject">
-          <span className="ask-subject-text" id={subjectId} title={`About: ${attached.label}`}>
-            About: {attached.label}
-          </span>
-          <button
-            type="button"
-            className="ask-subject-remove"
-            data-testid="ask-subject-remove"
-            aria-label={`Do not ask about ${attached.label}`}
-            title="Do not ask about it"
-            onMouseDown={keepFocus}
-            onClick={(event) => {
-              const focused = document.activeElement === event.currentTarget;
-              attached.remove();
-              if (focused) field.current?.focus();
-            }}
-          >
-            <Icon name="close" />
-          </button>
+        <div className="ask-subject-row">
+          <div className="chip ask-subject" data-tone="accent" data-testid="ask-subject">
+            <span className="ask-subject-text" id={subjectId} title={`About: ${attached.label}`}>
+              About: {attached.label}
+            </span>
+            <button
+              type="button"
+              className="ask-subject-remove"
+              data-testid="ask-subject-remove"
+              aria-label={`Do not ask about ${attached.label}`}
+              title="Do not ask about it"
+              onMouseDown={keepFocus}
+              onClick={(event) => {
+                const focused = document.activeElement === event.currentTarget;
+                attached.remove();
+                if (focused) field.current?.focus();
+              }}
+            >
+              <Icon name="close" />
+            </button>
+          </div>
+          {recap && (
+            attached.recapId && text.trim() === "" ? (
+              <a className="control ask-recap" href={`/r/${encodeURIComponent(attached.recapId)}`} data-testid="ask-open-recap">
+                Open recap
+              </a>
+            ) : (
+              <button type="button" className="control ask-recap" data-testid="ask-recap" title={`Make a recap of ${attached.label}${text.trim() === "" ? "" : ", answering what you typed"}`} disabled={sending || disabled} onMouseDown={keepFocus} onClick={() => void startRecap()}>
+                Recap this
+              </button>
+            )
+          )}
         </div>
       )}
       <div className="ask-field-row">
@@ -188,15 +212,16 @@ export function QuestionField({ send, begin, cancel, disabledReason, subject = n
           {error}
         </p>
       )}
-      <p className="ask-hint" id={hintId}>
-        {disabled ? (
-          disabledReason
-        ) : sending ? (
-          "Sending…"
-        ) : (
-          <span className="ask-context">{context}</span>
+      <div className="ask-hint ask-hint-row">
+        <span id={hintId} className="ask-context">
+          {disabled ? disabledReason : sending ? "Sending…" : context}
+        </span>
+        {!attached && recap && !disabled && (
+          <button type="button" className="control ask-recap" data-testid="ask-recap-moment" disabled={sending} title="Make a visual recap from this moment" onMouseDown={keepFocus} onClick={() => void startRecap()}>
+            Recap this
+          </button>
         )}
-      </p>
+      </div>
     </form>
   );
 }

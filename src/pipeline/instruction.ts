@@ -1,3 +1,4 @@
+import { diveReminder } from "../dive/prompt.js";
 import { FILE_AT, FILE_DIFF, LIST_FILES, PR_TOOL_SERVER } from "../forge/names.js";
 import { normalPullRequest, prMark, prNoun, type Merged, type PullRequest, type RecapScope } from "../recap.js";
 
@@ -33,6 +34,7 @@ ${INSTRUCTION_RULE}`;
 
 /** The instruction again, for a later step that writes for the person: the show's visuals, an answer. */
 export function instructionReminder(scope: RecapScope | null | undefined): string {
+  if (scope?.kind === "dive") return diveReminder(scope);
   const focus = focusOf(scope);
   if (!focus) return "";
   return `Their instruction for this recap, word for word, as they wrote it after /recapp, still comes before RECAPP's defaults here:\n\n${instructionBlock(focus.text)}`;

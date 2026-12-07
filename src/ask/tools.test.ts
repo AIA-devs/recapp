@@ -25,9 +25,9 @@ function tools(live: FakeLivePage | null, moment: Moment = at) {
 test("offers the answer tools under the recapp server", () => {
   assert.deepEqual(
     TOOLS.map((tool) => tool.name),
-    ["look_at_page", "act_on_page", "point_at_moment", "point_at_visual", "continue_show", "record_change", "edit_change", "remove_change"],
+    ["look_at_page", "act_on_page", "point_at_moment", "point_at_visual", "continue_show", "start_recap", "record_change", "edit_change", "remove_change"],
   );
-  assert.deepEqual(allowedToolNames(), ["mcp__recapp__look_at_page", "mcp__recapp__act_on_page", "mcp__recapp__point_at_moment", "mcp__recapp__point_at_visual", "mcp__recapp__continue_show", "mcp__recapp__record_change", "mcp__recapp__edit_change", "mcp__recapp__remove_change"]);
+  assert.deepEqual(allowedToolNames(), ["mcp__recapp__look_at_page", "mcp__recapp__act_on_page", "mcp__recapp__point_at_moment", "mcp__recapp__point_at_visual", "mcp__recapp__continue_show", "mcp__recapp__start_recap", "mcp__recapp__record_change", "mcp__recapp__edit_change", "mcp__recapp__remove_change"]);
 });
 
 test("continue_show lets the show go on once the reply is said, and is refused where nobody can go on", async () => {
@@ -324,4 +324,13 @@ test("the copy is told when the viewer now sees inside what it pointed at, or in
   const told = await nested.answer.call("point_at_visual", { ids: ["limit"] });
   assert.match(told.text, /^The viewer now sees the visual of point 2 with "Votes API" \(api\) opened, zoomed in on "Rate limit" \(limit\)/);
   assert.match(TOOLS.find((tool) => tool.name === "point_at_visual")?.description ?? "", /while it is on the screen, the player is not moved\. A single element that can be entered/);
+});
+
+test("start_recap passes what to explain on, and is refused where no recap of a part can be started", async () => {
+  const asked: string[] = [];
+  const answer = new AnswerTools({ live: null, at, duration: 9800, productUrl: PRODUCT, onAction: () => {}, onSeek: () => {}, onStartRecap: async (what) => (asked.push(what), { text: "started", isError: false }) });
+  assert.deepEqual(await answer.call("start_recap", { what: "how the indexer handles a reorg, in short" }), { text: "started", isError: false });
+  assert.deepEqual(asked, ["how the indexer handles a reorg, in short"]);
+  const { tools: without } = tools(null);
+  assert.equal((await without.call("start_recap", { what: "x" })).isError, true);
 });

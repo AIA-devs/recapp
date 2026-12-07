@@ -85,6 +85,8 @@ export interface AskRoutesOptions {
   voice?: () => Promise<VoiceProvider | null>;
   voiceHome?: string;
   pointedWaitMs?: number;
+  /** Whether a request comes from the machine RECAPP runs on. */
+  local?(req: IncomingMessage): boolean;
 }
 
 export type AskRoutes = ((req: IncomingMessage, res: ServerResponse) => Promise<boolean>) & { service: AskService };
@@ -130,7 +132,7 @@ export function askRoutes(options: AskRoutesOptions): AskRoutes {
         const reason = notReady(recap);
         if (reason) throw new RequestError(409, reason);
         const { text, at, spoken } = parseQuestion(body, recap);
-        const question = await service.ask(recap.id, text, at, { spoken }).catch((error: unknown) => {
+        const question = await service.ask(recap.id, text, at, { spoken, fromHere: options.local?.(req) ?? false }).catch((error: unknown) => {
           throw error instanceof TooMany ? new RequestError(429, error.message) : error;
         });
         sendJson(res, 201, { id: question.id });

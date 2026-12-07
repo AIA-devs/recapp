@@ -25,7 +25,7 @@ export function watched(recapId: string, now = Date.now(), awayMs = AWAY_MS): bo
 
 export function earlierRecap(recaps: readonly Recap[], recap: Pick<Recap, "id" | "createdAt" | "session">): EarlierRecap | null {
   const found = recaps
-    .filter((other) => other.id !== recap.id && other.createdAt < recap.createdAt && other.presentation !== null && other.scope?.kind !== "focus")
+    .filter((other) => other.id !== recap.id && other.createdAt < recap.createdAt && other.presentation !== null && other.scope?.kind !== "focus" && other.scope?.kind !== "dive")
     .filter((other) => other.session.agent === recap.session.agent && other.session.sessionId === recap.session.sessionId)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   return found ? { id: found.id, createdAt: found.createdAt } : null;

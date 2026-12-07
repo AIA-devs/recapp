@@ -182,6 +182,21 @@ Without a microphone, or without a voice key, everything else works: the show, t
 | `POST /api/recaps/:id/questions` with `"spoken": true` | The answer is also spoken: the event stream carries `speech` (`{ id, index, file, durationMs, text, words }`) for each sentence and `activity` (`{ id, kind }`) when the copy starts a tool call, and the question keeps its `speech`. |
 | `POST /api/recaps/:id/questions/:qid/silence` | The page has dropped that answer (the show went on, a new question, the page closed): no more of it is recorded, an answer still waiting gets no speech when it starts, and its text still arrives in full. `{ stopped }` says whether there was speech to stop; a finished, typed or unknown answer is left as it is. |
 
+## Recaps inside a recap
+
+Choose **Recap this** in Ask to make a recap of the current moment, the screen you’re using, or the object selected in a diagram. Enter a request in the question field to specify what to cover or how long to spend. A saved recap of the selection can be opened from the same spot. You can also ask for a recap by voice or by typing, with or without a selection. If you ask for a deep dive without choosing a format, RECAPP asks whether you want a spoken explanation or a visual recap.
+
+Each recap explains the part’s role, how its pieces work together, and the design decisions behind it. It draws on the relevant code or the discussion of a proposed design. For a live demo, RECAPP reuses the parent’s launch command and leaves project data in place.
+
+The **Recaps** tab shows the family as a tree. A child’s back link opens the parent at the moment where the child was requested. Recaps support four nested levels and up to 24 active or finished children per parent. The daemon prepares up to four children concurrently. Repeating the same request for the same part reuses the existing recap when available.
+
+Anyone with the share link can watch these recaps. Creation defaults to the machine running RECAPP. Set `RECAPP_REMOTE_CHANGES=1` on the daemon to let remote viewers with the key create them.
+
+| Route | What it does |
+| --- | --- |
+| `POST /api/recaps/:id/recaps` | Accepts `{ text, at }` with the same moment format as a question. Returns 201 with `{ id, url, created, asked, anchor }` for a new recap or 200 for an existing one. Returns 403 when creation is disabled for remote viewers, 409 when the parent is unavailable or at the depth limit, and 429 at a creation limit. The parent's event stream carries `recap` with `{ id, parent, asked, anchor, questionId }`. |
+| `GET /api/recaps` | Includes `parent`, `anchor` with `{ time, pointIndex, pointTitle, element }` and optional screen context, and `asked` for child recaps. |
+
 ## Products behind a sign-in
 
 ### Signing in with a test account

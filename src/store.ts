@@ -91,6 +91,10 @@ export class RecapStore {
     return this.recaps.get(id) ?? null;
   }
 
+  forget(id: string): void {
+    this.recaps.delete(id);
+  }
+
   list(): Recap[] {
     return [...this.recaps.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
