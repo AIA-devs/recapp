@@ -1,4 +1,3 @@
-// dist/ask/question.js
 var RequestError = class extends Error {
 	status;
 	constructor(status, message) {
@@ -6,7 +5,6 @@ var RequestError = class extends Error {
 		this.status = status;
 	}
 };
-// dist/voice/mp3.js
 var BITRATES_V1_L3 = [
 	0,
 	32,
@@ -117,7 +115,6 @@ function mp3DurationMs(audio) {
 	}
 	return Math.max(0, Math.round(seconds * 1e3));
 }
-// dist/voice/words.js
 function wordsFromAlignment(alignment) {
 	if (!alignment || !Array.isArray(alignment.characters)) return [];
 	const words = [];
@@ -146,7 +143,6 @@ function wordsFromAlignment(alignment) {
 	close();
 	return words;
 }
-// dist/voice/elevenlabs.js
 var API = "https://api.elevenlabs.io";
 var OUTPUT_FORMAT = "mp3_44100_128";
 var SPEAK_TIMEOUT_MS = 6e4;
@@ -226,7 +222,6 @@ function elevenLabs(key, settings, api = API) {
 		}
 	};
 }
-// dist/voice/recording.js
 var MAX_RECORDING_BYTES = 2097152;
 var RECORDING_TYPES = [
 	"audio/webm",
@@ -238,7 +233,6 @@ function recordingType(header) {
 	const type = (header ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
 	return RECORDING_TYPES.includes(type) ? type : null;
 }
-// dist/landing/functions/http.js
 function elevenLabsApi(env) {
 	return env.ELEVENLABS_BASE_URL?.trim().replace(/\/+$/, "") || void 0;
 }
@@ -277,7 +271,6 @@ async function limitedBody(request, limit, tooLarge) {
 	}
 	return body;
 }
-// dist/landing/functions/transcribe.js
 var TRANSCRIBE_TIMEOUT_MS = 25e3;
 async function transcribe(request, data, env) {
 	try {
@@ -316,7 +309,7 @@ function transcribeHandler(data, env = process.env) {
 // \0landing-function
 var handlers = new Map([
 	{
-		"recapId": "687e5c68",
+		"recapId": "ea8b1ba3",
 		"language": "en",
 		"keyTerms": [
 			"Overdue",
@@ -324,9 +317,8 @@ var handlers = new Map([
 			"Charged twice",
 			"November box",
 			".overdue-badge",
-			"Your chat with Claude Code",
-			"Your report",
-			"The real app",
+			"Claude Code",
+			"What's in this demo",
 			"Ask for a change",
 			"A picture you can open",
 			"Your turn",
@@ -353,7 +345,7 @@ var handlers = new Map([
 		}
 	},
 	{
-		"recapId": "b3618249",
+		"recapId": "09d23805",
 		"language": "en",
 		"keyTerms": [
 			"Charged twice",
@@ -362,44 +354,8 @@ var handlers = new Map([
 			"Overdue",
 			"Search subject, customer or conversation",
 			".overdue-badge",
-			"Your chat with Claude Code",
-			"Your report",
-			"The real app",
-			"Ask for a change",
-			"A picture you can open",
-			"Your turn",
-			"What was never tested?",
-			"Is this a video?",
-			"How does it work?",
-			"Who is it for?",
-			"What does it cost?",
-			"How do I get it?",
-			"Can I talk to it?",
-			"I want",
-			"Hollow Oak support inbox",
-			"search",
-			"filters",
-			"assignment and overdue marks"
-		],
-		"voice": {
-			"voiceId": "SAz9YHcvj6GT2YYXdXww",
-			"model": "eleven_flash_v2_5",
-			"transcribeModel": "scribe_v3"
-		}
-	},
-	{
-		"recapId": "5f1be3a6",
-		"language": "en",
-		"keyTerms": [
-			"Charged twice",
-			"November box",
-			"Back to inbox",
-			"Overdue",
-			"Search subject, customer or conversation",
-			".overdue-badge",
-			"Your chat with Claude Code",
-			"Your report",
-			"The real app",
+			"Claude Code",
+			"What's in this demo",
 			"Ask for a change",
 			"A picture you can open",
 			"Your turn",
@@ -426,7 +382,41 @@ var handlers = new Map([
 		}
 	},
 	{
-		"recapId": "9ed82f19",
+		"recapId": "f479755f",
+		"language": "en",
+		"keyTerms": [
+			"Charged twice",
+			"November box",
+			"Overdue",
+			"Search subject, customer or conversation",
+			".overdue-badge",
+			"Claude Code",
+			"What's in this demo",
+			"Ask for a change",
+			"What was never tested?",
+			"Is this a video?",
+			"How does it work?",
+			"Who is it for?",
+			"What does it cost?",
+			"How do I get it?",
+			"Can I talk to it?",
+			"I want",
+			"Show me the late tickets",
+			"Which tickets have no owner?",
+			"What is Claude Code?",
+			"Hollow Oak support inbox",
+			"search",
+			"filters",
+			"assignment and overdue marks"
+		],
+		"voice": {
+			"voiceId": "SAz9YHcvj6GT2YYXdXww",
+			"model": "eleven_flash_v2_5",
+			"transcribeModel": "scribe_v3"
+		}
+	},
+	{
+		"recapId": "5c065dc8",
 		"language": "en",
 		"keyTerms": [
 			"Search subject, customer or conversation",
@@ -445,201 +435,6 @@ var handlers = new Map([
 			"How will you make money?",
 			"Why now?",
 			"Who else does this?",
-			"Hollow Oak support inbox",
-			"search",
-			"filters",
-			"assignment and overdue marks"
-		],
-		"voice": {
-			"voiceId": "SAz9YHcvj6GT2YYXdXww",
-			"model": "eleven_flash_v2_5",
-			"transcribeModel": "scribe_v3"
-		}
-	},
-	{
-		"recapId": "7b3c1bc4",
-		"language": "en",
-		"keyTerms": [
-			"Search subject, customer or conversation",
-			"Charged twice",
-			"November box",
-			".overdue-badge",
-			"Ask me anything",
-			"What is this?",
-			"Is this a video?",
-			"How does it work?",
-			"Who is it for?",
-			"Can I talk to it?",
-			"I want",
-			"How do I get it?",
-			"What does it cost?",
-			"How will you make money?",
-			"Why now?",
-			"Who else does this?",
-			"Hollow Oak support inbox",
-			"search",
-			"filters",
-			"assignment and overdue marks"
-		],
-		"voice": {
-			"voiceId": "SAz9YHcvj6GT2YYXdXww",
-			"model": "eleven_flash_v2_5",
-			"transcribeModel": "scribe_v3"
-		}
-	},
-	{
-		"recapId": "668a5798",
-		"language": "en",
-		"keyTerms": [
-			"Search subject, customer or conversation",
-			".overdue-badge",
-			"Charged twice",
-			"November box",
-			"Your recap",
-			"Three requests",
-			"The real app",
-			"How the server does it",
-			"Changes",
-			"Ask me",
-			"Is this a video?",
-			"How does it work?",
-			"Who is it for?",
-			"Can I talk to it?",
-			"How do I get it?",
-			"What is this?",
-			"I want",
-			"What does it cost?",
-			"Can I click the diagrams?",
-			"Hollow Oak support inbox",
-			"search",
-			"filters",
-			"assignment and overdue marks"
-		],
-		"voice": {
-			"voiceId": "SAz9YHcvj6GT2YYXdXww",
-			"model": "eleven_flash_v2_5",
-			"transcribeModel": "scribe_v3"
-		}
-	},
-	{
-		"recapId": "6861e210",
-		"language": "en",
-		"keyTerms": [
-			"Charged twice",
-			"November box",
-			"Assignee",
-			"Back to inbox",
-			".overdue-badge",
-			"What recapp is",
-			"Your turn: the real app",
-			"Your turn: the diagram",
-			"Your turn: a change",
-			"Hollow Oak support inbox",
-			"search",
-			"filters",
-			"assignment and overdue marks"
-		],
-		"voice": {
-			"voiceId": "SAz9YHcvj6GT2YYXdXww",
-			"model": "eleven_flash_v2_5",
-			"transcribeModel": "scribe_v3"
-		}
-	},
-	{
-		"recapId": "d2612931",
-		"language": "en",
-		"keyTerms": [
-			"Search subject, customer or conversation",
-			"Charged twice",
-			"November box",
-			"Assignee",
-			"Your chat with Claude Code",
-			"Your recap",
-			"The real app",
-			"Whose ticket is it",
-			"How the server does it",
-			"That's recapp",
-			"Hollow Oak support inbox",
-			"search",
-			"filters",
-			"assignment and overdue marks"
-		],
-		"voice": {
-			"voiceId": "SAz9YHcvj6GT2YYXdXww",
-			"model": "eleven_flash_v2_5",
-			"transcribeModel": "scribe_v3"
-		}
-	},
-	{
-		"recapId": "cd434c07",
-		"language": "en",
-		"keyTerms": [
-			"Search subject, customer or conversation",
-			"Charged twice",
-			"November box",
-			"Assignee",
-			"Back to inbox",
-			"Overdue",
-			"What recapp is",
-			"Maya's report",
-			"See it live",
-			"Follow the money",
-			"Your decision",
-			"find any ticket",
-			"an owner for each",
-			"late tickets first"
-		],
-		"voice": {
-			"voiceId": "SAz9YHcvj6GT2YYXdXww",
-			"model": "eleven_flash_v2_5",
-			"transcribeModel": "scribe_v3"
-		}
-	},
-	{
-		"recapId": "f264b99c",
-		"language": "en",
-		"keyTerms": [
-			"Your recap",
-			"Maya's inbox",
-			"Ask for a change",
-			"What came back",
-			"How it works inside",
-			"Now you",
-			"Hollow Oak support inbox",
-			"search",
-			"filters",
-			"assignment and overdue marks"
-		],
-		"voice": {
-			"voiceId": "SAz9YHcvj6GT2YYXdXww",
-			"model": "eleven_flash_v2_5",
-			"transcribeModel": "scribe_v3"
-		}
-	},
-	{
-		"recapId": "a4ccaf69",
-		"language": "en",
-		"keyTerms": [
-			"Charged twice",
-			"November box",
-			"Overdue",
-			"Search subject, customer or conversation",
-			".overdue-badge",
-			"Your chat with Claude Code",
-			"Your report",
-			"The real app",
-			"Ask for a change",
-			"What was never tested?",
-			"Is this a video?",
-			"How does it work?",
-			"Who is it for?",
-			"What does it cost?",
-			"How do I get it?",
-			"Can I talk to it?",
-			"I want",
-			"Show me the late tickets",
-			"Which tickets have no owner?",
-			"What is Claude Code?",
 			"Hollow Oak support inbox",
 			"search",
 			"filters",
