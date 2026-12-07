@@ -38,6 +38,7 @@ const HANDLERS = {
   ask: { module: "ask.js", factory: "askHandler" },
   transcribe: { module: "transcribe.js", factory: "transcribeHandler" },
 } as const;
+const ACCESS = { module: "access.js", factory: "accessHandler" } as const;
 
 async function readRecap(home: string, recapId: string): Promise<Recap> {
   const file = join(home, "recaps", recapId, "recap.json");
@@ -111,8 +112,12 @@ export default { fetch: async (request) => (handlers.get(await pick(request)) ??
 `;
 }
 
-async function bundle(name: keyof typeof HANDLERS, data: unknown[], outDir: string): Promise<string> {
-  const code = handlerCode(name, data);
+function accessCode(): string {
+  const module = fileURLToPath(new URL(ACCESS.module, import.meta.url));
+  return `import { ${ACCESS.factory} } from ${JSON.stringify(module)};\nexport default ${ACCESS.factory}();\n`;
+}
+
+async function bundle(name: string, code: string, outDir: string): Promise<string> {
   await build({
     configFile: false,
     envDir: false,
@@ -143,5 +148,13 @@ export async function buildFunctions(options: FunctionsOptions): Promise<string[
   for (const other of options.also ?? []) others.push(await functionData({ home: other.home, recapId: other.recapId, repoRoot: options.repoRoot, knowledge: other.knowledge }));
   const all = [main, ...others];
   const outDir = resolve(options.outDir);
-  return [await bundle("ask", all.map((data) => data.ask), outDir), await bundle("transcribe", all.map((data) => data.transcribe), outDir)];
+  return [
+    await bundle("ask", handlerCode("ask", all.map((data) => data.ask)), outDir),
+    await bundle("transcribe", handlerCode("transcribe", all.map((data) => data.transcribe)), outDir),
+    await buildAccess(outDir),
+  ];
+}
+
+export function buildAccess(outDir: string): Promise<string> {
+  return bundle("access", accessCode(), resolve(outDir));
 }

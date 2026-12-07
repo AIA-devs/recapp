@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RECAPP</title>
-<meta name="description" content="Talk through what your coding agents built instead of reading it.">
+<meta name="description" content="RECAPP’s AI demos new features live to colleagues, so developers don’t have to.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="RECAPP">
-<meta property="og:description" content="Talk through what your coding agents built instead of reading it.">
+<meta property="og:description" content="RECAPP’s AI demos new features live to colleagues, so developers don’t have to.">
 <meta property="og:site_name" content="RECAPP">
 <meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#0a0a0a">
@@ -33,19 +33,19 @@
     <a class="bar-logo" href="#top" aria-label="RECAPP, back to the top">
       <img src="/assets/logo.svg" width="103.288" height="21" alt="recapp">
     </a>
-    <button class="button bar-watch" type="button" data-action="play">Watch demo</button>
+    <button class="button bar-action" type="button" data-action="access">Request access</button>
   </div>
 </header>
 
 <main>
   <section class="hero" id="top">
     <div class="hero-body">
-      <p class="hero-lead">This was supposed to be a landing page, but...</p>
-      <h1 class="hero-text">Let <strong>recapp</strong> speak for itself.</h1>
+      <p class="hero-lead">Stop repeating the same demo.</p>
+      <h1 class="hero-text"><span class="hero-line"><strong>recapp</strong>’s AI demos new features</span> <span class="hero-line">live to colleagues,</span> <span class="hero-line">so developers don’t have to.</span></h1>
       <div class="hero-cta">
         <div class="hero-actions">
-          <button class="button button-accent" type="button" data-action="play">Watch demo</button>
-          <a class="button button-ghost" href="https://github.com/AIA-devs/recapp">Install from GitHub</a>
+          <button class="button button-accent" type="button" data-action="access">Request access</button>
+          <button class="button button-ghost" type="button" data-action="play">Watch demo</button>
         </div>
       </div>
     </div>
@@ -57,13 +57,57 @@
     </div>
   </section>
 
+  <section class="how" id="how">
+    <div class="how-body">
+      <div class="how-head">
+        <h2 class="how-title">One command, one link.</h2>
+        <p class="how-lead">From a code change to a live demo, and back as tickets.</p>
+      </div>
+      <ol class="how-steps">
+        <li class="how-step">
+          <div class="how-panel">
+            <span class="how-prompt" aria-hidden="true">&gt;</span>
+            <span class="how-code">/recapp</span>
+          </div>
+          <p class="how-label">01 · Developer</p>
+          <h3 class="how-name">One command</h3>
+          <p class="how-text">Builds the demo from the code change and returns a link.</p>
+        </li>
+        <li class="how-step">
+          <div class="how-panel">
+            <a class="how-link" href="/r/687e5c68" target="_blank" rel="noopener">recapp.space/r/687e5c68</a>
+          </div>
+          <p class="how-label">02 · Link</p>
+          <h3 class="how-name">A live demo</h3>
+          <p class="how-text">An AI voice guide clicks through the feature in a running copy of the app. Live, not a video.</p>
+        </li>
+        <li class="how-step">
+          <div class="how-panel">
+            <span class="how-chip">e.g. a failed payment</span>
+          </div>
+          <p class="how-label">03 · Colleagues</p>
+          <h3 class="how-name">Questions and requests</h3>
+          <p class="how-text">Viewers interrupt with a question or ask for a case nobody planned.</p>
+        </li>
+      </ol>
+      <p class="how-back">Bugs and change requests go back to the developer as Jira or Linear tickets, with a screenshot.</p>
+    </div>
+  </section>
+
   <section class="cta" id="cta">
     <div class="cta-body">
-      <h2 class="cta-title">You deserve better<br>than a wall of text.</h2>
-      <p class="cta-description">Watch, explore, and refine what your AI builds.</p>
-      <div class="cta-actions">
-        <a class="button cta-install" id="install" href="https://github.com/AIA-devs/recapp">Install from GitHub</a>
-      </div>
+      <h2 class="cta-title">One link instead of<br>a demo meeting.</h2>
+      <p class="cta-description">Request access for your team.</p>
+      <form class="access" id="access" novalidate>
+        <div class="access-row">
+          <label class="access-label" for="access-email">Work email</label>
+          <input class="access-input" id="access-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="you@company.com" required>
+          <input class="access-trap" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <button class="button access-submit" type="submit">Request access</button>
+        </div>
+        <p class="access-status" role="status" aria-live="polite" hidden></p>
+        <p class="access-note">We use your address only to reply about access. <a href="/privacy.html">Privacy</a></p>
+      </form>
     </div>
   </section>
 </main>
@@ -77,7 +121,7 @@
       <span class="footer-copy">© 2026 RECAPP</span>
     </div>
     <nav class="footer-links">
-      <a href="https://github.com/AIA-devs/recapp">GitHub</a>
+      <a href="https://www.linkedin.com/company/recapp-ai/" target="_blank" rel="noopener">LinkedIn</a>
       <a href="/terms.html">Terms</a>
       <a href="/privacy.html">Privacy</a>
     </nav>
@@ -87,5 +131,6 @@
 <script src="/pitch/slides.js"></script>
 <script src="/pitch/player.js"></script>
 <script src="/pitch/deck.js"></script>
+<script src="/access.js"></script>
 </body>
 </html>
