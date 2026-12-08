@@ -10,6 +10,8 @@
 .cta {
   position: relative;
   isolation: isolate;
+  justify-content: center;
+  min-height: calc(100svh - 87px);
   padding: clamp(72px, 9.72vw, 140px) var(--gutter);
   color: var(--bg);
   background: var(--lime);
@@ -46,30 +48,117 @@
   line-height: 1.5;
 }
 
-.cta-actions {
-  gap: 20px;
+.access {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(100%, 480px);
+  margin: 0;
 }
 
-.cta-actions .button {
+.access-row {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  width: 100%;
+}
+
+.access-label,
+.access-trap {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.access-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 50px;
+  padding: 14px 16px;
+  border: 1px solid var(--bg);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--bg);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 20px;
+}
+
+.access-input::placeholder {
+  color: rgb(10 10 10 / 0.55);
+  opacity: 1;
+}
+
+.access-submit {
   min-height: 50px;
   justify-content: center;
   border: 1px solid var(--bg);
   border-radius: 8px;
-}
-
-.cta-install {
   color: var(--lime);
   background: var(--bg);
 }
 
-.cta-install:hover {
+.access-submit:hover {
   color: var(--bg);
   background: var(--lime);
 }
 
-.cta-actions .button:focus-visible {
-  outline-color: var(--bg);
-  outline-offset: 4px;
+.access-submit[aria-disabled="true"] {
+  color: var(--lime);
+  background: var(--bg);
+  opacity: 0.6;
+  cursor: default;
+}
+
+.access-input:focus-visible,
+.access-submit:focus-visible,
+.access-note a:focus-visible {
+  outline: 2px solid var(--bg);
+  outline-offset: 3px;
+}
+
+.access-status,
+.access-note {
+  margin: 14px 0 0;
+}
+
+.access-status {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+
+.access-status:empty,
+.access[data-state="sent"] .access-status {
+  margin-top: 0;
+}
+
+.access[data-state="sent"] .access-row,
+.access[data-state="sent"] .access-note,
+.cta-body:has(.access[data-state="sent"]) .cta-description {
+  display: none;
+}
+
+.access[data-state="sent"] .access-status {
+  font-size: clamp(16px, 1.4vw, 20px);
+  line-height: 1.5;
+}
+
+.access-note {
+  font-size: 13px;
+  line-height: 18px;
+  color: rgb(10 10 10 / 0.72);
+}
+
+.access-note a {
+  color: var(--bg);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 @media (max-width: 640px) {
@@ -89,6 +178,7 @@
   }
 
   .cta {
+    min-height: 0;
     padding-top: clamp(110px, 28vw, 158px);
   }
 
@@ -96,7 +186,8 @@
     gap: 20px;
   }
 
-  .cta-actions {
-    gap: 12px;
+  .access-row {
+    flex-direction: column;
+    gap: 10px;
   }
 }

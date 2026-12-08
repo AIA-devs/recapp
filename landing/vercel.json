@@ -15,6 +15,9 @@
     },
     "api/transcribe.mjs": {
       "maxDuration": 30
+    },
+    "api/access.mjs": {
+      "maxDuration": 15
     }
   }
 }

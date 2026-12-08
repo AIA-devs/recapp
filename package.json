@@ -30,6 +30,7 @@
     "showcase": "npm run build && node dist/e2e/showcase.js",
     "tour": "npm run build && node dist/tour/build.js",
     "landing:build": "npm run build && node dist/landing/build.js",
+    "landing:scripts": "npm run build:server && node dist/landing/page/build.js",
     "landing:preview": "npm run build:server && node dist/landing/preview.js",
     "e2e:install": "npm run build && node dist/e2e/install.js",
     "e2e:embedded": "npm run build && node dist/e2e/embedded.js",

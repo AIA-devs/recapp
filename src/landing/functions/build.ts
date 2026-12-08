@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build, type Plugin } from "vite";
@@ -34,10 +34,12 @@ export interface FunctionData {
 
 export const TOUR_SHOW = join("landing", "demos", "wip-board", "show.json");
 const ENTRY = "\0landing-function";
+const MODULE_MARK = /^\/\/ \S+\.(?:[cm]?js|json)\r?\n/gm;
 const HANDLERS = {
   ask: { module: "ask.js", factory: "askHandler" },
   transcribe: { module: "transcribe.js", factory: "transcribeHandler" },
 } as const;
+const ACCESS = { module: "access.js", factory: "accessHandler" } as const;
 
 async function readRecap(home: string, recapId: string): Promise<Recap> {
   const file = join(home, "recaps", recapId, "recap.json");
@@ -111,8 +113,12 @@ export default { fetch: async (request) => (handlers.get(await pick(request)) ??
 `;
 }
 
-async function bundle(name: keyof typeof HANDLERS, data: unknown[], outDir: string): Promise<string> {
-  const code = handlerCode(name, data);
+function accessCode(): string {
+  const module = fileURLToPath(new URL(ACCESS.module, import.meta.url));
+  return `import { ${ACCESS.factory} } from ${JSON.stringify(module)};\nexport default ${ACCESS.factory}();\n`;
+}
+
+async function bundle(name: string, code: string, outDir: string): Promise<string> {
   await build({
     configFile: false,
     envDir: false,
@@ -134,7 +140,9 @@ async function bundle(name: keyof typeof HANDLERS, data: unknown[], outDir: stri
       },
     },
   });
-  return join(outDir, `${name}.mjs`);
+  const file = join(outDir, `${name}.mjs`);
+  await writeFile(file, (await readFile(file, "utf8")).replace(MODULE_MARK, ""));
+  return file;
 }
 
 export async function buildFunctions(options: FunctionsOptions): Promise<string[]> {
@@ -143,5 +151,13 @@ export async function buildFunctions(options: FunctionsOptions): Promise<string[
   for (const other of options.also ?? []) others.push(await functionData({ home: other.home, recapId: other.recapId, repoRoot: options.repoRoot, knowledge: other.knowledge }));
   const all = [main, ...others];
   const outDir = resolve(options.outDir);
-  return [await bundle("ask", all.map((data) => data.ask), outDir), await bundle("transcribe", all.map((data) => data.transcribe), outDir)];
+  return [
+    await bundle("ask", handlerCode("ask", all.map((data) => data.ask)), outDir),
+    await bundle("transcribe", handlerCode("transcribe", all.map((data) => data.transcribe)), outDir),
+    await buildAccess(outDir),
+  ];
+}
+
+export function buildAccess(outDir: string): Promise<string> {
+  return bundle("access", accessCode(), resolve(outDir));
 }

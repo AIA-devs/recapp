@@ -122,7 +122,7 @@ test("the build lays out the landing with only the files the show uses", async (
   assert.deepEqual(JSON.parse(await readFile(join(landing, "vercel.json"), "utf8")), VERCEL_CONFIG);
   assert.deepEqual(VERCEL_CONFIG, {
     rewrites: [{ source: "/r/:id", destination: "/demo/index.html" }],
-    functions: { "api/ask.mjs": { maxDuration: 120 }, "api/transcribe.mjs": { maxDuration: 30 } },
+    functions: { "api/ask.mjs": { maxDuration: 120 }, "api/transcribe.mjs": { maxDuration: 30 }, "api/access.mjs": { maxDuration: 15 } },
   });
   assert.equal(await readFile(join(landing, "config.js"), "utf8"), landingConfig("abcd1234"));
   assert.equal(landingConfig("abcd1234"), 'window.RECAPP_LANDING = {\n  recappOrigin: window.location.origin,\n  tourRecapId: "abcd1234",\n  viewerKey: ""\n};\n');

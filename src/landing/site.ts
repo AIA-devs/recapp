@@ -148,6 +148,7 @@ export const VERCEL_CONFIG = {
   functions: {
     "api/ask.mjs": { maxDuration: 120 },
     "api/transcribe.mjs": { maxDuration: 30 },
+    "api/access.mjs": { maxDuration: 15 },
   },
 };
 
