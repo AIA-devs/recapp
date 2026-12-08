@@ -35049,79 +35049,6 @@ var handlers = new Map([
 				},
 				"points": [
 					{
-						"title": "The developer's chat with Claude Code",
-						"relatesTo": [],
-						"beats": [
-							{
-								"kind": "say",
-								"text": "A developer built three features with an AI coder.",
-								"action": "",
-								"find": "",
-								"role": "",
-								"query": "",
-								"value": "",
-								"chat": "ask",
-								"hold": 1200
-							},
-							{
-								"kind": "say",
-								"text": "The agent's summary is three pages. The team wants a demo instead.",
-								"action": "",
-								"find": "",
-								"role": "",
-								"query": "",
-								"value": "",
-								"chat": "answer",
-								"hold": 1400
-							},
-							{
-								"kind": "say",
-								"text": "So the developer types slash recapp, and sends one link.",
-								"action": "",
-								"find": "",
-								"role": "",
-								"query": "",
-								"value": "",
-								"chat": "recapp",
-								"hold": 2200
-							}
-						],
-						"visual": {
-							"kind": "none",
-							"source": "",
-							"caption": ""
-						},
-						"template": "",
-						"intro": true,
-						"chat": {
-							"look": "web",
-							"agent": "Claude Code",
-							"project": "hollow-oak-support",
-							"request": "Our support inbox needs search and filters, a way to assign tickets to the team, and a flag on tickets where a customer has waited too long. Check that it all works.",
-							"work": [
-								"Read server.js",
-								"Read store.js",
-								"Edit store.js",
-								"Edit server.js",
-								"Edit public/app.js",
-								"Bash npm start",
-								"Bash curl /api/tickets?q=refund",
-								"Bash curl /api/tickets?status=bogus",
-								"Edit public/ticket.js",
-								"Bash curl -X POST /api/tickets/1054/assignee",
-								"Edit store.js",
-								"Bash curl /api/tickets?overdue=1",
-								"Bash npm run reset"
-							],
-							"worked": "Worked for 4m 52s · 130 tool uses",
-							"answer": "## Search and filters\n\nThe inbox now has search, status tabs with counts, and a priority dropdown. I tested the server side with curl. I couldn't open a browser, so the page behavior (tabs, URL updates, back button, empty state) is untested.\n\n**What I checked with curl**\n- With no filters, the counts are 24 all, 11 open, 6 pending and 7 solved.\n- `q=refund` returns 3 tickets, and the tab counts are 2 open, 0 pending, 1 solved. One match is \"Refund for a broken grinder\". Another, \"Subscription renewed after I cancelled\", matches only through its conversation text.\n- `q=PRIYA raman` finds Priya's ticket, so search ignores case, and a customer name works.\n- `priority=urgent` gives 3 tickets, and the counts follow the priority.\n- `status=pending` lists the 6 pending tickets, and the counts still show all the statuses.\n- `q=zzzz` returns no tickets and zero counts.\n- `status=bogus` returns a 400 error.\n- The page HTML is served with the new controls.\n- I didn't test `status` combined with `q` or `priority`, because my shell wouldn't run a URL containing `&`. The code applies all three together.\n\n**How it works**\n- **Search:** it covers the subject, the customer's name and email, and every message in the conversation. Each word you type has to appear somewhere in the ticket, so `refund grinder` narrows the results.\n- **Server filtering:** `GET /api/tickets` now takes `q`, `status` and `priority`, and returns `{ tickets, counts }`. The filtering is in `store.js` and `server.js`.\n- **Counts:** they follow the search and the priority but not the status tab, so each tab shows what it would list.\n- **Address:** the search, status and priority are kept as `?q=…&status=…&priority=…`.\n  - The page restores them on load.\n  - The back and forward buttons restore them too.\n  - Typing in the search box updates the address without adding history entries. Changing a tab or the priority adds one.\n- **Nothing matches:** the list shows \"No tickets match these filters.\" with a **Clear filters** button.\n- **Other details:**\n  - Typing waits 200 ms before searching.\n  - A slow, older response can't overwrite a newer one.\n  - A bad `status` or `priority` in a shared link falls back to \"all\".\n  - The header line now says \"N tickets\", or \"N tickets found\" when filtering. It no longer says how many are open, because the Open tab shows that.\n\nI added no libraries. I stopped the server I started, and I didn't commit anything. The changes are in `store.js`, `server.js`, `public/app.js`, `public/index.html` and `public/styles.css`.\n\n## Assigning tickets\n\nYou can now assign tickets to people on the team. I tested the server side with curl, but I couldn't open a browser, so I haven't seen the screens. That means the inbox column, the tab layout and the ticket-page dropdown still need a quick look from you.\n\n**What it does**\n- **Ticket page:** there is an Assignee dropdown with \"Unassigned\" and the four team members, with \"(you)\" next to Maya. The change saves right away and shows \"Saved\".\n- **Inbox:** a new Owner column shows the assignee's initials in a colored circle. Hovering shows the full name, and unassigned tickets show \"—\". The column is hidden on narrow screens, as the customer and updated columns already are.\n- **Views:** a new row of tabs above the status tabs reads \"All tickets\", \"Mine\" and \"Unassigned\", each with a count. It works together with search, priority and status. The address keeps it as `?view=mine` or `?view=unassigned`.\n  - The status tab counts follow the chosen view.\n  - The view counts follow the chosen status.\n  - Both follow the search and the priority.\n- **Server:** assignments are saved on the server, and anyone who isn't on the team is refused with a 400 error.\n- **Starting point:** a ticket starts assigned to the last team member who answered it. Tickets only the customer has written to start unassigned. `npm run reset` restores this. A saved `data/inbox.json` from before this change gets the same starting point the first time it's read.\n\n**What I checked with curl**\n- After a reset, 3 tickets are Maya's, 10 are unassigned and the rest belong to Sam, Lena and Jordan. For example, #1038 starts with Sam, who answered it last, even though the customer wrote after.\n- The combination `q=refund`, `view=mine` and `status=open` returns only #1054 once it's assigned to Maya. The counts match: 1 open in the status tabs, and 2 / 1 / 0 for all / mine / unassigned.\n- Assigning to Maya works. Assigning to `mallory`, to `customer` or to a number returns 400. Assigning on a ticket that doesn't exist returns 404. A bad `view` value returns 400.\n- Testing found a bug: unassigning a ticket was silently undone on the next load, because the default assignee was refilled whenever the value was empty. I fixed it so only a missing value gets the default. Then I confirmed that #1038 stays unassigned across requests, and that a reset puts it back with Sam.\n- I didn't test an old `data/inbox.json` that has no assignee field, because I wasn't writing scratch files. That path shares the same default code the reset uses.\n\nThe server I started is stopped, and the inbox data is back at the seed. Nothing is committed. The earlier search and filter work is also still uncommitted.\n\n## Overdue tickets\n\nOverdue tickets are now marked, sorted to the top and filterable. I checked it with curl against the seed data, but I haven't opened it in a browser. The red badge, the Overdue toggle and the row tint are untested by eye.\n\n**How it works**\n- **Overdue rule:** the server works it out on every list request and stores nothing. A ticket is overdue when it's open, the customer wrote last, and that message is older than the limit for its priority (urgent 60 min, high 4 h, normal 24 h, low 48 h). The limits are in `ANSWER_WITHIN` in `store.js`.\n- **List:** each ticket comes back with `overdue` and `waitingMinutes`. Overdue tickets sort first, longest wait at the top, then the rest by latest activity. I chose longest-wait-first within the overdue group so the worst case is the first row.\n- **Row:** an overdue row gets a red badge like \"Overdue · waiting 6 h\", plus a faint tint.\n- **Filter:** an \"Overdue\" toggle sits beside Mine and Unassigned, with a count, and is kept in the address as `?overdue=1`. Click it again to turn it off. The count follows the search, priority, status and view, and the other tab counts now follow the Overdue filter.\n- **Clearing:** nothing is stored, so a reply clears the mark on the next load. \"Clear filters\" also resets this filter.\n\n**What I checked against the seed**\n- Exactly 5 tickets were overdue, and I confirmed each by hand against the limits:\n\n| Ticket | Priority | Waiting |\n|---|---|---|\n| #1038 | urgent | 40 h |\n| #1041 | high | 30 h |\n| #1045 | normal | 26 h |\n| #1050 | high | 6 h |\n| #1048 | urgent | 80 min |\n\n- Nearby tickets that should not be overdue were not:\n  - #1054 (urgent, 36 min), #1053 (high, about 2 h), #1052 and #1051 (normal, 1 h and 5 h), #1032 and #1031 (low, 4 h and 30 h).\n  - #1047, which the customer wrote last, but it's solved.\n- Search, priority and view all follow the filter. `priority=high` with `view=unassigned` and `overdue=1` returns #1041 and #1050, and `overdueCount` is 2. A search for \"delivery\" lists its two overdue hits first, and the Overdue count is 2.\n- I replied to #1048, which is urgent and was overdue. The next list no longer showed it, and the overdue count went from 5 to 4.\n- `overdue=yes` returns a 400 error.\n\n**Not checked**\n- Exact boundaries, such as 60 versus 61 minutes: the code uses \"longer than\", so exactly at the limit is still on time. A direct check wasn't approved here.\n- A low-priority ticket going overdue, since no seed ticket is that old.\n\nThe server is stopped and the inbox data is back at the seed. Nothing from this or the earlier steps is committed yet.",
-							"command": "/recapp",
-							"hint": "recapp builds a live demo and returns a link",
-							"preparing": "Building the demo",
-							"link": "recapp.space/r/{id}"
-						}
-					},
-					{
 						"title": "What's in this demo",
 						"relatesTo": [],
 						"beats": [{
@@ -36673,7 +36600,7 @@ var handlers = new Map([
 				]
 			},
 			"timeline": {
-				"duration": 233805,
+				"duration": 218277,
 				"viewport": {
 					"width": 1280,
 					"height": 800
@@ -36684,210 +36611,7 @@ var handlers = new Map([
 						"beatIndex": 0,
 						"kind": "say",
 						"start": 0,
-						"end": 3880,
-						"snapshotId": null,
-						"failed": false,
-						"visualStep": null,
-						"clip": {
-							"file": "b464549b789f668d7c35ce1ef0c6ec63d0a81484d5529149a3c3de6e5b1d8597.mp3",
-							"durationMs": 2560,
-							"words": [
-								{
-									"text": "A",
-									"startMs": 0,
-									"endMs": 64
-								},
-								{
-									"text": "developer",
-									"startMs": 288,
-									"endMs": 512
-								},
-								{
-									"text": "built",
-									"startMs": 576,
-									"endMs": 768
-								},
-								{
-									"text": "three",
-									"startMs": 832,
-									"endMs": 1024
-								},
-								{
-									"text": "features",
-									"startMs": 1152,
-									"endMs": 1472
-								},
-								{
-									"text": "with",
-									"startMs": 1536,
-									"endMs": 1600
-								},
-								{
-									"text": "an",
-									"startMs": 1664,
-									"endMs": 1728
-								},
-								{
-									"text": "AI",
-									"startMs": 1792,
-									"endMs": 2048
-								},
-								{
-									"text": "coder.",
-									"startMs": 2208,
-									"endMs": 2624
-								}
-							]
-						}
-					},
-					{
-						"pointIndex": 0,
-						"beatIndex": 1,
-						"kind": "say",
-						"start": 3880,
-						"end": 9048,
-						"snapshotId": null,
-						"failed": false,
-						"visualStep": null,
-						"clip": {
-							"file": "459e6ca2b04fd0da2e075d458eaac163e67f9235272e106f64406059be7f64b6.mp3",
-							"durationMs": 3648,
-							"words": [
-								{
-									"text": "The",
-									"startMs": 0,
-									"endMs": 64
-								},
-								{
-									"text": "agent's",
-									"startMs": 192,
-									"endMs": 448
-								},
-								{
-									"text": "summary",
-									"startMs": 512,
-									"endMs": 832
-								},
-								{
-									"text": "is",
-									"startMs": 896,
-									"endMs": 1088
-								},
-								{
-									"text": "three",
-									"startMs": 1152,
-									"endMs": 1344
-								},
-								{
-									"text": "pages.",
-									"startMs": 1472,
-									"endMs": 2080
-								},
-								{
-									"text": "The",
-									"startMs": 2240,
-									"endMs": 2304
-								},
-								{
-									"text": "team",
-									"startMs": 2400,
-									"endMs": 2496
-								},
-								{
-									"text": "wants",
-									"startMs": 2538,
-									"endMs": 2624
-								},
-								{
-									"text": "a",
-									"startMs": 2688,
-									"endMs": 2752
-								},
-								{
-									"text": "demo",
-									"startMs": 2816,
-									"endMs": 3072
-								},
-								{
-									"text": "instead.",
-									"startMs": 3296,
-									"endMs": 3712
-								}
-							]
-						}
-					},
-					{
-						"pointIndex": 0,
-						"beatIndex": 2,
-						"kind": "say",
-						"start": 9048,
-						"end": 14568,
-						"snapshotId": null,
-						"failed": false,
-						"visualStep": null,
-						"clip": {
-							"file": "db7db03e6f48aa352a5b58270d37ccfe6aad08d0f1dd15c9ef798696e5830a41.mp3",
-							"durationMs": 3200,
-							"words": [
-								{
-									"text": "So",
-									"startMs": 0,
-									"endMs": 192
-								},
-								{
-									"text": "the",
-									"startMs": 320,
-									"endMs": 352
-								},
-								{
-									"text": "developer",
-									"startMs": 384,
-									"endMs": 768
-								},
-								{
-									"text": "types",
-									"startMs": 832,
-									"endMs": 1152
-								},
-								{
-									"text": "slash",
-									"startMs": 1280,
-									"endMs": 1536
-								},
-								{
-									"text": "recapp,",
-									"startMs": 1600,
-									"endMs": 2176
-								},
-								{
-									"text": "and",
-									"startMs": 2240,
-									"endMs": 2304
-								},
-								{
-									"text": "sends",
-									"startMs": 2336,
-									"endMs": 2560
-								},
-								{
-									"text": "one",
-									"startMs": 2624,
-									"endMs": 2752
-								},
-								{
-									"text": "link.",
-									"startMs": 2816,
-									"endMs": 3264
-								}
-							]
-						}
-					},
-					{
-						"pointIndex": 1,
-						"beatIndex": 0,
-						"kind": "say",
-						"start": 15528,
-						"end": 19616,
+						"end": 4088,
 						"snapshotId": null,
 						"failed": false,
 						"visualStep": -1,
@@ -36974,11 +36698,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 1,
+						"pointIndex": 0,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 19616,
-						"end": 23408,
+						"start": 4088,
+						"end": 7880,
 						"snapshotId": null,
 						"failed": false,
 						"visualStep": 0,
@@ -37040,11 +36764,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 2,
+						"pointIndex": 1,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 24368,
-						"end": 27520,
+						"start": 8840,
+						"end": 11992,
 						"snapshotId": 0,
 						"failed": false,
 						"visualStep": null,
@@ -37106,11 +36830,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 2,
+						"pointIndex": 1,
 						"beatIndex": 1,
 						"kind": "do",
-						"start": 27520,
-						"end": 31072,
+						"start": 11992,
+						"end": 15544,
 						"snapshotId": 1,
 						"failed": false,
 						"visualStep": null,
@@ -37172,11 +36896,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 2,
+						"pointIndex": 1,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 31072,
-						"end": 34776,
+						"start": 15544,
+						"end": 19248,
 						"snapshotId": 1,
 						"failed": false,
 						"visualStep": null,
@@ -37238,11 +36962,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 2,
+						"pointIndex": 1,
 						"beatIndex": 3,
 						"kind": "do",
-						"start": 34776,
-						"end": 37936,
+						"start": 19248,
+						"end": 22408,
 						"snapshotId": 2,
 						"failed": false,
 						"visualStep": null,
@@ -37274,11 +36998,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 2,
+						"pointIndex": 1,
 						"beatIndex": 4,
 						"kind": "do",
-						"start": 37936,
-						"end": 41096,
+						"start": 22408,
+						"end": 25568,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": null,
@@ -37330,11 +37054,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 2,
+						"pointIndex": 1,
 						"beatIndex": 5,
 						"kind": "do",
-						"start": 41096,
-						"end": 44256,
+						"start": 25568,
+						"end": 28728,
 						"snapshotId": 4,
 						"failed": false,
 						"visualStep": null,
@@ -37371,11 +37095,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 2,
+						"pointIndex": 1,
 						"beatIndex": 6,
 						"kind": "say",
-						"start": 44256,
-						"end": 53408,
+						"start": 28728,
+						"end": 37880,
 						"snapshotId": 4,
 						"failed": false,
 						"visualStep": null,
@@ -37462,11 +37186,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 3,
+						"pointIndex": 2,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 54368,
-						"end": 56368,
+						"start": 38840,
+						"end": 40840,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": null,
@@ -37508,11 +37232,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 3,
+						"pointIndex": 2,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 56368,
-						"end": 62984,
+						"start": 40840,
+						"end": 47456,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": null,
@@ -37564,11 +37288,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 3,
+						"pointIndex": 2,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 62984,
-						"end": 65024,
+						"start": 47456,
+						"end": 49496,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": null,
@@ -37610,11 +37334,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 3,
+						"pointIndex": 2,
 						"beatIndex": 3,
 						"kind": "say",
-						"start": 65024,
-						"end": 68280,
+						"start": 49496,
+						"end": 52752,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": null,
@@ -37686,11 +37410,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 4,
+						"pointIndex": 3,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 69240,
-						"end": 71408,
+						"start": 53712,
+						"end": 55880,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": -1,
@@ -37747,11 +37471,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 4,
+						"pointIndex": 3,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 71408,
-						"end": 75488,
+						"start": 55880,
+						"end": 59960,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": 0,
@@ -37818,11 +37542,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 4,
+						"pointIndex": 3,
 						"beatIndex": 2,
 						"kind": "show",
-						"start": 75488,
-						"end": 78064,
+						"start": 59960,
+						"end": 62536,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": 1,
@@ -37874,11 +37598,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 4,
+						"pointIndex": 3,
 						"beatIndex": 3,
 						"kind": "say",
-						"start": 78064,
-						"end": 83936,
+						"start": 62536,
+						"end": 68408,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": 1,
@@ -37935,11 +37659,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 4,
+						"pointIndex": 3,
 						"beatIndex": 4,
 						"kind": "show",
-						"start": 83936,
-						"end": 88368,
+						"start": 68408,
+						"end": 72840,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": 2,
@@ -38016,11 +37740,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 4,
+						"pointIndex": 3,
 						"beatIndex": 5,
 						"kind": "show",
-						"start": 88368,
-						"end": 92416,
+						"start": 72840,
+						"end": 76888,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": 3,
@@ -38097,11 +37821,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 5,
+						"pointIndex": 4,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 93376,
-						"end": 97552,
+						"start": 77848,
+						"end": 82024,
 						"snapshotId": 6,
 						"failed": false,
 						"visualStep": null,
@@ -38183,11 +37907,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 5,
+						"pointIndex": 4,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 97552,
-						"end": 100360,
+						"start": 82024,
+						"end": 84832,
 						"snapshotId": 6,
 						"failed": false,
 						"visualStep": null,
@@ -38239,11 +37963,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 5,
+						"pointIndex": 4,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 100360,
-						"end": 101312,
+						"start": 84832,
+						"end": 85784,
 						"snapshotId": 6,
 						"failed": false,
 						"visualStep": null,
@@ -38262,11 +37986,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 6,
+						"pointIndex": 5,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 101312,
-						"end": 105424,
+						"start": 85784,
+						"end": 89896,
 						"snapshotId": 7,
 						"failed": false,
 						"visualStep": null,
@@ -38333,11 +38057,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 6,
+						"pointIndex": 5,
 						"beatIndex": 1,
 						"kind": "do",
-						"start": 105424,
-						"end": 109088,
+						"start": 89896,
+						"end": 93560,
 						"snapshotId": 8,
 						"failed": false,
 						"visualStep": null,
@@ -38404,11 +38128,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 6,
+						"pointIndex": 5,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 109088,
-						"end": 114968,
+						"start": 93560,
+						"end": 99440,
 						"snapshotId": 8,
 						"failed": false,
 						"visualStep": null,
@@ -38525,11 +38249,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 7,
+						"pointIndex": 6,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 115688,
-						"end": 119160,
+						"start": 100160,
+						"end": 103632,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": null,
@@ -38591,11 +38315,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 8,
+						"pointIndex": 7,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 119880,
-						"end": 123928,
+						"start": 104352,
+						"end": 108400,
 						"snapshotId": 10,
 						"failed": false,
 						"visualStep": null,
@@ -38682,11 +38406,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 8,
+						"pointIndex": 7,
 						"beatIndex": 1,
 						"kind": "do",
-						"start": 123928,
-						"end": 127392,
+						"start": 108400,
+						"end": 111864,
 						"snapshotId": 11,
 						"failed": false,
 						"visualStep": null,
@@ -38723,11 +38447,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 9,
+						"pointIndex": 8,
 						"beatIndex": 0,
 						"kind": "show",
-						"start": 128112,
-						"end": 131968,
+						"start": 112584,
+						"end": 116440,
 						"snapshotId": 11,
 						"failed": false,
 						"visualStep": 0,
@@ -38799,11 +38523,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 9,
+						"pointIndex": 8,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 131968,
-						"end": 136656,
+						"start": 116440,
+						"end": 121128,
 						"snapshotId": 11,
 						"failed": false,
 						"visualStep": 1,
@@ -38885,11 +38609,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 9,
+						"pointIndex": 8,
 						"beatIndex": 2,
 						"kind": "show",
-						"start": 136656,
-						"end": 140448,
+						"start": 121128,
+						"end": 124920,
 						"snapshotId": 11,
 						"failed": false,
 						"visualStep": 2,
@@ -38951,11 +38675,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 9,
+						"pointIndex": 8,
 						"beatIndex": 3,
 						"kind": "show",
-						"start": 140448,
-						"end": 144304,
+						"start": 124920,
+						"end": 128776,
 						"snapshotId": 11,
 						"failed": false,
 						"visualStep": 3,
@@ -39022,11 +38746,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 9,
+						"pointIndex": 8,
 						"beatIndex": 4,
 						"kind": "show",
-						"start": 144304,
-						"end": 148800,
+						"start": 128776,
+						"end": 133272,
 						"snapshotId": 11,
 						"failed": false,
 						"visualStep": 4,
@@ -39133,11 +38857,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 9,
+						"pointIndex": 8,
 						"beatIndex": 5,
 						"kind": "show",
-						"start": 148800,
-						"end": 152640,
+						"start": 133272,
+						"end": 137112,
 						"snapshotId": 11,
 						"failed": false,
 						"visualStep": 5,
@@ -39219,11 +38943,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 9,
+						"pointIndex": 8,
 						"beatIndex": 6,
 						"kind": "say",
-						"start": 152640,
-						"end": 154360,
+						"start": 137112,
+						"end": 138832,
 						"snapshotId": 11,
 						"failed": false,
 						"visualStep": 5,
@@ -39265,11 +38989,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 10,
+						"pointIndex": 9,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 155080,
-						"end": 158080,
+						"start": 139552,
+						"end": 142552,
 						"snapshotId": 11,
 						"failed": false,
 						"visualStep": -1,
@@ -39331,11 +39055,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 10,
+						"pointIndex": 9,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 158080,
-						"end": 162960,
+						"start": 142552,
+						"end": 147432,
 						"snapshotId": 11,
 						"failed": false,
 						"visualStep": 0,
@@ -39417,11 +39141,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 10,
+						"pointIndex": 9,
 						"beatIndex": 2,
 						"kind": "show",
-						"start": 162960,
-						"end": 166688,
+						"start": 147432,
+						"end": 151160,
 						"snapshotId": 11,
 						"failed": false,
 						"visualStep": 1,
@@ -39493,11 +39217,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 11,
+						"pointIndex": 10,
 						"beatIndex": 0,
 						"kind": "show",
-						"start": 167408,
-						"end": 170432,
+						"start": 151880,
+						"end": 154904,
 						"snapshotId": 11,
 						"failed": false,
 						"visualStep": 0,
@@ -39544,11 +39268,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 11,
+						"pointIndex": 10,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 170432,
-						"end": 175504,
+						"start": 154904,
+						"end": 159976,
 						"snapshotId": 11,
 						"failed": false,
 						"visualStep": 1,
@@ -39640,11 +39364,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 11,
+						"pointIndex": 10,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 175504,
-						"end": 178824,
+						"start": 159976,
+						"end": 163296,
 						"snapshotId": 11,
 						"failed": false,
 						"visualStep": 1,
@@ -39721,11 +39445,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 12,
+						"pointIndex": 11,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 179544,
-						"end": 181328,
+						"start": 164016,
+						"end": 165800,
 						"snapshotId": 11,
 						"failed": false,
 						"visualStep": null,
@@ -39762,11 +39486,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 12,
+						"pointIndex": 11,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 181328,
-						"end": 184328,
+						"start": 165800,
+						"end": 168800,
 						"snapshotId": 11,
 						"failed": false,
 						"visualStep": null,
@@ -39848,11 +39572,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 12,
+						"pointIndex": 11,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 184328,
-						"end": 185216,
+						"start": 168800,
+						"end": 169688,
 						"snapshotId": 11,
 						"failed": false,
 						"visualStep": null,
@@ -39879,11 +39603,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 13,
+						"pointIndex": 12,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 185936,
-						"end": 190240,
+						"start": 170408,
+						"end": 174712,
 						"snapshotId": 12,
 						"failed": false,
 						"visualStep": null,
@@ -39955,11 +39679,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 13,
+						"pointIndex": 12,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 190240,
-						"end": 193304,
+						"start": 174712,
+						"end": 177776,
 						"snapshotId": 12,
 						"failed": false,
 						"visualStep": null,
@@ -40021,11 +39745,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 13,
+						"pointIndex": 12,
 						"beatIndex": 2,
 						"kind": "do",
-						"start": 193304,
-						"end": 197077,
+						"start": 177776,
+						"end": 181549,
 						"snapshotId": 13,
 						"failed": false,
 						"visualStep": null,
@@ -40076,11 +39800,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 14,
+						"pointIndex": 13,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 197797,
-						"end": 201845,
+						"start": 182269,
+						"end": 186317,
 						"snapshotId": 14,
 						"failed": false,
 						"visualStep": null,
@@ -40142,11 +39866,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 14,
+						"pointIndex": 13,
 						"beatIndex": 1,
 						"kind": "do",
-						"start": 201845,
-						"end": 205005,
+						"start": 186317,
+						"end": 189477,
 						"snapshotId": 15,
 						"failed": false,
 						"visualStep": null,
@@ -40173,11 +39897,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 14,
+						"pointIndex": 13,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 205005,
-						"end": 208197,
+						"start": 189477,
+						"end": 192669,
 						"snapshotId": 15,
 						"failed": false,
 						"visualStep": null,
@@ -40259,11 +39983,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 14,
+						"pointIndex": 13,
 						"beatIndex": 3,
 						"kind": "say",
-						"start": 208197,
-						"end": 213373,
+						"start": 192669,
+						"end": 197845,
 						"snapshotId": 15,
 						"failed": false,
 						"visualStep": null,
@@ -40380,11 +40104,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 15,
+						"pointIndex": 14,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 214093,
-						"end": 219101,
+						"start": 198565,
+						"end": 203573,
 						"snapshotId": 16,
 						"failed": false,
 						"visualStep": null,
@@ -40466,11 +40190,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 16,
+						"pointIndex": 15,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 219821,
-						"end": 223549,
+						"start": 204293,
+						"end": 208021,
 						"snapshotId": 17,
 						"failed": false,
 						"visualStep": null,
@@ -40542,11 +40266,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 17,
+						"pointIndex": 16,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 224269,
-						"end": 229637,
+						"start": 208741,
+						"end": 214109,
 						"snapshotId": 17,
 						"failed": false,
 						"visualStep": null,
@@ -40653,11 +40377,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 17,
+						"pointIndex": 16,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 229637,
-						"end": 233085,
+						"start": 214109,
+						"end": 217557,
 						"snapshotId": 17,
 						"failed": false,
 						"visualStep": null,
@@ -40727,88 +40451,84 @@ var handlers = new Map([
 				"points": [
 					{
 						"start": 0,
-						"end": 15528
+						"end": 8840
 					},
 					{
-						"start": 15528,
-						"end": 24368
+						"start": 8840,
+						"end": 38840
 					},
 					{
-						"start": 24368,
-						"end": 54368
+						"start": 38840,
+						"end": 53712
 					},
 					{
-						"start": 54368,
-						"end": 69240
+						"start": 53712,
+						"end": 77848
 					},
 					{
-						"start": 69240,
-						"end": 93376
+						"start": 77848,
+						"end": 85784
 					},
 					{
-						"start": 93376,
-						"end": 101312
+						"start": 85784,
+						"end": 100160
 					},
 					{
-						"start": 101312,
-						"end": 115688
+						"start": 100160,
+						"end": 104352
 					},
 					{
-						"start": 115688,
-						"end": 119880
+						"start": 104352,
+						"end": 112584
 					},
 					{
-						"start": 119880,
-						"end": 128112
+						"start": 112584,
+						"end": 139552
 					},
 					{
-						"start": 128112,
-						"end": 155080
+						"start": 139552,
+						"end": 151880
 					},
 					{
-						"start": 155080,
-						"end": 167408
+						"start": 151880,
+						"end": 164016
 					},
 					{
-						"start": 167408,
-						"end": 179544
+						"start": 164016,
+						"end": 170408
 					},
 					{
-						"start": 179544,
-						"end": 185936
+						"start": 170408,
+						"end": 182269
 					},
 					{
-						"start": 185936,
-						"end": 197797
+						"start": 182269,
+						"end": 198565
 					},
 					{
-						"start": 197797,
-						"end": 214093
+						"start": 198565,
+						"end": 204293
 					},
 					{
-						"start": 214093,
-						"end": 219821
+						"start": 204293,
+						"end": 208741
 					},
 					{
-						"start": 219821,
-						"end": 224269
-					},
-					{
-						"start": 224269,
-						"end": 233805
+						"start": 208741,
+						"end": 218277
 					}
 				],
-				"main": 101312,
+				"main": 85784,
 				"pace": 1.25
 			},
 			"failures": [],
 			"snapshots": [
 				{
 					"id": 0,
-					"pointIndex": 2,
+					"pointIndex": 1,
 					"beatIndex": 0,
 					"file": "0000.png",
-					"url": "http://127.0.0.1:42367/",
+					"url": "http://127.0.0.1:37745/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -40816,10 +40536,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 1,
-					"pointIndex": 2,
+					"pointIndex": 1,
 					"beatIndex": 1,
 					"file": "0001.png",
-					"url": "http://127.0.0.1:42367/?q=refund",
+					"url": "http://127.0.0.1:37745/?q=refund",
 					"status": 200,
 					"box": {
 						"x": 68,
@@ -40829,16 +40549,16 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0001-before.png",
-						"url": "http://127.0.0.1:42367/"
+						"url": "http://127.0.0.1:37745/"
 					},
 					"scroll": null
 				},
 				{
 					"id": 2,
-					"pointIndex": 2,
+					"pointIndex": 1,
 					"beatIndex": 3,
 					"file": "0002.png",
-					"url": "http://127.0.0.1:42367/tickets/1038",
+					"url": "http://127.0.0.1:37745/tickets/1038",
 					"status": 200,
 					"box": {
 						"x": 69,
@@ -40848,16 +40568,16 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0002-before.png",
-						"url": "http://127.0.0.1:42367/?q=refund"
+						"url": "http://127.0.0.1:37745/?q=refund"
 					},
 					"scroll": null
 				},
 				{
 					"id": 3,
-					"pointIndex": 2,
+					"pointIndex": 1,
 					"beatIndex": 4,
 					"file": "0003.png",
-					"url": "http://127.0.0.1:42367/tickets/1038",
+					"url": "http://127.0.0.1:37745/tickets/1038",
 					"status": 200,
 					"box": {
 						"x": 1035,
@@ -40867,16 +40587,16 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0003-before.png",
-						"url": "http://127.0.0.1:42367/tickets/1038"
+						"url": "http://127.0.0.1:37745/tickets/1038"
 					},
 					"scroll": null
 				},
 				{
 					"id": 4,
-					"pointIndex": 2,
+					"pointIndex": 1,
 					"beatIndex": 5,
 					"file": "0004.png",
-					"url": "http://127.0.0.1:42367/",
+					"url": "http://127.0.0.1:37745/",
 					"status": 200,
 					"box": {
 						"x": 68,
@@ -40886,16 +40606,16 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0004-before.png",
-						"url": "http://127.0.0.1:42367/tickets/1038"
+						"url": "http://127.0.0.1:37745/tickets/1038"
 					},
 					"scroll": null
 				},
 				{
 					"id": 5,
-					"pointIndex": 3,
+					"pointIndex": 2,
 					"beatIndex": 0,
 					"file": "0005.png",
-					"url": "http://127.0.0.1:42367/",
+					"url": "http://127.0.0.1:37745/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -40903,10 +40623,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 6,
-					"pointIndex": 5,
+					"pointIndex": 4,
 					"beatIndex": 0,
 					"file": "0006.png",
-					"url": "http://127.0.0.1:42367/",
+					"url": "http://127.0.0.1:37745/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -40914,10 +40634,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 7,
-					"pointIndex": 6,
+					"pointIndex": 5,
 					"beatIndex": 0,
 					"file": "0007.png",
-					"url": "http://127.0.0.1:42367/",
+					"url": "http://127.0.0.1:37745/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -40925,10 +40645,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 8,
-					"pointIndex": 6,
+					"pointIndex": 5,
 					"beatIndex": 1,
 					"file": "0008.png",
-					"url": "http://127.0.0.1:42367/?overdue=1",
+					"url": "http://127.0.0.1:37745/?overdue=1",
 					"status": 200,
 					"box": {
 						"x": 436.328125,
@@ -40938,16 +40658,16 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0008-before.png",
-						"url": "http://127.0.0.1:42367/"
+						"url": "http://127.0.0.1:37745/"
 					},
 					"scroll": null
 				},
 				{
 					"id": 9,
-					"pointIndex": 7,
+					"pointIndex": 6,
 					"beatIndex": 0,
 					"file": "0009.png",
-					"url": "http://127.0.0.1:42367/?priority=urgent",
+					"url": "http://127.0.0.1:37745/?priority=urgent",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -40955,10 +40675,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 10,
-					"pointIndex": 8,
+					"pointIndex": 7,
 					"beatIndex": 0,
 					"file": "0010.png",
-					"url": "http://127.0.0.1:42367/",
+					"url": "http://127.0.0.1:37745/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -40966,10 +40686,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 11,
-					"pointIndex": 8,
+					"pointIndex": 7,
 					"beatIndex": 1,
 					"file": "0011.png",
-					"url": "http://127.0.0.1:42367/?q=decaf",
+					"url": "http://127.0.0.1:37745/?q=decaf",
 					"status": 200,
 					"box": {
 						"x": 68,
@@ -40979,16 +40699,16 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0011-before.png",
-						"url": "http://127.0.0.1:42367/"
+						"url": "http://127.0.0.1:37745/"
 					},
 					"scroll": null
 				},
 				{
 					"id": 12,
-					"pointIndex": 13,
+					"pointIndex": 12,
 					"beatIndex": 0,
 					"file": "0012.png",
-					"url": "http://127.0.0.1:42367/",
+					"url": "http://127.0.0.1:37745/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -40996,10 +40716,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 13,
-					"pointIndex": 13,
+					"pointIndex": 12,
 					"beatIndex": 2,
 					"file": "0013.png",
-					"url": "http://127.0.0.1:42367/tickets/1054",
+					"url": "http://127.0.0.1:37745/tickets/1054",
 					"status": 200,
 					"box": {
 						"x": 69,
@@ -41009,7 +40729,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0013-before.png",
-						"url": "http://127.0.0.1:42367/"
+						"url": "http://127.0.0.1:37745/"
 					},
 					"scroll": {
 						"from": 0,
@@ -41025,10 +40745,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 14,
-					"pointIndex": 14,
+					"pointIndex": 13,
 					"beatIndex": 0,
 					"file": "0014.png",
-					"url": "http://127.0.0.1:42367/",
+					"url": "http://127.0.0.1:37745/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -41036,10 +40756,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 15,
-					"pointIndex": 14,
+					"pointIndex": 13,
 					"beatIndex": 1,
 					"file": "0015.png",
-					"url": "http://127.0.0.1:42367/",
+					"url": "http://127.0.0.1:37745/",
 					"status": 200,
 					"box": {
 						"x": 339.515625,
@@ -41049,16 +40769,16 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0015-before.png",
-						"url": "http://127.0.0.1:42367/"
+						"url": "http://127.0.0.1:37745/"
 					},
 					"scroll": null
 				},
 				{
 					"id": 16,
-					"pointIndex": 15,
+					"pointIndex": 14,
 					"beatIndex": 0,
 					"file": "0016.png",
-					"url": "http://127.0.0.1:42367/?overdue=1",
+					"url": "http://127.0.0.1:37745/?overdue=1",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -41066,10 +40786,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 17,
-					"pointIndex": 16,
+					"pointIndex": 15,
 					"beatIndex": 0,
 					"file": "0017.png",
-					"url": "http://127.0.0.1:42367/?view=unassigned",
+					"url": "http://127.0.0.1:37745/?view=unassigned",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -41079,7 +40799,7 @@ var handlers = new Map([
 		},
 		"visuals": [
 			{
-				"pointIndex": 1,
+				"pointIndex": 0,
 				"title": "What's in this demo",
 				"template": "table",
 				"elements": [{
@@ -41092,7 +40812,7 @@ var handlers = new Map([
 				}]
 			},
 			{
-				"pointIndex": 4,
+				"pointIndex": 3,
 				"title": "A picture you can open",
 				"template": "flow",
 				"elements": [
@@ -41299,7 +41019,7 @@ var handlers = new Map([
 				]
 			},
 			{
-				"pointIndex": 9,
+				"pointIndex": 8,
 				"title": "How does it work?",
 				"template": "flow",
 				"elements": [
@@ -41629,7 +41349,7 @@ var handlers = new Map([
 				]
 			},
 			{
-				"pointIndex": 10,
+				"pointIndex": 9,
 				"title": "Who is it for?",
 				"template": "table",
 				"elements": [{
@@ -41646,7 +41366,7 @@ var handlers = new Map([
 				}]
 			},
 			{
-				"pointIndex": 11,
+				"pointIndex": 10,
 				"title": "What does it cost?",
 				"template": "table",
 				"elements": [{
@@ -41665,7 +41385,7 @@ var handlers = new Map([
 		],
 		"knowledge": [{
 			"name": "landing/demos/support-inbox/knowledge.md",
-			"text": "# Hollow Oak Support: search, assignment and overdue tickets\n\nA real Claude Code thread (model Sonnet) added three features to Hollow Oak Support, the support inbox of Hollow Oak Coffee, a small coffee roaster that sells beans by subscription. The company, its team, its customers and its tickets are invented; the inbox before the thread and the three messages were written for this demo. The thread itself is real and unedited: three messages from the person, the agent's work after each, in just under five minutes (19:21 to 19:26 UTC on November 28, 2026).\n\nThe show on this page is the recap of that thread, as the person who sent the messages would get it. The visitor is asked to imagine being the developer of Hollow Oak Support. The browser steps in the show were recorded from the real app as the thread left it: a small Node server and plain HTML, CSS and JavaScript, no dependencies, no build step. On this page the app also runs live in the frame of the show, in the visitor's own browser with data of its own that starts from the seed; there is no agent behind the show.\n\n## The opening of the show\n\nThe show opens with a drawing of the Claude Code chat in the player, before the recap starts: the person's request in one short message (the three real messages, shortened), the agent's tool calls flicking by, \"Worked for 4m 52s · 130 tool uses\" (the real totals of the thread), then the agent's three real answers joined into one long report that scrolls past, about three pages. The person then types /recapp as the next message, and the recap opens. The narrator of the show is recapp, which read everything Claude Code did in the thread; the builder is Claude Code, \"the agent that built it\", and changes go back to it. The point of the opening: nobody reads pages like that, so the agent that did the work shows it instead, on the real app, and the person can interrupt it by voice or by typing. In some versions of the show the chat is drawn like the web interface at claude.ai/code instead of the terminal, or the visitor presses Run /recapp themselves.\n\n## The three messages, verbatim\n\n1. Hi! This is the support inbox we use at Hollow Oak Coffee. With twenty-something tickets it was fine, but we get more every week, and scrolling the whole list to find one is getting old. Could you add search and filters to the inbox? Search should find a ticket by its subject, the customer's name or email, or anything written in the conversation. Status as tabs above the list (All, Open, Pending, Solved) with how many tickets are in each, and priority as a dropdown next to the search. The counts should follow the search and the priority: if I search for \"refund\", the tabs should tell me how many refund tickets are open, pending and solved. Do the filtering on the server, not in the browser, the list will only get longer. And keep the search and the filters in the address, so I can send a teammate a link to exactly what I'm looking at, and reloading or going back doesn't lose it. If nothing matches, say so and offer a way to clear the filters. No new libraries, keep it as simple as the rest of the code, and please check that it actually works before you tell me it's done.\n2. Great, that's already much better. Next thing: right now nobody knows whose ticket is whose. On the ticket page, let us assign the ticket to someone on the team, or leave it unassigned. In the inbox, show who has each ticket, initials are fine. And give me a quick way to see only my tickets: \"Mine\" and \"Unassigned\" views with counts, like the status tabs, that work together with the search and the other filters and are kept in the address too. Save the assignment on the server, and refuse anyone who isn't on the team. Tickets someone on the team has already answered should start assigned to whoever answered last, the rest unassigned, and npm run reset should put it back that way. Check it, and don't leave the server running.\n3. Last one, and it's mostly on the server. We promise customers an answer within an hour for urgent tickets, four hours for high, a day for normal and two days for low. I want the inbox to show when we've broken that promise. A ticket is overdue when it's open, the last message in it is from the customer, and they've been waiting longer than the limit for its priority, counted from that last message. Work it out on the server every time the list is asked for, don't store it, so it's always right. In the list, mark overdue tickets with how long the customer has been waiting, put them at the top, and add an \"Overdue\" filter with a count like the others. Once we reply, the mark should go away on its own. Check it with curl against the seed data, and don't leave the server running.\n\n## How the thread worked\n\n- The agent was told to check its work by starting the app (`npm start`) on its own port and calling it with curl, and to stop the server before ending each turn. It had no browser, so no page was ever opened in the thread: everything was checked through the server's API.\n- Some commands needed an approval that nobody gave: a scripted edit, curl addresses with `&` in quotes, a command with `-o`, and a direct test of the overdue limits with made-up tickets. The agent then edited with its file tools and retried curl with plain unquoted addresses, so some combinations were not run.\n- It added no libraries and committed nothing. All three changes are uncommitted in the working tree, and it put the data back to the seed at the end of each turn.\n\n## The inbox before the thread\n\n- A list of 24 tickets with the columns Ticket (number, subject, last message), Customer, Status, Priority and Updated, under a line such as \"24 tickets · 11 open\".\n- A ticket page with the conversation, a reply box (\"Send reply\") and a Status dropdown. Replying to an open ticket makes it pending; this was there before.\n- The tickets and the team are kept in `data/inbox.json`, created from `seed.json` on first start with the times moved so that the seed's moment is now. `npm run reset` puts the inbox back to the seed. Node 20 or newer, no dependencies.\n\n## What was built\n\n### Message 1: search and filters\n\n- A search box, \"Search subject, customer or conversation\", and a priority dropdown next to it: All priorities, Urgent, High, Normal, Low.\n- Status tabs above the list: All, Open, Pending, Solved, each with a count.\n- Search covers the subject, the customer's name and email, and every message in the conversation. Case does not matter. Several words are combined with AND: every word must appear somewhere in the ticket, so \"refund grinder\" narrows the results.\n- The filtering is on the server: `GET /api/tickets` takes `q`, `status` and `priority` and returns the tickets with the counts. A status or priority that does not exist gets a 400, for example \"Status must be one of: open, pending, solved\".\n- The counts follow the search and the priority, but not the status tab itself, so each tab shows how many tickets it would list. Searching \"refund\" gives 3 tickets: 2 open, 0 pending, 1 solved.\n- The address keeps the filters as `?q=…&status=…&priority=…`. The page restores them on load and on back and forward. Typing in the search box waits 200 ms, then searches and replaces the history entry; changing a tab or the priority adds a history entry. A bad value in a shared link falls back to \"all\" on the page. A slow, older answer cannot overwrite a newer one.\n- When nothing matches, the list says \"No tickets match these filters.\" with a Clear filters button, which resets every filter.\n- The line under the title became \"N tickets\", or \"N tickets found\" while filtering; it no longer says how many are open, because the Open tab shows that.\n\n### Message 2: assigning tickets\n\n- On the ticket page, under Status in Details, an Assignee dropdown: Unassigned, Maya Ortiz (you), Sam Patel, Lena Fischer, Jordan Brooks. A change saves at once and \"Saved\" appears for a moment.\n- The server saves it: `POST /api/tickets/<id>/assignee` with a team member's id, or null to unassign. Anyone not on the team, such as \"mallory\", \"customer\" or a number, is refused with a 400, \"Assign the ticket to someone on the team\". An unknown ticket gets a 404, \"There is no such ticket\".\n- In the inbox a new Owner column shows the owner's initials in a coloured circle, with the full name on hover, and \"—\" for an unassigned ticket. The column is hidden on screens narrower than 900 px, like the Customer and Updated columns.\n- A new row of tabs above the status tabs: All tickets, Mine, Unassigned, each with a count, kept in the address as `?view=mine` or `?view=unassigned` (any other view is a 400). Mine means tickets assigned to Maya Ortiz, the current user in the seed; there is no login. The view counts follow the search, the priority and the status; the status counts follow the view.\n- Starting owners: a ticket starts with the last team member who replied in it; a ticket only the customer has written in starts unassigned. `npm run reset` restores this. A data file saved before this change, without the field, gets the same starting owners the first time it is read.\n- Testing found a bug: unassigning a ticket was undone on the next load, because the default owner was filled in whenever the value was empty (`??=` also fires on null). It was fixed so only a missing value gets the default, and unassigning and the reset were checked again.\n- Replying does not change the owner.\n\n### Message 3: overdue tickets\n\n- The limits are `ANSWER_WITHIN` in `store.js`: urgent 60 minutes, high 4 hours, normal 24 hours, low 48 hours.\n- A ticket is overdue when it is open, the last message is from the customer, and that message is older than the limit for its priority. \"Longer than\" is read literally: exactly at the limit still counts as on time.\n- The server works it out on every list request, from the messages and the current time, and stores nothing. Each ticket in the list comes back with `overdue` and `waitingMinutes`.\n- Overdue tickets are sorted first, the longest wait at the top; the rest by latest activity, newest first.\n- An overdue row gets a red badge after the subject, such as \"Overdue · waiting 6 h\", and a faint red tint. The badge's tooltip says \"The customer has been waiting longer than our answer time for this priority\". The wait is rounded down: under an hour in minutes, under a day in hours, then in days, so 40 hours shows as \"waiting 1 day\".\n- An Overdue toggle with a count sits beside All tickets, Mine and Unassigned. It is kept in the address as `?overdue=1` (any other value is a 400, \"Overdue must be 1, or left out\"); pressing it again turns it off, and Clear filters resets it. Its count follows the search, priority, status and view, and the other counts follow it.\n- A reply clears the mark with nothing else to do: after a reply the team wrote last, and replying to an open ticket also makes it pending. In the thread a reply to #1048 cleared it and the overdue count went from 5 to 4.\n- The marks are not refreshed while the page stays open: they are worked out each time the list is asked for, so a reload or a filter change updates them.\n\n## The key logic, precisely\n\nIn `store.js`:\n\n- `filterTickets(tickets, { q, status, priority, view, overdue, me, now })` first keeps the tickets of the chosen priority where every search word matches (`matchesSearch`). Then it applies the status, the view and the overdue filter. Each group of counts (`counts` for the status tabs, `viewCounts` for All tickets, Mine and Unassigned, `overdueCount`) is computed with every filter except its own.\n- `waitingMinutes(ticket, now)` returns the whole minutes the customer has waited when the ticket is overdue, or null.\n- `overdueFirst` sorts overdue first by longest wait, then the rest by `updatedAt`, newest first.\n- `setAssignee(id, assignee)` refuses an assignee who is not in the team list.\n- `loadInbox` reads `data/inbox.json` from disk on every request.\n\nIn `server.js`, `GET /api/tickets` checks the query values, calls `filterTickets`, maps each ticket through `summary` (which adds `overdue` and `waitingMinutes`) and sorts with `overdueFirst`.\n\n## The people and the data\n\nThe team (the current user is Maya):\n\n- Maya Ortiz, Support lead (you)\n- Sam Patel, Customer support\n- Lena Fischer, Billing and wholesale\n- Jordan Brooks, Customer support\n\n24 tickets, #1031 to #1054: 11 open, 6 pending, 7 solved; 3 urgent, 5 high, 9 normal, 7 low.\n\n- Open: #1054 Charged twice for my November box (Priya Raman, urgent); #1053 Bag arrived torn, beans all over the box (Daniel Kim, high); #1052 Pause my subscription while I travel in December (Hannah Weiss, normal); #1051 Wholesale pricing for our café (Marco Bellini, normal); #1050 Can't log in after resetting my password (Tom Alvarez, high); #1048 Delivery stuck at the depot since Monday (Greg Novak, urgent); #1045 Discount code WELCOME15 doesn't work (Sofia Martins, normal); #1041 Wrong roast in my box (Emma Davis, high); #1038 Refund for a broken grinder (Nadia Petrova, urgent); #1032 Order confirmation never arrived (Ahmed Hassan, low); #1031 Missing scoop in the starter kit (Isabel Rossi, low).\n- Pending: #1049 Grind size for an AeroPress? (Aisha Bello, low); #1046 Is there a decaf option for the subscription? (Ben Carter, low); #1044 Gift subscription never reached my sister (Ruth Okafor, high); #1043 Invoice with our VAT number (Jens Larsen, normal); #1039 Replacement burr for the hand grinder (Victor Hale, normal); #1033 Coffee for our office of 40 people (Rachel Stein, normal).\n- Solved: #1047 Change delivery address for the next box (Linda Park, normal); #1042 Please cancel my subscription (Oliver Grant, normal); #1040 Can I switch to every two weeks? (Chloe Nguyen, low); #1037 Do you ship to Canada? (Liam O'Connor, low); #1036 Subscription renewed after I cancelled (Grace Lee, high); #1035 Beans taste stale (Patrick Moore, normal); #1034 Add a second delivery address (Yuki Tanaka, low).\n\nStarting owners: Maya 3 (#1046, #1037, #1034), Sam 4 (#1038, #1049, #1042, #1039), Lena 4 (#1044, #1043, #1036, #1033), Jordan 3 (#1047, #1040, #1035), unassigned 10 (every open ticket except #1038, which Sam answered before the customer wrote again).\n\nAt the start, 5 tickets are overdue, all open and unassigned except #1038:\n\n| Ticket | Priority | Limit | Customer waiting | Badge |\n| --- | --- | --- | --- | --- |\n| #1038 Refund for a broken grinder | urgent | 1 h | 40 h | waiting 1 day |\n| #1041 Wrong roast in my box | high | 4 h | 30 h | waiting 1 day |\n| #1045 Discount code WELCOME15 doesn't work | normal | 24 h | 26 h | waiting 1 day |\n| #1050 Can't log in after resetting my password | high | 4 h | 6 h | waiting 6 h |\n| #1048 Delivery stuck at the depot since Monday | urgent | 1 h | 80 min | waiting 1 h |\n\nOpen tickets that are not overdue: #1054 (urgent, 35 min), #1053 (high, 2 h 10 min), #1052 (normal, 3 h), #1051 (normal, 5 h), #1032 (low, 4 h), #1031 (low, 30 h). #1047 has the customer writing last but is solved, so it is not overdue.\n\nCounts on the inbox at the start: All 24, Open 11, Pending 6, Solved 7; All tickets 24, Mine 3, Unassigned 10; Overdue 5.\n\nThe search \"refund\" finds #1038 Refund for a broken grinder (subject), #1054 Charged twice for my November box (Priya asks for a refund in her message) and #1036 Subscription renewed after I cancelled (in the conversation). With Urgent: #1038 and #1054. With Urgent and Open: the same two.\n\n## What the show does in the app\n\n1. Opens the inbox: 24 tickets, the five overdue ones at the top.\n2. Searches \"refund\": 3 tickets; the tabs say Open 2, Pending 0, Solved 1.\n3. Opens #1054 (Priya Raman, charged twice, unassigned) and assigns it to Maya Ortiz: \"Saved\".\n4. Goes back to the inbox and clicks Mine: 4 tickets now, #1054 on top with Maya's initials, MO, in the Owner column.\n5. Clicks All tickets and points at the first overdue badge: #1038, \"Overdue · waiting 1 day\", owner Sam Patel (SP).\n\nThe recording starts from the seed every time. Every step above ran in a real browser (Chromium, 1280 by 800) when this recap was made, outside the agent's session; the agent itself never opened a page.\n\n## The brief's statuses\n\n| Item | Message | Status | How it was checked |\n| --- | --- | --- | --- |\n| Search and filters, counted tabs, priority dropdown, on the server, in the address, empty state | 1 | done | curl on the seed: 24 tickets (11 open, 6 pending, 7 solved); `q=refund` 3 tickets, 2 open, 0 pending, 1 solved; `q=PRIYA raman` found Priya's ticket; `priority=urgent` 3 tickets; `status=pending` 6; `q=zzzz` none; `status=bogus` 400. Status combined with q or priority was not run with curl, because the shell refused a quoted address with `&`. |\n| Assignment, Owner column, Mine and Unassigned views, starting owners, reset | 2 | done | curl after a reset: 3 mine, 10 unassigned, #1038 with Sam. Assigning #1054 to maya worked; mallory, customer and a number gave 400; ticket 9999 gave 404; `view=everyone` gave 400. `q=refund&view=mine&status=open` returned only #1054 once it was Maya's. The unassign bug was found, fixed and checked again. An old data file without assignees was not tested. |\n| Overdue: worked out on the server, badge, first in the list, filter with a count, cleared by a reply | 3 | partly done | curl on the seed: exactly 5 overdue (#1038, #1041, #1045, #1050, #1048), each checked by hand; tickets near their limits were not overdue; `priority=high&view=unassigned&overdue=1` gave #1041 and #1050; \"delivery\" listed its two overdue hits first; `overdue=yes` 400; a reply to #1048 cleared it, 5 became 4. Not tested: exactly at the limit (60 against 61 minutes) and a low-priority ticket going overdue, since no seed ticket is old enough. |\n\nNo page was opened in a browser during the thread: the layout, the Owner column, the badge, the tabs and the behaviour of the address and the back button were never seen by the agent.\n\n## Decided without the person\n\n- Search words are combined with AND: every word must appear in the ticket. Not specified.\n- Each group of tabs counts with every filter except its own, so a tab shows what it would list.\n- Inside the overdue group, the longest wait comes first; the rest by latest activity. The order inside the group was not specified.\n- Overdue is a toggle that a second press turns off, and exactly at the limit counts as on time (\"longer than the limit\" read literally).\n- An old data file without assignees gets the starting owners on first read, and an empty owner (null) is kept as a deliberate unassign.\n- The old \"… N open\" line became \"N tickets\" or \"N tickets found\", because the Open tab shows that number.\n- Mine and Unassigned sit in their own row of tabs, with Overdue beside them, above the status tabs.\n\n## Known limits and risks\n\n- Nothing was seen in a browser in the thread.\n- Exactly at the limit and a low-priority ticket going overdue were not tested.\n- Status combined with search or priority was not run with curl, although the code applies all of them together.\n- An old data file without the assignee field was not tested.\n- There is no login: \"Mine\" is always Maya.\n- Overdue marks do not update while the page stays open.\n- The limits are fixed in the code (`ANSWER_WITHIN`); they do not count business hours or weekends.\n- Nothing is committed.\n\n## Source files\n\n- `landing/demos/support-inbox/app/server.js`: the HTTP server and the API (`GET /api/tickets`, `POST /api/tickets/<id>/replies`, `/status`, `/assignee`).\n- `landing/demos/support-inbox/app/store.js`: the data, the filters and counts (`filterTickets`, `matchesSearch`), the overdue rule (`ANSWER_WITHIN`, `waitingMinutes`, `overdueFirst`), the starting owners and `setAssignee`.\n- `landing/demos/support-inbox/app/public/index.html` and `app.js`: the inbox page, its tabs, filters, address and badges.\n- `landing/demos/support-inbox/app/public/ticket.html` and `ticket.js`: the ticket page with the Assignee dropdown.\n- `landing/demos/support-inbox/app/seed.json`: the team and the 24 tickets; `reset.js` puts them back."
+			"text": "# Hollow Oak Support: search, assignment and overdue tickets\n\nA real Claude Code thread (model Sonnet) added three features to Hollow Oak Support, the support inbox of Hollow Oak Coffee, a small coffee roaster that sells beans by subscription. The company, its team, its customers and its tickets are invented; the inbox before the thread and the three messages were written for this demo. The thread itself is real and unedited: three messages from the person, the agent's work after each, in just under five minutes (19:21 to 19:26 UTC on November 28, 2026).\n\nThe show on this page is the recap of that thread, as the person who sent the messages would get it. The visitor is asked to imagine being the developer of Hollow Oak Support. The browser steps in the show were recorded from the real app as the thread left it: a small Node server and plain HTML, CSS and JavaScript, no dependencies, no build step. On this page the app also runs live in the frame of the show, in the visitor's own browser with data of its own that starts from the seed; there is no agent behind the show.\n\n## How the show starts\n\nThe show starts with the demo itself: recapp says who it is, shows the three features in a table, and then opens the running app. There is no opening scene before that. The narrator of the show is recapp, which read everything Claude Code did in the thread; the builder is Claude Code, \"the agent that built it\", and changes go back to it.\n\n## The three messages, verbatim\n\n1. Hi! This is the support inbox we use at Hollow Oak Coffee. With twenty-something tickets it was fine, but we get more every week, and scrolling the whole list to find one is getting old. Could you add search and filters to the inbox? Search should find a ticket by its subject, the customer's name or email, or anything written in the conversation. Status as tabs above the list (All, Open, Pending, Solved) with how many tickets are in each, and priority as a dropdown next to the search. The counts should follow the search and the priority: if I search for \"refund\", the tabs should tell me how many refund tickets are open, pending and solved. Do the filtering on the server, not in the browser, the list will only get longer. And keep the search and the filters in the address, so I can send a teammate a link to exactly what I'm looking at, and reloading or going back doesn't lose it. If nothing matches, say so and offer a way to clear the filters. No new libraries, keep it as simple as the rest of the code, and please check that it actually works before you tell me it's done.\n2. Great, that's already much better. Next thing: right now nobody knows whose ticket is whose. On the ticket page, let us assign the ticket to someone on the team, or leave it unassigned. In the inbox, show who has each ticket, initials are fine. And give me a quick way to see only my tickets: \"Mine\" and \"Unassigned\" views with counts, like the status tabs, that work together with the search and the other filters and are kept in the address too. Save the assignment on the server, and refuse anyone who isn't on the team. Tickets someone on the team has already answered should start assigned to whoever answered last, the rest unassigned, and npm run reset should put it back that way. Check it, and don't leave the server running.\n3. Last one, and it's mostly on the server. We promise customers an answer within an hour for urgent tickets, four hours for high, a day for normal and two days for low. I want the inbox to show when we've broken that promise. A ticket is overdue when it's open, the last message in it is from the customer, and they've been waiting longer than the limit for its priority, counted from that last message. Work it out on the server every time the list is asked for, don't store it, so it's always right. In the list, mark overdue tickets with how long the customer has been waiting, put them at the top, and add an \"Overdue\" filter with a count like the others. Once we reply, the mark should go away on its own. Check it with curl against the seed data, and don't leave the server running.\n\n## How the thread worked\n\n- The agent was told to check its work by starting the app (`npm start`) on its own port and calling it with curl, and to stop the server before ending each turn. It had no browser, so no page was ever opened in the thread: everything was checked through the server's API.\n- Some commands needed an approval that nobody gave: a scripted edit, curl addresses with `&` in quotes, a command with `-o`, and a direct test of the overdue limits with made-up tickets. The agent then edited with its file tools and retried curl with plain unquoted addresses, so some combinations were not run.\n- It added no libraries and committed nothing. All three changes are uncommitted in the working tree, and it put the data back to the seed at the end of each turn.\n\n## The inbox before the thread\n\n- A list of 24 tickets with the columns Ticket (number, subject, last message), Customer, Status, Priority and Updated, under a line such as \"24 tickets · 11 open\".\n- A ticket page with the conversation, a reply box (\"Send reply\") and a Status dropdown. Replying to an open ticket makes it pending; this was there before.\n- The tickets and the team are kept in `data/inbox.json`, created from `seed.json` on first start with the times moved so that the seed's moment is now. `npm run reset` puts the inbox back to the seed. Node 20 or newer, no dependencies.\n\n## What was built\n\n### Message 1: search and filters\n\n- A search box, \"Search subject, customer or conversation\", and a priority dropdown next to it: All priorities, Urgent, High, Normal, Low.\n- Status tabs above the list: All, Open, Pending, Solved, each with a count.\n- Search covers the subject, the customer's name and email, and every message in the conversation. Case does not matter. Several words are combined with AND: every word must appear somewhere in the ticket, so \"refund grinder\" narrows the results.\n- The filtering is on the server: `GET /api/tickets` takes `q`, `status` and `priority` and returns the tickets with the counts. A status or priority that does not exist gets a 400, for example \"Status must be one of: open, pending, solved\".\n- The counts follow the search and the priority, but not the status tab itself, so each tab shows how many tickets it would list. Searching \"refund\" gives 3 tickets: 2 open, 0 pending, 1 solved.\n- The address keeps the filters as `?q=…&status=…&priority=…`. The page restores them on load and on back and forward. Typing in the search box waits 200 ms, then searches and replaces the history entry; changing a tab or the priority adds a history entry. A bad value in a shared link falls back to \"all\" on the page. A slow, older answer cannot overwrite a newer one.\n- When nothing matches, the list says \"No tickets match these filters.\" with a Clear filters button, which resets every filter.\n- The line under the title became \"N tickets\", or \"N tickets found\" while filtering; it no longer says how many are open, because the Open tab shows that.\n\n### Message 2: assigning tickets\n\n- On the ticket page, under Status in Details, an Assignee dropdown: Unassigned, Maya Ortiz (you), Sam Patel, Lena Fischer, Jordan Brooks. A change saves at once and \"Saved\" appears for a moment.\n- The server saves it: `POST /api/tickets/<id>/assignee` with a team member's id, or null to unassign. Anyone not on the team, such as \"mallory\", \"customer\" or a number, is refused with a 400, \"Assign the ticket to someone on the team\". An unknown ticket gets a 404, \"There is no such ticket\".\n- In the inbox a new Owner column shows the owner's initials in a coloured circle, with the full name on hover, and \"—\" for an unassigned ticket. The column is hidden on screens narrower than 900 px, like the Customer and Updated columns.\n- A new row of tabs above the status tabs: All tickets, Mine, Unassigned, each with a count, kept in the address as `?view=mine` or `?view=unassigned` (any other view is a 400). Mine means tickets assigned to Maya Ortiz, the current user in the seed; there is no login. The view counts follow the search, the priority and the status; the status counts follow the view.\n- Starting owners: a ticket starts with the last team member who replied in it; a ticket only the customer has written in starts unassigned. `npm run reset` restores this. A data file saved before this change, without the field, gets the same starting owners the first time it is read.\n- Testing found a bug: unassigning a ticket was undone on the next load, because the default owner was filled in whenever the value was empty (`??=` also fires on null). It was fixed so only a missing value gets the default, and unassigning and the reset were checked again.\n- Replying does not change the owner.\n\n### Message 3: overdue tickets\n\n- The limits are `ANSWER_WITHIN` in `store.js`: urgent 60 minutes, high 4 hours, normal 24 hours, low 48 hours.\n- A ticket is overdue when it is open, the last message is from the customer, and that message is older than the limit for its priority. \"Longer than\" is read literally: exactly at the limit still counts as on time.\n- The server works it out on every list request, from the messages and the current time, and stores nothing. Each ticket in the list comes back with `overdue` and `waitingMinutes`.\n- Overdue tickets are sorted first, the longest wait at the top; the rest by latest activity, newest first.\n- An overdue row gets a red badge after the subject, such as \"Overdue · waiting 6 h\", and a faint red tint. The badge's tooltip says \"The customer has been waiting longer than our answer time for this priority\". The wait is rounded down: under an hour in minutes, under a day in hours, then in days, so 40 hours shows as \"waiting 1 day\".\n- An Overdue toggle with a count sits beside All tickets, Mine and Unassigned. It is kept in the address as `?overdue=1` (any other value is a 400, \"Overdue must be 1, or left out\"); pressing it again turns it off, and Clear filters resets it. Its count follows the search, priority, status and view, and the other counts follow it.\n- A reply clears the mark with nothing else to do: after a reply the team wrote last, and replying to an open ticket also makes it pending. In the thread a reply to #1048 cleared it and the overdue count went from 5 to 4.\n- The marks are not refreshed while the page stays open: they are worked out each time the list is asked for, so a reload or a filter change updates them.\n\n## The key logic, precisely\n\nIn `store.js`:\n\n- `filterTickets(tickets, { q, status, priority, view, overdue, me, now })` first keeps the tickets of the chosen priority where every search word matches (`matchesSearch`). Then it applies the status, the view and the overdue filter. Each group of counts (`counts` for the status tabs, `viewCounts` for All tickets, Mine and Unassigned, `overdueCount`) is computed with every filter except its own.\n- `waitingMinutes(ticket, now)` returns the whole minutes the customer has waited when the ticket is overdue, or null.\n- `overdueFirst` sorts overdue first by longest wait, then the rest by `updatedAt`, newest first.\n- `setAssignee(id, assignee)` refuses an assignee who is not in the team list.\n- `loadInbox` reads `data/inbox.json` from disk on every request.\n\nIn `server.js`, `GET /api/tickets` checks the query values, calls `filterTickets`, maps each ticket through `summary` (which adds `overdue` and `waitingMinutes`) and sorts with `overdueFirst`.\n\n## The people and the data\n\nThe team (the current user is Maya):\n\n- Maya Ortiz, Support lead (you)\n- Sam Patel, Customer support\n- Lena Fischer, Billing and wholesale\n- Jordan Brooks, Customer support\n\n24 tickets, #1031 to #1054: 11 open, 6 pending, 7 solved; 3 urgent, 5 high, 9 normal, 7 low.\n\n- Open: #1054 Charged twice for my November box (Priya Raman, urgent); #1053 Bag arrived torn, beans all over the box (Daniel Kim, high); #1052 Pause my subscription while I travel in December (Hannah Weiss, normal); #1051 Wholesale pricing for our café (Marco Bellini, normal); #1050 Can't log in after resetting my password (Tom Alvarez, high); #1048 Delivery stuck at the depot since Monday (Greg Novak, urgent); #1045 Discount code WELCOME15 doesn't work (Sofia Martins, normal); #1041 Wrong roast in my box (Emma Davis, high); #1038 Refund for a broken grinder (Nadia Petrova, urgent); #1032 Order confirmation never arrived (Ahmed Hassan, low); #1031 Missing scoop in the starter kit (Isabel Rossi, low).\n- Pending: #1049 Grind size for an AeroPress? (Aisha Bello, low); #1046 Is there a decaf option for the subscription? (Ben Carter, low); #1044 Gift subscription never reached my sister (Ruth Okafor, high); #1043 Invoice with our VAT number (Jens Larsen, normal); #1039 Replacement burr for the hand grinder (Victor Hale, normal); #1033 Coffee for our office of 40 people (Rachel Stein, normal).\n- Solved: #1047 Change delivery address for the next box (Linda Park, normal); #1042 Please cancel my subscription (Oliver Grant, normal); #1040 Can I switch to every two weeks? (Chloe Nguyen, low); #1037 Do you ship to Canada? (Liam O'Connor, low); #1036 Subscription renewed after I cancelled (Grace Lee, high); #1035 Beans taste stale (Patrick Moore, normal); #1034 Add a second delivery address (Yuki Tanaka, low).\n\nStarting owners: Maya 3 (#1046, #1037, #1034), Sam 4 (#1038, #1049, #1042, #1039), Lena 4 (#1044, #1043, #1036, #1033), Jordan 3 (#1047, #1040, #1035), unassigned 10 (every open ticket except #1038, which Sam answered before the customer wrote again).\n\nAt the start, 5 tickets are overdue, all open and unassigned except #1038:\n\n| Ticket | Priority | Limit | Customer waiting | Badge |\n| --- | --- | --- | --- | --- |\n| #1038 Refund for a broken grinder | urgent | 1 h | 40 h | waiting 1 day |\n| #1041 Wrong roast in my box | high | 4 h | 30 h | waiting 1 day |\n| #1045 Discount code WELCOME15 doesn't work | normal | 24 h | 26 h | waiting 1 day |\n| #1050 Can't log in after resetting my password | high | 4 h | 6 h | waiting 6 h |\n| #1048 Delivery stuck at the depot since Monday | urgent | 1 h | 80 min | waiting 1 h |\n\nOpen tickets that are not overdue: #1054 (urgent, 35 min), #1053 (high, 2 h 10 min), #1052 (normal, 3 h), #1051 (normal, 5 h), #1032 (low, 4 h), #1031 (low, 30 h). #1047 has the customer writing last but is solved, so it is not overdue.\n\nCounts on the inbox at the start: All 24, Open 11, Pending 6, Solved 7; All tickets 24, Mine 3, Unassigned 10; Overdue 5.\n\nThe search \"refund\" finds #1038 Refund for a broken grinder (subject), #1054 Charged twice for my November box (Priya asks for a refund in her message) and #1036 Subscription renewed after I cancelled (in the conversation). With Urgent: #1038 and #1054. With Urgent and Open: the same two.\n\n## What the show does in the app\n\n1. Opens the inbox: 24 tickets, the five overdue ones at the top.\n2. Searches \"refund\": 3 tickets; the tabs say Open 2, Pending 0, Solved 1.\n3. Opens #1054 (Priya Raman, charged twice, unassigned) and assigns it to Maya Ortiz: \"Saved\".\n4. Goes back to the inbox and clicks Mine: 4 tickets now, #1054 on top with Maya's initials, MO, in the Owner column.\n5. Clicks All tickets and points at the first overdue badge: #1038, \"Overdue · waiting 1 day\", owner Sam Patel (SP).\n\nThe recording starts from the seed every time. Every step above ran in a real browser (Chromium, 1280 by 800) when this recap was made, outside the agent's session; the agent itself never opened a page.\n\n## The brief's statuses\n\n| Item | Message | Status | How it was checked |\n| --- | --- | --- | --- |\n| Search and filters, counted tabs, priority dropdown, on the server, in the address, empty state | 1 | done | curl on the seed: 24 tickets (11 open, 6 pending, 7 solved); `q=refund` 3 tickets, 2 open, 0 pending, 1 solved; `q=PRIYA raman` found Priya's ticket; `priority=urgent` 3 tickets; `status=pending` 6; `q=zzzz` none; `status=bogus` 400. Status combined with q or priority was not run with curl, because the shell refused a quoted address with `&`. |\n| Assignment, Owner column, Mine and Unassigned views, starting owners, reset | 2 | done | curl after a reset: 3 mine, 10 unassigned, #1038 with Sam. Assigning #1054 to maya worked; mallory, customer and a number gave 400; ticket 9999 gave 404; `view=everyone` gave 400. `q=refund&view=mine&status=open` returned only #1054 once it was Maya's. The unassign bug was found, fixed and checked again. An old data file without assignees was not tested. |\n| Overdue: worked out on the server, badge, first in the list, filter with a count, cleared by a reply | 3 | partly done | curl on the seed: exactly 5 overdue (#1038, #1041, #1045, #1050, #1048), each checked by hand; tickets near their limits were not overdue; `priority=high&view=unassigned&overdue=1` gave #1041 and #1050; \"delivery\" listed its two overdue hits first; `overdue=yes` 400; a reply to #1048 cleared it, 5 became 4. Not tested: exactly at the limit (60 against 61 minutes) and a low-priority ticket going overdue, since no seed ticket is old enough. |\n\nNo page was opened in a browser during the thread: the layout, the Owner column, the badge, the tabs and the behaviour of the address and the back button were never seen by the agent.\n\n## Decided without the person\n\n- Search words are combined with AND: every word must appear in the ticket. Not specified.\n- Each group of tabs counts with every filter except its own, so a tab shows what it would list.\n- Inside the overdue group, the longest wait comes first; the rest by latest activity. The order inside the group was not specified.\n- Overdue is a toggle that a second press turns off, and exactly at the limit counts as on time (\"longer than the limit\" read literally).\n- An old data file without assignees gets the starting owners on first read, and an empty owner (null) is kept as a deliberate unassign.\n- The old \"… N open\" line became \"N tickets\" or \"N tickets found\", because the Open tab shows that number.\n- Mine and Unassigned sit in their own row of tabs, with Overdue beside them, above the status tabs.\n\n## Known limits and risks\n\n- Nothing was seen in a browser in the thread.\n- Exactly at the limit and a low-priority ticket going overdue were not tested.\n- Status combined with search or priority was not run with curl, although the code applies all of them together.\n- An old data file without the assignee field was not tested.\n- There is no login: \"Mine\" is always Maya.\n- Overdue marks do not update while the page stays open.\n- The limits are fixed in the code (`ANSWER_WITHIN`); they do not count business hours or weekends.\n- Nothing is committed.\n\n## Source files\n\n- `landing/demos/support-inbox/app/server.js`: the HTTP server and the API (`GET /api/tickets`, `POST /api/tickets/<id>/replies`, `/status`, `/assignee`).\n- `landing/demos/support-inbox/app/store.js`: the data, the filters and counts (`filterTickets`, `matchesSearch`), the overdue rule (`ANSWER_WITHIN`, `waitingMinutes`, `overdueFirst`), the starting owners and `setAssignee`.\n- `landing/demos/support-inbox/app/public/index.html` and `app.js`: the inbox page, its tabs, filters, address and badges.\n- `landing/demos/support-inbox/app/public/ticket.html` and `ticket.js`: the ticket page with the Assignee dropdown.\n- `landing/demos/support-inbox/app/seed.json`: the team and the 24 tickets; `reset.js` puts them back."
 		}, {
 			"name": "landing/demos/support-inbox/recapp.md",
 			"text": "# recapp: what it is, who it is for, how it works\n\nA developer builds a feature with an AI coding agent, and then has to demo it: to product, to design, to other teams, in meeting after meeting. recapp's AI gives the demo instead of the developer. With one command, /recapp, it builds the demo from the code change and returns a link. The link opens a running copy of the app, where an AI voice guide clicks through the new feature and explains it. Viewers can interrupt with a question and get an answer, or ask for a case nobody planned, and the guide runs it in the app. Bugs and change requests go back to the developer as Jira or Linear tickets, with a screenshot. One link replaces the repeated demos and the follow-up calls.\n\n## What recapp is\n\n- The name is recap plus app.\n- In one line: one link instead of a demo meeting.\n- It is a live demo, not a video. The app in the demo is a running copy of the real app, and the guide is an AI that speaks.\n- During a demo a viewer can:\n  - ask anything, and get the answer shown on the app, not only told;\n  - ask the guide to do something on the app, such as \"what happens if I search for refund?\", and watch it happen;\n  - ask for a case nobody planned, such as a failed payment, and the guide runs it;\n  - click the app themselves, or click a diagram and go inside it;\n  - say what should change, and the request goes back to the developer as a ticket.\n\n## Who it is for\n\n- Developers and software product teams that ship with AI coding tools. A developer who works alone can use it too.\n- The developer creates the demo with one command. Product managers, designers and other engineers watch it, ask questions and send requests back.\n- recapp starts with small and mid-size B2B software companies, where one developer already demos the same feature to several teams.\n- The problem, with its sources:\n  - On teams with heavy AI use, developers complete 66% more features (Faros AI Engineering Report, 2026). Each feature is still demoed by hand.\n  - A recording does not help, because a recording cannot answer questions: they come back as long chat threads or another call.\n  - Three in four developers answer questions they have already answered, and 47% spend 30 minutes or more a day answering questions (Stack Overflow survey, 2024).\n\n## How it works\n\n1. When the feature is ready, the developer types /recapp in the chat with the coding agent. That is the one command.\n2. recapp makes a copy of the agent's session: a fork of the same thread. The developer's thread is not touched. The copy holds the whole conversation, so it knows what was asked and what was done.\n3. The copy writes the brief: each request with its status (Done, Done differently, Partly done, Not done or Not verified) and how it was checked, the decisions the agent made on its own, and the risks.\n4. The copy writes the demo: a few points, each with narration, steps in the browser, and an animated diagram where there is nothing to click, such as a rule on the server.\n5. recapp starts a running copy of the app and drives a real browser through the demo.\n6. recapp records the narration in an AI voice.\n7. The developer gets a link and sends it to colleagues, instead of booking a meeting with each team.\n8. A viewer opens the link. The app runs live in the player's frame and follows the demo. Click it and the app is yours, in the state the demo was in. \"Back to the show\" returns you.\n9. A viewer can interrupt at any moment, by voice or by typing. The guide answers by voice and shows the answer on the app, runs a case nobody planned, and can point at parts of a diagram. Then the demo goes on from the sentence that was interrupted.\n10. When a viewer reports a bug or asks for a change, the guide writes it down with the moment and a screenshot of the page. The viewer reviews the list, edits or removes items, and sends it.\n11. Each item goes back to the developer as a Jira or Linear ticket, with the screenshot attached.\n\n## What it costs\n\n- recapp is a subscription, priced per developer.\n- A developer who works alone takes one seat.\n- A team takes a seat for each developer who creates demos. In a company the buyer is usually the head of engineering or product.\n- The viewers are product managers, designers and other engineers. They open the link.\n- There is no public price yet.\n\n## How to get it\n\n- recapp is in private beta. It is not open for self-serve sign-up, and there is nothing to download.\n- To ask for access, leave a work email in the form at the bottom of this page. The team writes back.\n\n## Where recapp is today\n\n- A working prototype, built by the two founders since 27 November 2026.\n- About 30 demos generated so far, on the founders' own work.\n- Both founders use it in their own engineering work, and one or two teammates see the demos as a private beta.\n- recapp is pre-revenue and pre-launch: no paying customers, no paid pilots and no investors yet. Next come the MVP and the first design partners.\n- recapp is still being built, so not every part described here is ready for every team. The team says what is ready when it answers a request for access.\n- The founders are Ivan Zhukau, co-founder and CEO, and Andrei Kireyeu, co-founder and CTO. Both are based in Batumi, Georgia. recapp was founded in 2026.\n\n## What it works with, and what it cannot do yet\n\n- Claude Code is the coding agent supported today. Other coding agents come next; none is built yet.\n- The app has to run in a browser. Native desktop apps and mobile apps are not supported.\n- A project with nothing to click gets narration and diagrams, without a live app.\n- The voice is tuned for English.\n- The guide can be wrong: it is built from the agent's own account of its work. So each request says how it was checked, \"Not verified\" is a status, and a viewer can try the running app instead of trusting the narration.\n\n## How it is different\n\n- From a video or a screen recording, and from tools that make a narrated demo video from a pull request: a video cannot answer. recapp's guide runs the feature in a running copy of the app, answers questions and runs a case nobody planned.\n- From live AI demo agents built for sales: those are set up once per product and show buyers the released product. recapp builds a new demo from every code change, including features that are not released yet, for colleagues inside the company.\n- From a written summary of the change: the demo shows the feature on the app instead of describing it, and it answers follow-up questions.\n- The loop is closed: bugs and change requests go back to the developer as tickets, with a screenshot.\n\n## About this page\n\n- The demo on this page was built from a real Claude Code thread about an invented product, Hollow Oak Support. The notes about the demo have the details.\n- The app in the frame is a running copy of that app, live in your own browser with data of its own. It is not a video: click it and use it.\n- Nothing on this page reaches a developer. A change you ask for here is noted in your list and collected as feedback for the recapp team; no ticket is created and nothing on the page changes.\n- On this page, answers come from Claude through an API, reading notes about the demo and about recapp.\n- The Privacy page says what this website receives. How the product handles a customer's code and data is not published yet; the team answers that when it replies to a request for access."
@@ -41685,79 +41405,6 @@ var handlers = new Map([
 					"offline": "I can't answer that one on this demo page. Pick one of the questions on screen."
 				},
 				"points": [
-					{
-						"title": "The developer's chat with Claude Code",
-						"relatesTo": [],
-						"beats": [
-							{
-								"kind": "say",
-								"text": "A developer built three features with an AI coder.",
-								"action": "",
-								"find": "",
-								"role": "",
-								"query": "",
-								"value": "",
-								"chat": "ask",
-								"hold": 1200
-							},
-							{
-								"kind": "say",
-								"text": "The agent's summary is three pages. The team wants a demo instead.",
-								"action": "",
-								"find": "",
-								"role": "",
-								"query": "",
-								"value": "",
-								"chat": "answer",
-								"hold": 1400
-							},
-							{
-								"kind": "say",
-								"text": "So the developer types slash recapp, and sends one link.",
-								"action": "",
-								"find": "",
-								"role": "",
-								"query": "",
-								"value": "",
-								"chat": "recapp",
-								"hold": 2200
-							}
-						],
-						"visual": {
-							"kind": "none",
-							"source": "",
-							"caption": ""
-						},
-						"template": "",
-						"intro": true,
-						"chat": {
-							"look": "web",
-							"agent": "Claude Code",
-							"project": "hollow-oak-support",
-							"request": "Our support inbox needs search and filters, a way to assign tickets to the team, and a flag on tickets where a customer has waited too long. Check that it all works.",
-							"work": [
-								"Read server.js",
-								"Read store.js",
-								"Edit store.js",
-								"Edit server.js",
-								"Edit public/app.js",
-								"Bash npm start",
-								"Bash curl /api/tickets?q=refund",
-								"Bash curl /api/tickets?status=bogus",
-								"Edit public/ticket.js",
-								"Bash curl -X POST /api/tickets/1054/assignee",
-								"Edit store.js",
-								"Bash curl /api/tickets?overdue=1",
-								"Bash npm run reset"
-							],
-							"worked": "Worked for 4m 52s · 130 tool uses",
-							"answer": "## Search and filters\n\nThe inbox now has search, status tabs with counts, and a priority dropdown. I tested the server side with curl. I couldn't open a browser, so the page behavior (tabs, URL updates, back button, empty state) is untested.\n\n**What I checked with curl**\n- With no filters, the counts are 24 all, 11 open, 6 pending and 7 solved.\n- `q=refund` returns 3 tickets, and the tab counts are 2 open, 0 pending, 1 solved. One match is \"Refund for a broken grinder\". Another, \"Subscription renewed after I cancelled\", matches only through its conversation text.\n- `q=PRIYA raman` finds Priya's ticket, so search ignores case, and a customer name works.\n- `priority=urgent` gives 3 tickets, and the counts follow the priority.\n- `status=pending` lists the 6 pending tickets, and the counts still show all the statuses.\n- `q=zzzz` returns no tickets and zero counts.\n- `status=bogus` returns a 400 error.\n- The page HTML is served with the new controls.\n- I didn't test `status` combined with `q` or `priority`, because my shell wouldn't run a URL containing `&`. The code applies all three together.\n\n**How it works**\n- **Search:** it covers the subject, the customer's name and email, and every message in the conversation. Each word you type has to appear somewhere in the ticket, so `refund grinder` narrows the results.\n- **Server filtering:** `GET /api/tickets` now takes `q`, `status` and `priority`, and returns `{ tickets, counts }`. The filtering is in `store.js` and `server.js`.\n- **Counts:** they follow the search and the priority but not the status tab, so each tab shows what it would list.\n- **Address:** the search, status and priority are kept as `?q=…&status=…&priority=…`.\n  - The page restores them on load.\n  - The back and forward buttons restore them too.\n  - Typing in the search box updates the address without adding history entries. Changing a tab or the priority adds one.\n- **Nothing matches:** the list shows \"No tickets match these filters.\" with a **Clear filters** button.\n- **Other details:**\n  - Typing waits 200 ms before searching.\n  - A slow, older response can't overwrite a newer one.\n  - A bad `status` or `priority` in a shared link falls back to \"all\".\n  - The header line now says \"N tickets\", or \"N tickets found\" when filtering. It no longer says how many are open, because the Open tab shows that.\n\nI added no libraries. I stopped the server I started, and I didn't commit anything. The changes are in `store.js`, `server.js`, `public/app.js`, `public/index.html` and `public/styles.css`.\n\n## Assigning tickets\n\nYou can now assign tickets to people on the team. I tested the server side with curl, but I couldn't open a browser, so I haven't seen the screens. That means the inbox column, the tab layout and the ticket-page dropdown still need a quick look from you.\n\n**What it does**\n- **Ticket page:** there is an Assignee dropdown with \"Unassigned\" and the four team members, with \"(you)\" next to Maya. The change saves right away and shows \"Saved\".\n- **Inbox:** a new Owner column shows the assignee's initials in a colored circle. Hovering shows the full name, and unassigned tickets show \"—\". The column is hidden on narrow screens, as the customer and updated columns already are.\n- **Views:** a new row of tabs above the status tabs reads \"All tickets\", \"Mine\" and \"Unassigned\", each with a count. It works together with search, priority and status. The address keeps it as `?view=mine` or `?view=unassigned`.\n  - The status tab counts follow the chosen view.\n  - The view counts follow the chosen status.\n  - Both follow the search and the priority.\n- **Server:** assignments are saved on the server, and anyone who isn't on the team is refused with a 400 error.\n- **Starting point:** a ticket starts assigned to the last team member who answered it. Tickets only the customer has written to start unassigned. `npm run reset` restores this. A saved `data/inbox.json` from before this change gets the same starting point the first time it's read.\n\n**What I checked with curl**\n- After a reset, 3 tickets are Maya's, 10 are unassigned and the rest belong to Sam, Lena and Jordan. For example, #1038 starts with Sam, who answered it last, even though the customer wrote after.\n- The combination `q=refund`, `view=mine` and `status=open` returns only #1054 once it's assigned to Maya. The counts match: 1 open in the status tabs, and 2 / 1 / 0 for all / mine / unassigned.\n- Assigning to Maya works. Assigning to `mallory`, to `customer` or to a number returns 400. Assigning on a ticket that doesn't exist returns 404. A bad `view` value returns 400.\n- Testing found a bug: unassigning a ticket was silently undone on the next load, because the default assignee was refilled whenever the value was empty. I fixed it so only a missing value gets the default. Then I confirmed that #1038 stays unassigned across requests, and that a reset puts it back with Sam.\n- I didn't test an old `data/inbox.json` that has no assignee field, because I wasn't writing scratch files. That path shares the same default code the reset uses.\n\nThe server I started is stopped, and the inbox data is back at the seed. Nothing is committed. The earlier search and filter work is also still uncommitted.\n\n## Overdue tickets\n\nOverdue tickets are now marked, sorted to the top and filterable. I checked it with curl against the seed data, but I haven't opened it in a browser. The red badge, the Overdue toggle and the row tint are untested by eye.\n\n**How it works**\n- **Overdue rule:** the server works it out on every list request and stores nothing. A ticket is overdue when it's open, the customer wrote last, and that message is older than the limit for its priority (urgent 60 min, high 4 h, normal 24 h, low 48 h). The limits are in `ANSWER_WITHIN` in `store.js`.\n- **List:** each ticket comes back with `overdue` and `waitingMinutes`. Overdue tickets sort first, longest wait at the top, then the rest by latest activity. I chose longest-wait-first within the overdue group so the worst case is the first row.\n- **Row:** an overdue row gets a red badge like \"Overdue · waiting 6 h\", plus a faint tint.\n- **Filter:** an \"Overdue\" toggle sits beside Mine and Unassigned, with a count, and is kept in the address as `?overdue=1`. Click it again to turn it off. The count follows the search, priority, status and view, and the other tab counts now follow the Overdue filter.\n- **Clearing:** nothing is stored, so a reply clears the mark on the next load. \"Clear filters\" also resets this filter.\n\n**What I checked against the seed**\n- Exactly 5 tickets were overdue, and I confirmed each by hand against the limits:\n\n| Ticket | Priority | Waiting |\n|---|---|---|\n| #1038 | urgent | 40 h |\n| #1041 | high | 30 h |\n| #1045 | normal | 26 h |\n| #1050 | high | 6 h |\n| #1048 | urgent | 80 min |\n\n- Nearby tickets that should not be overdue were not:\n  - #1054 (urgent, 36 min), #1053 (high, about 2 h), #1052 and #1051 (normal, 1 h and 5 h), #1032 and #1031 (low, 4 h and 30 h).\n  - #1047, which the customer wrote last, but it's solved.\n- Search, priority and view all follow the filter. `priority=high` with `view=unassigned` and `overdue=1` returns #1041 and #1050, and `overdueCount` is 2. A search for \"delivery\" lists its two overdue hits first, and the Overdue count is 2.\n- I replied to #1048, which is urgent and was overdue. The next list no longer showed it, and the overdue count went from 5 to 4.\n- `overdue=yes` returns a 400 error.\n\n**Not checked**\n- Exact boundaries, such as 60 versus 61 minutes: the code uses \"longer than\", so exactly at the limit is still on time. A direct check wasn't approved here.\n- A low-priority ticket going overdue, since no seed ticket is that old.\n\nThe server is stopped and the inbox data is back at the seed. Nothing from this or the earlier steps is committed yet.",
-							"command": "/recapp",
-							"hint": "recapp builds a live demo and returns a link",
-							"preparing": "Building the demo",
-							"link": "recapp.space/r/{id}"
-						}
-					},
 					{
 						"title": "What's in this demo",
 						"relatesTo": [],
@@ -43322,7 +42969,7 @@ var handlers = new Map([
 				]
 			},
 			"timeline": {
-				"duration": 242442,
+				"duration": 226914,
 				"viewport": {
 					"width": 1280,
 					"height": 800
@@ -43333,210 +42980,7 @@ var handlers = new Map([
 						"beatIndex": 0,
 						"kind": "say",
 						"start": 0,
-						"end": 3880,
-						"snapshotId": null,
-						"failed": false,
-						"visualStep": null,
-						"clip": {
-							"file": "b464549b789f668d7c35ce1ef0c6ec63d0a81484d5529149a3c3de6e5b1d8597.mp3",
-							"durationMs": 2560,
-							"words": [
-								{
-									"text": "A",
-									"startMs": 0,
-									"endMs": 64
-								},
-								{
-									"text": "developer",
-									"startMs": 288,
-									"endMs": 512
-								},
-								{
-									"text": "built",
-									"startMs": 576,
-									"endMs": 768
-								},
-								{
-									"text": "three",
-									"startMs": 832,
-									"endMs": 1024
-								},
-								{
-									"text": "features",
-									"startMs": 1152,
-									"endMs": 1472
-								},
-								{
-									"text": "with",
-									"startMs": 1536,
-									"endMs": 1600
-								},
-								{
-									"text": "an",
-									"startMs": 1664,
-									"endMs": 1728
-								},
-								{
-									"text": "AI",
-									"startMs": 1792,
-									"endMs": 2048
-								},
-								{
-									"text": "coder.",
-									"startMs": 2208,
-									"endMs": 2624
-								}
-							]
-						}
-					},
-					{
-						"pointIndex": 0,
-						"beatIndex": 1,
-						"kind": "say",
-						"start": 3880,
-						"end": 9048,
-						"snapshotId": null,
-						"failed": false,
-						"visualStep": null,
-						"clip": {
-							"file": "459e6ca2b04fd0da2e075d458eaac163e67f9235272e106f64406059be7f64b6.mp3",
-							"durationMs": 3648,
-							"words": [
-								{
-									"text": "The",
-									"startMs": 0,
-									"endMs": 64
-								},
-								{
-									"text": "agent's",
-									"startMs": 192,
-									"endMs": 448
-								},
-								{
-									"text": "summary",
-									"startMs": 512,
-									"endMs": 832
-								},
-								{
-									"text": "is",
-									"startMs": 896,
-									"endMs": 1088
-								},
-								{
-									"text": "three",
-									"startMs": 1152,
-									"endMs": 1344
-								},
-								{
-									"text": "pages.",
-									"startMs": 1472,
-									"endMs": 2080
-								},
-								{
-									"text": "The",
-									"startMs": 2240,
-									"endMs": 2304
-								},
-								{
-									"text": "team",
-									"startMs": 2400,
-									"endMs": 2496
-								},
-								{
-									"text": "wants",
-									"startMs": 2538,
-									"endMs": 2624
-								},
-								{
-									"text": "a",
-									"startMs": 2688,
-									"endMs": 2752
-								},
-								{
-									"text": "demo",
-									"startMs": 2816,
-									"endMs": 3072
-								},
-								{
-									"text": "instead.",
-									"startMs": 3296,
-									"endMs": 3712
-								}
-							]
-						}
-					},
-					{
-						"pointIndex": 0,
-						"beatIndex": 2,
-						"kind": "say",
-						"start": 9048,
-						"end": 14568,
-						"snapshotId": null,
-						"failed": false,
-						"visualStep": null,
-						"clip": {
-							"file": "db7db03e6f48aa352a5b58270d37ccfe6aad08d0f1dd15c9ef798696e5830a41.mp3",
-							"durationMs": 3200,
-							"words": [
-								{
-									"text": "So",
-									"startMs": 0,
-									"endMs": 192
-								},
-								{
-									"text": "the",
-									"startMs": 320,
-									"endMs": 352
-								},
-								{
-									"text": "developer",
-									"startMs": 384,
-									"endMs": 768
-								},
-								{
-									"text": "types",
-									"startMs": 832,
-									"endMs": 1152
-								},
-								{
-									"text": "slash",
-									"startMs": 1280,
-									"endMs": 1536
-								},
-								{
-									"text": "recapp,",
-									"startMs": 1600,
-									"endMs": 2176
-								},
-								{
-									"text": "and",
-									"startMs": 2240,
-									"endMs": 2304
-								},
-								{
-									"text": "sends",
-									"startMs": 2336,
-									"endMs": 2560
-								},
-								{
-									"text": "one",
-									"startMs": 2624,
-									"endMs": 2752
-								},
-								{
-									"text": "link.",
-									"startMs": 2816,
-									"endMs": 3264
-								}
-							]
-						}
-					},
-					{
-						"pointIndex": 1,
-						"beatIndex": 0,
-						"kind": "say",
-						"start": 15528,
-						"end": 19616,
+						"end": 4088,
 						"snapshotId": null,
 						"failed": false,
 						"visualStep": -1,
@@ -43623,11 +43067,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 1,
+						"pointIndex": 0,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 19616,
-						"end": 26864,
+						"start": 4088,
+						"end": 11336,
 						"snapshotId": null,
 						"failed": false,
 						"visualStep": 0,
@@ -43734,11 +43178,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 2,
+						"pointIndex": 1,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 27824,
-						"end": 30976,
+						"start": 12296,
+						"end": 15448,
 						"snapshotId": 0,
 						"failed": false,
 						"visualStep": null,
@@ -43800,11 +43244,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 2,
+						"pointIndex": 1,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 30976,
-						"end": 43576,
+						"start": 15448,
+						"end": 28048,
 						"snapshotId": 0,
 						"failed": false,
 						"visualStep": null,
@@ -43901,11 +43345,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 2,
+						"pointIndex": 1,
 						"beatIndex": 2,
 						"kind": "do",
-						"start": 43576,
-						"end": 47349,
+						"start": 28048,
+						"end": 31821,
 						"snapshotId": 1,
 						"failed": false,
 						"visualStep": null,
@@ -43951,11 +43395,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 2,
+						"pointIndex": 1,
 						"beatIndex": 3,
 						"kind": "do",
-						"start": 47349,
-						"end": 50509,
+						"start": 31821,
+						"end": 34981,
 						"snapshotId": 2,
 						"failed": false,
 						"visualStep": null,
@@ -43992,11 +43436,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 2,
+						"pointIndex": 1,
 						"beatIndex": 4,
 						"kind": "say",
-						"start": 50509,
-						"end": 57029,
+						"start": 34981,
+						"end": 41501,
 						"snapshotId": 2,
 						"failed": false,
 						"visualStep": null,
@@ -44128,11 +43572,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 2,
+						"pointIndex": 1,
 						"beatIndex": 5,
 						"kind": "say",
-						"start": 57029,
-						"end": 59069,
+						"start": 41501,
+						"end": 43541,
 						"snapshotId": 2,
 						"failed": false,
 						"visualStep": null,
@@ -44174,11 +43618,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 2,
+						"pointIndex": 1,
 						"beatIndex": 6,
 						"kind": "say",
-						"start": 59069,
-						"end": 62325,
+						"start": 43541,
+						"end": 46797,
 						"snapshotId": 2,
 						"failed": false,
 						"visualStep": null,
@@ -44250,11 +43694,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 3,
+						"pointIndex": 2,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 63285,
-						"end": 65285,
+						"start": 47757,
+						"end": 49757,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": null,
@@ -44296,11 +43740,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 3,
+						"pointIndex": 2,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 65285,
-						"end": 72901,
+						"start": 49757,
+						"end": 57373,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": null,
@@ -44352,11 +43796,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 3,
+						"pointIndex": 2,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 72901,
-						"end": 73917,
+						"start": 57373,
+						"end": 58389,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": null,
@@ -44383,11 +43827,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 4,
+						"pointIndex": 3,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 74877,
-						"end": 77045,
+						"start": 59349,
+						"end": 61517,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": -1,
@@ -44444,11 +43888,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 4,
+						"pointIndex": 3,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 77045,
-						"end": 81125,
+						"start": 61517,
+						"end": 65597,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": 0,
@@ -44515,11 +43959,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 4,
+						"pointIndex": 3,
 						"beatIndex": 2,
 						"kind": "show",
-						"start": 81125,
-						"end": 83701,
+						"start": 65597,
+						"end": 68173,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": 1,
@@ -44571,11 +44015,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 4,
+						"pointIndex": 3,
 						"beatIndex": 3,
 						"kind": "say",
-						"start": 83701,
-						"end": 92573,
+						"start": 68173,
+						"end": 77045,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": 1,
@@ -44632,11 +44076,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 4,
+						"pointIndex": 3,
 						"beatIndex": 4,
 						"kind": "show",
-						"start": 92573,
-						"end": 97005,
+						"start": 77045,
+						"end": 81477,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": 2,
@@ -44713,11 +44157,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 4,
+						"pointIndex": 3,
 						"beatIndex": 5,
 						"kind": "show",
-						"start": 97005,
-						"end": 101053,
+						"start": 81477,
+						"end": 85525,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": 3,
@@ -44794,11 +44238,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 5,
+						"pointIndex": 4,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 102013,
-						"end": 106189,
+						"start": 86485,
+						"end": 90661,
 						"snapshotId": 4,
 						"failed": false,
 						"visualStep": null,
@@ -44880,11 +44324,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 5,
+						"pointIndex": 4,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 106189,
-						"end": 108997,
+						"start": 90661,
+						"end": 93469,
 						"snapshotId": 4,
 						"failed": false,
 						"visualStep": null,
@@ -44936,11 +44380,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 5,
+						"pointIndex": 4,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 108997,
-						"end": 109949,
+						"start": 93469,
+						"end": 94421,
 						"snapshotId": 4,
 						"failed": false,
 						"visualStep": null,
@@ -44959,11 +44403,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 6,
+						"pointIndex": 5,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 109949,
-						"end": 114061,
+						"start": 94421,
+						"end": 98533,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": null,
@@ -45030,11 +44474,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 6,
+						"pointIndex": 5,
 						"beatIndex": 1,
 						"kind": "do",
-						"start": 114061,
-						"end": 117725,
+						"start": 98533,
+						"end": 102197,
 						"snapshotId": 6,
 						"failed": false,
 						"visualStep": null,
@@ -45101,11 +44545,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 6,
+						"pointIndex": 5,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 117725,
-						"end": 123605,
+						"start": 102197,
+						"end": 108077,
 						"snapshotId": 6,
 						"failed": false,
 						"visualStep": null,
@@ -45222,11 +44666,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 7,
+						"pointIndex": 6,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 124325,
-						"end": 127797,
+						"start": 108797,
+						"end": 112269,
 						"snapshotId": 7,
 						"failed": false,
 						"visualStep": null,
@@ -45288,11 +44732,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 8,
+						"pointIndex": 7,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 128517,
-						"end": 132565,
+						"start": 112989,
+						"end": 117037,
 						"snapshotId": 8,
 						"failed": false,
 						"visualStep": null,
@@ -45379,11 +44823,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 8,
+						"pointIndex": 7,
 						"beatIndex": 1,
 						"kind": "do",
-						"start": 132565,
-						"end": 136029,
+						"start": 117037,
+						"end": 120501,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": null,
@@ -45420,11 +44864,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 9,
+						"pointIndex": 8,
 						"beatIndex": 0,
 						"kind": "show",
-						"start": 136749,
-						"end": 140605,
+						"start": 121221,
+						"end": 125077,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": 0,
@@ -45496,11 +44940,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 9,
+						"pointIndex": 8,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 140605,
-						"end": 145293,
+						"start": 125077,
+						"end": 129765,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": 1,
@@ -45582,11 +45026,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 9,
+						"pointIndex": 8,
 						"beatIndex": 2,
 						"kind": "show",
-						"start": 145293,
-						"end": 149085,
+						"start": 129765,
+						"end": 133557,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": 2,
@@ -45648,11 +45092,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 9,
+						"pointIndex": 8,
 						"beatIndex": 3,
 						"kind": "show",
-						"start": 149085,
-						"end": 152941,
+						"start": 133557,
+						"end": 137413,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": 3,
@@ -45719,11 +45163,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 9,
+						"pointIndex": 8,
 						"beatIndex": 4,
 						"kind": "show",
-						"start": 152941,
-						"end": 157437,
+						"start": 137413,
+						"end": 141909,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": 4,
@@ -45830,11 +45274,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 9,
+						"pointIndex": 8,
 						"beatIndex": 5,
 						"kind": "show",
-						"start": 157437,
-						"end": 161277,
+						"start": 141909,
+						"end": 145749,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": 5,
@@ -45916,11 +45360,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 9,
+						"pointIndex": 8,
 						"beatIndex": 6,
 						"kind": "say",
-						"start": 161277,
-						"end": 162997,
+						"start": 145749,
+						"end": 147469,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": 5,
@@ -45962,11 +45406,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 10,
+						"pointIndex": 9,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 163717,
-						"end": 166717,
+						"start": 148189,
+						"end": 151189,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": -1,
@@ -46028,11 +45472,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 10,
+						"pointIndex": 9,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 166717,
-						"end": 171597,
+						"start": 151189,
+						"end": 156069,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": 0,
@@ -46114,11 +45558,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 10,
+						"pointIndex": 9,
 						"beatIndex": 2,
 						"kind": "show",
-						"start": 171597,
-						"end": 175325,
+						"start": 156069,
+						"end": 159797,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": 1,
@@ -46190,11 +45634,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 11,
+						"pointIndex": 10,
 						"beatIndex": 0,
 						"kind": "show",
-						"start": 176045,
-						"end": 179069,
+						"start": 160517,
+						"end": 163541,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": 0,
@@ -46241,11 +45685,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 11,
+						"pointIndex": 10,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 179069,
-						"end": 184141,
+						"start": 163541,
+						"end": 168613,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": 1,
@@ -46337,11 +45781,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 11,
+						"pointIndex": 10,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 184141,
-						"end": 187461,
+						"start": 168613,
+						"end": 171933,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": 1,
@@ -46418,11 +45862,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 12,
+						"pointIndex": 11,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 188181,
-						"end": 189965,
+						"start": 172653,
+						"end": 174437,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": null,
@@ -46459,11 +45903,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 12,
+						"pointIndex": 11,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 189965,
-						"end": 192965,
+						"start": 174437,
+						"end": 177437,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": null,
@@ -46545,11 +45989,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 12,
+						"pointIndex": 11,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 192965,
-						"end": 193853,
+						"start": 177437,
+						"end": 178325,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": null,
@@ -46576,11 +46020,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 13,
+						"pointIndex": 12,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 194573,
-						"end": 198877,
+						"start": 179045,
+						"end": 183349,
 						"snapshotId": 10,
 						"failed": false,
 						"visualStep": null,
@@ -46652,11 +46096,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 13,
+						"pointIndex": 12,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 198877,
-						"end": 201941,
+						"start": 183349,
+						"end": 186413,
 						"snapshotId": 10,
 						"failed": false,
 						"visualStep": null,
@@ -46718,11 +46162,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 13,
+						"pointIndex": 12,
 						"beatIndex": 2,
 						"kind": "do",
-						"start": 201941,
-						"end": 205714,
+						"start": 186413,
+						"end": 190186,
 						"snapshotId": 11,
 						"failed": false,
 						"visualStep": null,
@@ -46773,11 +46217,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 14,
+						"pointIndex": 13,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 206434,
-						"end": 210482,
+						"start": 190906,
+						"end": 194954,
 						"snapshotId": 12,
 						"failed": false,
 						"visualStep": null,
@@ -46839,11 +46283,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 14,
+						"pointIndex": 13,
 						"beatIndex": 1,
 						"kind": "do",
-						"start": 210482,
-						"end": 213642,
+						"start": 194954,
+						"end": 198114,
 						"snapshotId": 13,
 						"failed": false,
 						"visualStep": null,
@@ -46870,11 +46314,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 14,
+						"pointIndex": 13,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 213642,
-						"end": 216834,
+						"start": 198114,
+						"end": 201306,
 						"snapshotId": 13,
 						"failed": false,
 						"visualStep": null,
@@ -46956,11 +46400,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 14,
+						"pointIndex": 13,
 						"beatIndex": 3,
 						"kind": "say",
-						"start": 216834,
-						"end": 222010,
+						"start": 201306,
+						"end": 206482,
 						"snapshotId": 13,
 						"failed": false,
 						"visualStep": null,
@@ -47077,11 +46521,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 15,
+						"pointIndex": 14,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 222730,
-						"end": 227738,
+						"start": 207202,
+						"end": 212210,
 						"snapshotId": 14,
 						"failed": false,
 						"visualStep": null,
@@ -47163,11 +46607,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 16,
+						"pointIndex": 15,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 228458,
-						"end": 232186,
+						"start": 212930,
+						"end": 216658,
 						"snapshotId": 15,
 						"failed": false,
 						"visualStep": null,
@@ -47239,11 +46683,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 17,
+						"pointIndex": 16,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 232906,
-						"end": 238274,
+						"start": 217378,
+						"end": 222746,
 						"snapshotId": 15,
 						"failed": false,
 						"visualStep": null,
@@ -47350,11 +46794,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 17,
+						"pointIndex": 16,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 238274,
-						"end": 241722,
+						"start": 222746,
+						"end": 226194,
 						"snapshotId": 15,
 						"failed": false,
 						"visualStep": null,
@@ -47424,88 +46868,84 @@ var handlers = new Map([
 				"points": [
 					{
 						"start": 0,
-						"end": 15528
+						"end": 12296
 					},
 					{
-						"start": 15528,
-						"end": 27824
+						"start": 12296,
+						"end": 47757
 					},
 					{
-						"start": 27824,
-						"end": 63285
+						"start": 47757,
+						"end": 59349
 					},
 					{
-						"start": 63285,
-						"end": 74877
+						"start": 59349,
+						"end": 86485
 					},
 					{
-						"start": 74877,
-						"end": 102013
+						"start": 86485,
+						"end": 94421
 					},
 					{
-						"start": 102013,
-						"end": 109949
+						"start": 94421,
+						"end": 108797
 					},
 					{
-						"start": 109949,
-						"end": 124325
+						"start": 108797,
+						"end": 112989
 					},
 					{
-						"start": 124325,
-						"end": 128517
+						"start": 112989,
+						"end": 121221
 					},
 					{
-						"start": 128517,
-						"end": 136749
+						"start": 121221,
+						"end": 148189
 					},
 					{
-						"start": 136749,
-						"end": 163717
+						"start": 148189,
+						"end": 160517
 					},
 					{
-						"start": 163717,
-						"end": 176045
+						"start": 160517,
+						"end": 172653
 					},
 					{
-						"start": 176045,
-						"end": 188181
+						"start": 172653,
+						"end": 179045
 					},
 					{
-						"start": 188181,
-						"end": 194573
+						"start": 179045,
+						"end": 190906
 					},
 					{
-						"start": 194573,
-						"end": 206434
+						"start": 190906,
+						"end": 207202
 					},
 					{
-						"start": 206434,
-						"end": 222730
+						"start": 207202,
+						"end": 212930
 					},
 					{
-						"start": 222730,
-						"end": 228458
+						"start": 212930,
+						"end": 217378
 					},
 					{
-						"start": 228458,
-						"end": 232906
-					},
-					{
-						"start": 232906,
-						"end": 242442
+						"start": 217378,
+						"end": 226914
 					}
 				],
-				"main": 109949,
+				"main": 94421,
 				"pace": 1.25
 			},
 			"failures": [],
 			"snapshots": [
 				{
 					"id": 0,
-					"pointIndex": 2,
+					"pointIndex": 1,
 					"beatIndex": 0,
 					"file": "0000.png",
-					"url": "http://127.0.0.1:44819/",
+					"url": "http://127.0.0.1:41517/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -47513,10 +46953,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 1,
-					"pointIndex": 2,
+					"pointIndex": 1,
 					"beatIndex": 2,
 					"file": "0001.png",
-					"url": "http://127.0.0.1:44819/tickets/1054",
+					"url": "http://127.0.0.1:41517/tickets/1054",
 					"status": 200,
 					"box": {
 						"x": 69,
@@ -47526,7 +46966,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0001-before.png",
-						"url": "http://127.0.0.1:44819/"
+						"url": "http://127.0.0.1:41517/"
 					},
 					"scroll": {
 						"from": 0,
@@ -47542,10 +46982,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 2,
-					"pointIndex": 2,
+					"pointIndex": 1,
 					"beatIndex": 3,
 					"file": "0002.png",
-					"url": "http://127.0.0.1:44819/",
+					"url": "http://127.0.0.1:41517/",
 					"status": 200,
 					"box": {
 						"x": 68,
@@ -47555,16 +46995,16 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0002-before.png",
-						"url": "http://127.0.0.1:44819/tickets/1054"
+						"url": "http://127.0.0.1:41517/tickets/1054"
 					},
 					"scroll": null
 				},
 				{
 					"id": 3,
-					"pointIndex": 3,
+					"pointIndex": 2,
 					"beatIndex": 0,
 					"file": "0003.png",
-					"url": "http://127.0.0.1:44819/",
+					"url": "http://127.0.0.1:41517/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -47572,10 +47012,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 4,
-					"pointIndex": 5,
+					"pointIndex": 4,
 					"beatIndex": 0,
 					"file": "0004.png",
-					"url": "http://127.0.0.1:44819/",
+					"url": "http://127.0.0.1:41517/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -47583,10 +47023,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 5,
-					"pointIndex": 6,
+					"pointIndex": 5,
 					"beatIndex": 0,
 					"file": "0005.png",
-					"url": "http://127.0.0.1:44819/",
+					"url": "http://127.0.0.1:41517/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -47594,10 +47034,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 6,
-					"pointIndex": 6,
+					"pointIndex": 5,
 					"beatIndex": 1,
 					"file": "0006.png",
-					"url": "http://127.0.0.1:44819/?overdue=1",
+					"url": "http://127.0.0.1:41517/?overdue=1",
 					"status": 200,
 					"box": {
 						"x": 436.328125,
@@ -47607,16 +47047,16 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0006-before.png",
-						"url": "http://127.0.0.1:44819/"
+						"url": "http://127.0.0.1:41517/"
 					},
 					"scroll": null
 				},
 				{
 					"id": 7,
-					"pointIndex": 7,
+					"pointIndex": 6,
 					"beatIndex": 0,
 					"file": "0007.png",
-					"url": "http://127.0.0.1:44819/?priority=urgent",
+					"url": "http://127.0.0.1:41517/?priority=urgent",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -47624,10 +47064,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 8,
-					"pointIndex": 8,
+					"pointIndex": 7,
 					"beatIndex": 0,
 					"file": "0008.png",
-					"url": "http://127.0.0.1:44819/",
+					"url": "http://127.0.0.1:41517/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -47635,10 +47075,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 9,
-					"pointIndex": 8,
+					"pointIndex": 7,
 					"beatIndex": 1,
 					"file": "0009.png",
-					"url": "http://127.0.0.1:44819/?q=decaf",
+					"url": "http://127.0.0.1:41517/?q=decaf",
 					"status": 200,
 					"box": {
 						"x": 68,
@@ -47648,16 +47088,16 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0009-before.png",
-						"url": "http://127.0.0.1:44819/"
+						"url": "http://127.0.0.1:41517/"
 					},
 					"scroll": null
 				},
 				{
 					"id": 10,
-					"pointIndex": 13,
+					"pointIndex": 12,
 					"beatIndex": 0,
 					"file": "0010.png",
-					"url": "http://127.0.0.1:44819/",
+					"url": "http://127.0.0.1:41517/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -47665,10 +47105,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 11,
-					"pointIndex": 13,
+					"pointIndex": 12,
 					"beatIndex": 2,
 					"file": "0011.png",
-					"url": "http://127.0.0.1:44819/tickets/1054",
+					"url": "http://127.0.0.1:41517/tickets/1054",
 					"status": 200,
 					"box": {
 						"x": 69,
@@ -47678,7 +47118,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0011-before.png",
-						"url": "http://127.0.0.1:44819/"
+						"url": "http://127.0.0.1:41517/"
 					},
 					"scroll": {
 						"from": 0,
@@ -47694,10 +47134,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 12,
-					"pointIndex": 14,
+					"pointIndex": 13,
 					"beatIndex": 0,
 					"file": "0012.png",
-					"url": "http://127.0.0.1:44819/",
+					"url": "http://127.0.0.1:41517/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -47705,10 +47145,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 13,
-					"pointIndex": 14,
+					"pointIndex": 13,
 					"beatIndex": 1,
 					"file": "0013.png",
-					"url": "http://127.0.0.1:44819/",
+					"url": "http://127.0.0.1:41517/",
 					"status": 200,
 					"box": {
 						"x": 339.515625,
@@ -47718,16 +47158,16 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0013-before.png",
-						"url": "http://127.0.0.1:44819/"
+						"url": "http://127.0.0.1:41517/"
 					},
 					"scroll": null
 				},
 				{
 					"id": 14,
-					"pointIndex": 15,
+					"pointIndex": 14,
 					"beatIndex": 0,
 					"file": "0014.png",
-					"url": "http://127.0.0.1:44819/?overdue=1",
+					"url": "http://127.0.0.1:41517/?overdue=1",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -47735,10 +47175,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 15,
-					"pointIndex": 16,
+					"pointIndex": 15,
 					"beatIndex": 0,
 					"file": "0015.png",
-					"url": "http://127.0.0.1:44819/?view=unassigned",
+					"url": "http://127.0.0.1:41517/?view=unassigned",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -47748,7 +47188,7 @@ var handlers = new Map([
 		},
 		"visuals": [
 			{
-				"pointIndex": 1,
+				"pointIndex": 0,
 				"title": "What's in this demo",
 				"template": "table",
 				"elements": [{
@@ -47761,7 +47201,7 @@ var handlers = new Map([
 				}]
 			},
 			{
-				"pointIndex": 4,
+				"pointIndex": 3,
 				"title": "A picture you can open",
 				"template": "flow",
 				"elements": [
@@ -47968,7 +47408,7 @@ var handlers = new Map([
 				]
 			},
 			{
-				"pointIndex": 9,
+				"pointIndex": 8,
 				"title": "How does it work?",
 				"template": "flow",
 				"elements": [
@@ -48298,7 +47738,7 @@ var handlers = new Map([
 				]
 			},
 			{
-				"pointIndex": 10,
+				"pointIndex": 9,
 				"title": "Who is it for?",
 				"template": "table",
 				"elements": [{
@@ -48315,7 +47755,7 @@ var handlers = new Map([
 				}]
 			},
 			{
-				"pointIndex": 11,
+				"pointIndex": 10,
 				"title": "What does it cost?",
 				"template": "table",
 				"elements": [{
@@ -48334,7 +47774,7 @@ var handlers = new Map([
 		],
 		"knowledge": [{
 			"name": "landing/demos/support-inbox/knowledge.md",
-			"text": "# Hollow Oak Support: search, assignment and overdue tickets\n\nA real Claude Code thread (model Sonnet) added three features to Hollow Oak Support, the support inbox of Hollow Oak Coffee, a small coffee roaster that sells beans by subscription. The company, its team, its customers and its tickets are invented; the inbox before the thread and the three messages were written for this demo. The thread itself is real and unedited: three messages from the person, the agent's work after each, in just under five minutes (19:21 to 19:26 UTC on November 28, 2026).\n\nThe show on this page is the recap of that thread, as the person who sent the messages would get it. The visitor is asked to imagine being the developer of Hollow Oak Support. The browser steps in the show were recorded from the real app as the thread left it: a small Node server and plain HTML, CSS and JavaScript, no dependencies, no build step. On this page the app also runs live in the frame of the show, in the visitor's own browser with data of its own that starts from the seed; there is no agent behind the show.\n\n## The opening of the show\n\nThe show opens with a drawing of the Claude Code chat in the player, before the recap starts: the person's request in one short message (the three real messages, shortened), the agent's tool calls flicking by, \"Worked for 4m 52s · 130 tool uses\" (the real totals of the thread), then the agent's three real answers joined into one long report that scrolls past, about three pages. The person then types /recapp as the next message, and the recap opens. The narrator of the show is recapp, which read everything Claude Code did in the thread; the builder is Claude Code, \"the agent that built it\", and changes go back to it. The point of the opening: nobody reads pages like that, so the agent that did the work shows it instead, on the real app, and the person can interrupt it by voice or by typing. In some versions of the show the chat is drawn like the web interface at claude.ai/code instead of the terminal, or the visitor presses Run /recapp themselves.\n\n## The three messages, verbatim\n\n1. Hi! This is the support inbox we use at Hollow Oak Coffee. With twenty-something tickets it was fine, but we get more every week, and scrolling the whole list to find one is getting old. Could you add search and filters to the inbox? Search should find a ticket by its subject, the customer's name or email, or anything written in the conversation. Status as tabs above the list (All, Open, Pending, Solved) with how many tickets are in each, and priority as a dropdown next to the search. The counts should follow the search and the priority: if I search for \"refund\", the tabs should tell me how many refund tickets are open, pending and solved. Do the filtering on the server, not in the browser, the list will only get longer. And keep the search and the filters in the address, so I can send a teammate a link to exactly what I'm looking at, and reloading or going back doesn't lose it. If nothing matches, say so and offer a way to clear the filters. No new libraries, keep it as simple as the rest of the code, and please check that it actually works before you tell me it's done.\n2. Great, that's already much better. Next thing: right now nobody knows whose ticket is whose. On the ticket page, let us assign the ticket to someone on the team, or leave it unassigned. In the inbox, show who has each ticket, initials are fine. And give me a quick way to see only my tickets: \"Mine\" and \"Unassigned\" views with counts, like the status tabs, that work together with the search and the other filters and are kept in the address too. Save the assignment on the server, and refuse anyone who isn't on the team. Tickets someone on the team has already answered should start assigned to whoever answered last, the rest unassigned, and npm run reset should put it back that way. Check it, and don't leave the server running.\n3. Last one, and it's mostly on the server. We promise customers an answer within an hour for urgent tickets, four hours for high, a day for normal and two days for low. I want the inbox to show when we've broken that promise. A ticket is overdue when it's open, the last message in it is from the customer, and they've been waiting longer than the limit for its priority, counted from that last message. Work it out on the server every time the list is asked for, don't store it, so it's always right. In the list, mark overdue tickets with how long the customer has been waiting, put them at the top, and add an \"Overdue\" filter with a count like the others. Once we reply, the mark should go away on its own. Check it with curl against the seed data, and don't leave the server running.\n\n## How the thread worked\n\n- The agent was told to check its work by starting the app (`npm start`) on its own port and calling it with curl, and to stop the server before ending each turn. It had no browser, so no page was ever opened in the thread: everything was checked through the server's API.\n- Some commands needed an approval that nobody gave: a scripted edit, curl addresses with `&` in quotes, a command with `-o`, and a direct test of the overdue limits with made-up tickets. The agent then edited with its file tools and retried curl with plain unquoted addresses, so some combinations were not run.\n- It added no libraries and committed nothing. All three changes are uncommitted in the working tree, and it put the data back to the seed at the end of each turn.\n\n## The inbox before the thread\n\n- A list of 24 tickets with the columns Ticket (number, subject, last message), Customer, Status, Priority and Updated, under a line such as \"24 tickets · 11 open\".\n- A ticket page with the conversation, a reply box (\"Send reply\") and a Status dropdown. Replying to an open ticket makes it pending; this was there before.\n- The tickets and the team are kept in `data/inbox.json`, created from `seed.json` on first start with the times moved so that the seed's moment is now. `npm run reset` puts the inbox back to the seed. Node 20 or newer, no dependencies.\n\n## What was built\n\n### Message 1: search and filters\n\n- A search box, \"Search subject, customer or conversation\", and a priority dropdown next to it: All priorities, Urgent, High, Normal, Low.\n- Status tabs above the list: All, Open, Pending, Solved, each with a count.\n- Search covers the subject, the customer's name and email, and every message in the conversation. Case does not matter. Several words are combined with AND: every word must appear somewhere in the ticket, so \"refund grinder\" narrows the results.\n- The filtering is on the server: `GET /api/tickets` takes `q`, `status` and `priority` and returns the tickets with the counts. A status or priority that does not exist gets a 400, for example \"Status must be one of: open, pending, solved\".\n- The counts follow the search and the priority, but not the status tab itself, so each tab shows how many tickets it would list. Searching \"refund\" gives 3 tickets: 2 open, 0 pending, 1 solved.\n- The address keeps the filters as `?q=…&status=…&priority=…`. The page restores them on load and on back and forward. Typing in the search box waits 200 ms, then searches and replaces the history entry; changing a tab or the priority adds a history entry. A bad value in a shared link falls back to \"all\" on the page. A slow, older answer cannot overwrite a newer one.\n- When nothing matches, the list says \"No tickets match these filters.\" with a Clear filters button, which resets every filter.\n- The line under the title became \"N tickets\", or \"N tickets found\" while filtering; it no longer says how many are open, because the Open tab shows that.\n\n### Message 2: assigning tickets\n\n- On the ticket page, under Status in Details, an Assignee dropdown: Unassigned, Maya Ortiz (you), Sam Patel, Lena Fischer, Jordan Brooks. A change saves at once and \"Saved\" appears for a moment.\n- The server saves it: `POST /api/tickets/<id>/assignee` with a team member's id, or null to unassign. Anyone not on the team, such as \"mallory\", \"customer\" or a number, is refused with a 400, \"Assign the ticket to someone on the team\". An unknown ticket gets a 404, \"There is no such ticket\".\n- In the inbox a new Owner column shows the owner's initials in a coloured circle, with the full name on hover, and \"—\" for an unassigned ticket. The column is hidden on screens narrower than 900 px, like the Customer and Updated columns.\n- A new row of tabs above the status tabs: All tickets, Mine, Unassigned, each with a count, kept in the address as `?view=mine` or `?view=unassigned` (any other view is a 400). Mine means tickets assigned to Maya Ortiz, the current user in the seed; there is no login. The view counts follow the search, the priority and the status; the status counts follow the view.\n- Starting owners: a ticket starts with the last team member who replied in it; a ticket only the customer has written in starts unassigned. `npm run reset` restores this. A data file saved before this change, without the field, gets the same starting owners the first time it is read.\n- Testing found a bug: unassigning a ticket was undone on the next load, because the default owner was filled in whenever the value was empty (`??=` also fires on null). It was fixed so only a missing value gets the default, and unassigning and the reset were checked again.\n- Replying does not change the owner.\n\n### Message 3: overdue tickets\n\n- The limits are `ANSWER_WITHIN` in `store.js`: urgent 60 minutes, high 4 hours, normal 24 hours, low 48 hours.\n- A ticket is overdue when it is open, the last message is from the customer, and that message is older than the limit for its priority. \"Longer than\" is read literally: exactly at the limit still counts as on time.\n- The server works it out on every list request, from the messages and the current time, and stores nothing. Each ticket in the list comes back with `overdue` and `waitingMinutes`.\n- Overdue tickets are sorted first, the longest wait at the top; the rest by latest activity, newest first.\n- An overdue row gets a red badge after the subject, such as \"Overdue · waiting 6 h\", and a faint red tint. The badge's tooltip says \"The customer has been waiting longer than our answer time for this priority\". The wait is rounded down: under an hour in minutes, under a day in hours, then in days, so 40 hours shows as \"waiting 1 day\".\n- An Overdue toggle with a count sits beside All tickets, Mine and Unassigned. It is kept in the address as `?overdue=1` (any other value is a 400, \"Overdue must be 1, or left out\"); pressing it again turns it off, and Clear filters resets it. Its count follows the search, priority, status and view, and the other counts follow it.\n- A reply clears the mark with nothing else to do: after a reply the team wrote last, and replying to an open ticket also makes it pending. In the thread a reply to #1048 cleared it and the overdue count went from 5 to 4.\n- The marks are not refreshed while the page stays open: they are worked out each time the list is asked for, so a reload or a filter change updates them.\n\n## The key logic, precisely\n\nIn `store.js`:\n\n- `filterTickets(tickets, { q, status, priority, view, overdue, me, now })` first keeps the tickets of the chosen priority where every search word matches (`matchesSearch`). Then it applies the status, the view and the overdue filter. Each group of counts (`counts` for the status tabs, `viewCounts` for All tickets, Mine and Unassigned, `overdueCount`) is computed with every filter except its own.\n- `waitingMinutes(ticket, now)` returns the whole minutes the customer has waited when the ticket is overdue, or null.\n- `overdueFirst` sorts overdue first by longest wait, then the rest by `updatedAt`, newest first.\n- `setAssignee(id, assignee)` refuses an assignee who is not in the team list.\n- `loadInbox` reads `data/inbox.json` from disk on every request.\n\nIn `server.js`, `GET /api/tickets` checks the query values, calls `filterTickets`, maps each ticket through `summary` (which adds `overdue` and `waitingMinutes`) and sorts with `overdueFirst`.\n\n## The people and the data\n\nThe team (the current user is Maya):\n\n- Maya Ortiz, Support lead (you)\n- Sam Patel, Customer support\n- Lena Fischer, Billing and wholesale\n- Jordan Brooks, Customer support\n\n24 tickets, #1031 to #1054: 11 open, 6 pending, 7 solved; 3 urgent, 5 high, 9 normal, 7 low.\n\n- Open: #1054 Charged twice for my November box (Priya Raman, urgent); #1053 Bag arrived torn, beans all over the box (Daniel Kim, high); #1052 Pause my subscription while I travel in December (Hannah Weiss, normal); #1051 Wholesale pricing for our café (Marco Bellini, normal); #1050 Can't log in after resetting my password (Tom Alvarez, high); #1048 Delivery stuck at the depot since Monday (Greg Novak, urgent); #1045 Discount code WELCOME15 doesn't work (Sofia Martins, normal); #1041 Wrong roast in my box (Emma Davis, high); #1038 Refund for a broken grinder (Nadia Petrova, urgent); #1032 Order confirmation never arrived (Ahmed Hassan, low); #1031 Missing scoop in the starter kit (Isabel Rossi, low).\n- Pending: #1049 Grind size for an AeroPress? (Aisha Bello, low); #1046 Is there a decaf option for the subscription? (Ben Carter, low); #1044 Gift subscription never reached my sister (Ruth Okafor, high); #1043 Invoice with our VAT number (Jens Larsen, normal); #1039 Replacement burr for the hand grinder (Victor Hale, normal); #1033 Coffee for our office of 40 people (Rachel Stein, normal).\n- Solved: #1047 Change delivery address for the next box (Linda Park, normal); #1042 Please cancel my subscription (Oliver Grant, normal); #1040 Can I switch to every two weeks? (Chloe Nguyen, low); #1037 Do you ship to Canada? (Liam O'Connor, low); #1036 Subscription renewed after I cancelled (Grace Lee, high); #1035 Beans taste stale (Patrick Moore, normal); #1034 Add a second delivery address (Yuki Tanaka, low).\n\nStarting owners: Maya 3 (#1046, #1037, #1034), Sam 4 (#1038, #1049, #1042, #1039), Lena 4 (#1044, #1043, #1036, #1033), Jordan 3 (#1047, #1040, #1035), unassigned 10 (every open ticket except #1038, which Sam answered before the customer wrote again).\n\nAt the start, 5 tickets are overdue, all open and unassigned except #1038:\n\n| Ticket | Priority | Limit | Customer waiting | Badge |\n| --- | --- | --- | --- | --- |\n| #1038 Refund for a broken grinder | urgent | 1 h | 40 h | waiting 1 day |\n| #1041 Wrong roast in my box | high | 4 h | 30 h | waiting 1 day |\n| #1045 Discount code WELCOME15 doesn't work | normal | 24 h | 26 h | waiting 1 day |\n| #1050 Can't log in after resetting my password | high | 4 h | 6 h | waiting 6 h |\n| #1048 Delivery stuck at the depot since Monday | urgent | 1 h | 80 min | waiting 1 h |\n\nOpen tickets that are not overdue: #1054 (urgent, 35 min), #1053 (high, 2 h 10 min), #1052 (normal, 3 h), #1051 (normal, 5 h), #1032 (low, 4 h), #1031 (low, 30 h). #1047 has the customer writing last but is solved, so it is not overdue.\n\nCounts on the inbox at the start: All 24, Open 11, Pending 6, Solved 7; All tickets 24, Mine 3, Unassigned 10; Overdue 5.\n\nThe search \"refund\" finds #1038 Refund for a broken grinder (subject), #1054 Charged twice for my November box (Priya asks for a refund in her message) and #1036 Subscription renewed after I cancelled (in the conversation). With Urgent: #1038 and #1054. With Urgent and Open: the same two.\n\n## What the show does in the app\n\n1. Opens the inbox: 24 tickets, the five overdue ones at the top.\n2. Searches \"refund\": 3 tickets; the tabs say Open 2, Pending 0, Solved 1.\n3. Opens #1054 (Priya Raman, charged twice, unassigned) and assigns it to Maya Ortiz: \"Saved\".\n4. Goes back to the inbox and clicks Mine: 4 tickets now, #1054 on top with Maya's initials, MO, in the Owner column.\n5. Clicks All tickets and points at the first overdue badge: #1038, \"Overdue · waiting 1 day\", owner Sam Patel (SP).\n\nThe recording starts from the seed every time. Every step above ran in a real browser (Chromium, 1280 by 800) when this recap was made, outside the agent's session; the agent itself never opened a page.\n\n## The brief's statuses\n\n| Item | Message | Status | How it was checked |\n| --- | --- | --- | --- |\n| Search and filters, counted tabs, priority dropdown, on the server, in the address, empty state | 1 | done | curl on the seed: 24 tickets (11 open, 6 pending, 7 solved); `q=refund` 3 tickets, 2 open, 0 pending, 1 solved; `q=PRIYA raman` found Priya's ticket; `priority=urgent` 3 tickets; `status=pending` 6; `q=zzzz` none; `status=bogus` 400. Status combined with q or priority was not run with curl, because the shell refused a quoted address with `&`. |\n| Assignment, Owner column, Mine and Unassigned views, starting owners, reset | 2 | done | curl after a reset: 3 mine, 10 unassigned, #1038 with Sam. Assigning #1054 to maya worked; mallory, customer and a number gave 400; ticket 9999 gave 404; `view=everyone` gave 400. `q=refund&view=mine&status=open` returned only #1054 once it was Maya's. The unassign bug was found, fixed and checked again. An old data file without assignees was not tested. |\n| Overdue: worked out on the server, badge, first in the list, filter with a count, cleared by a reply | 3 | partly done | curl on the seed: exactly 5 overdue (#1038, #1041, #1045, #1050, #1048), each checked by hand; tickets near their limits were not overdue; `priority=high&view=unassigned&overdue=1` gave #1041 and #1050; \"delivery\" listed its two overdue hits first; `overdue=yes` 400; a reply to #1048 cleared it, 5 became 4. Not tested: exactly at the limit (60 against 61 minutes) and a low-priority ticket going overdue, since no seed ticket is old enough. |\n\nNo page was opened in a browser during the thread: the layout, the Owner column, the badge, the tabs and the behaviour of the address and the back button were never seen by the agent.\n\n## Decided without the person\n\n- Search words are combined with AND: every word must appear in the ticket. Not specified.\n- Each group of tabs counts with every filter except its own, so a tab shows what it would list.\n- Inside the overdue group, the longest wait comes first; the rest by latest activity. The order inside the group was not specified.\n- Overdue is a toggle that a second press turns off, and exactly at the limit counts as on time (\"longer than the limit\" read literally).\n- An old data file without assignees gets the starting owners on first read, and an empty owner (null) is kept as a deliberate unassign.\n- The old \"… N open\" line became \"N tickets\" or \"N tickets found\", because the Open tab shows that number.\n- Mine and Unassigned sit in their own row of tabs, with Overdue beside them, above the status tabs.\n\n## Known limits and risks\n\n- Nothing was seen in a browser in the thread.\n- Exactly at the limit and a low-priority ticket going overdue were not tested.\n- Status combined with search or priority was not run with curl, although the code applies all of them together.\n- An old data file without the assignee field was not tested.\n- There is no login: \"Mine\" is always Maya.\n- Overdue marks do not update while the page stays open.\n- The limits are fixed in the code (`ANSWER_WITHIN`); they do not count business hours or weekends.\n- Nothing is committed.\n\n## Source files\n\n- `landing/demos/support-inbox/app/server.js`: the HTTP server and the API (`GET /api/tickets`, `POST /api/tickets/<id>/replies`, `/status`, `/assignee`).\n- `landing/demos/support-inbox/app/store.js`: the data, the filters and counts (`filterTickets`, `matchesSearch`), the overdue rule (`ANSWER_WITHIN`, `waitingMinutes`, `overdueFirst`), the starting owners and `setAssignee`.\n- `landing/demos/support-inbox/app/public/index.html` and `app.js`: the inbox page, its tabs, filters, address and badges.\n- `landing/demos/support-inbox/app/public/ticket.html` and `ticket.js`: the ticket page with the Assignee dropdown.\n- `landing/demos/support-inbox/app/seed.json`: the team and the 24 tickets; `reset.js` puts them back."
+			"text": "# Hollow Oak Support: search, assignment and overdue tickets\n\nA real Claude Code thread (model Sonnet) added three features to Hollow Oak Support, the support inbox of Hollow Oak Coffee, a small coffee roaster that sells beans by subscription. The company, its team, its customers and its tickets are invented; the inbox before the thread and the three messages were written for this demo. The thread itself is real and unedited: three messages from the person, the agent's work after each, in just under five minutes (19:21 to 19:26 UTC on November 28, 2026).\n\nThe show on this page is the recap of that thread, as the person who sent the messages would get it. The visitor is asked to imagine being the developer of Hollow Oak Support. The browser steps in the show were recorded from the real app as the thread left it: a small Node server and plain HTML, CSS and JavaScript, no dependencies, no build step. On this page the app also runs live in the frame of the show, in the visitor's own browser with data of its own that starts from the seed; there is no agent behind the show.\n\n## How the show starts\n\nThe show starts with the demo itself: recapp says who it is, shows the three features in a table, and then opens the running app. There is no opening scene before that. The narrator of the show is recapp, which read everything Claude Code did in the thread; the builder is Claude Code, \"the agent that built it\", and changes go back to it.\n\n## The three messages, verbatim\n\n1. Hi! This is the support inbox we use at Hollow Oak Coffee. With twenty-something tickets it was fine, but we get more every week, and scrolling the whole list to find one is getting old. Could you add search and filters to the inbox? Search should find a ticket by its subject, the customer's name or email, or anything written in the conversation. Status as tabs above the list (All, Open, Pending, Solved) with how many tickets are in each, and priority as a dropdown next to the search. The counts should follow the search and the priority: if I search for \"refund\", the tabs should tell me how many refund tickets are open, pending and solved. Do the filtering on the server, not in the browser, the list will only get longer. And keep the search and the filters in the address, so I can send a teammate a link to exactly what I'm looking at, and reloading or going back doesn't lose it. If nothing matches, say so and offer a way to clear the filters. No new libraries, keep it as simple as the rest of the code, and please check that it actually works before you tell me it's done.\n2. Great, that's already much better. Next thing: right now nobody knows whose ticket is whose. On the ticket page, let us assign the ticket to someone on the team, or leave it unassigned. In the inbox, show who has each ticket, initials are fine. And give me a quick way to see only my tickets: \"Mine\" and \"Unassigned\" views with counts, like the status tabs, that work together with the search and the other filters and are kept in the address too. Save the assignment on the server, and refuse anyone who isn't on the team. Tickets someone on the team has already answered should start assigned to whoever answered last, the rest unassigned, and npm run reset should put it back that way. Check it, and don't leave the server running.\n3. Last one, and it's mostly on the server. We promise customers an answer within an hour for urgent tickets, four hours for high, a day for normal and two days for low. I want the inbox to show when we've broken that promise. A ticket is overdue when it's open, the last message in it is from the customer, and they've been waiting longer than the limit for its priority, counted from that last message. Work it out on the server every time the list is asked for, don't store it, so it's always right. In the list, mark overdue tickets with how long the customer has been waiting, put them at the top, and add an \"Overdue\" filter with a count like the others. Once we reply, the mark should go away on its own. Check it with curl against the seed data, and don't leave the server running.\n\n## How the thread worked\n\n- The agent was told to check its work by starting the app (`npm start`) on its own port and calling it with curl, and to stop the server before ending each turn. It had no browser, so no page was ever opened in the thread: everything was checked through the server's API.\n- Some commands needed an approval that nobody gave: a scripted edit, curl addresses with `&` in quotes, a command with `-o`, and a direct test of the overdue limits with made-up tickets. The agent then edited with its file tools and retried curl with plain unquoted addresses, so some combinations were not run.\n- It added no libraries and committed nothing. All three changes are uncommitted in the working tree, and it put the data back to the seed at the end of each turn.\n\n## The inbox before the thread\n\n- A list of 24 tickets with the columns Ticket (number, subject, last message), Customer, Status, Priority and Updated, under a line such as \"24 tickets · 11 open\".\n- A ticket page with the conversation, a reply box (\"Send reply\") and a Status dropdown. Replying to an open ticket makes it pending; this was there before.\n- The tickets and the team are kept in `data/inbox.json`, created from `seed.json` on first start with the times moved so that the seed's moment is now. `npm run reset` puts the inbox back to the seed. Node 20 or newer, no dependencies.\n\n## What was built\n\n### Message 1: search and filters\n\n- A search box, \"Search subject, customer or conversation\", and a priority dropdown next to it: All priorities, Urgent, High, Normal, Low.\n- Status tabs above the list: All, Open, Pending, Solved, each with a count.\n- Search covers the subject, the customer's name and email, and every message in the conversation. Case does not matter. Several words are combined with AND: every word must appear somewhere in the ticket, so \"refund grinder\" narrows the results.\n- The filtering is on the server: `GET /api/tickets` takes `q`, `status` and `priority` and returns the tickets with the counts. A status or priority that does not exist gets a 400, for example \"Status must be one of: open, pending, solved\".\n- The counts follow the search and the priority, but not the status tab itself, so each tab shows how many tickets it would list. Searching \"refund\" gives 3 tickets: 2 open, 0 pending, 1 solved.\n- The address keeps the filters as `?q=…&status=…&priority=…`. The page restores them on load and on back and forward. Typing in the search box waits 200 ms, then searches and replaces the history entry; changing a tab or the priority adds a history entry. A bad value in a shared link falls back to \"all\" on the page. A slow, older answer cannot overwrite a newer one.\n- When nothing matches, the list says \"No tickets match these filters.\" with a Clear filters button, which resets every filter.\n- The line under the title became \"N tickets\", or \"N tickets found\" while filtering; it no longer says how many are open, because the Open tab shows that.\n\n### Message 2: assigning tickets\n\n- On the ticket page, under Status in Details, an Assignee dropdown: Unassigned, Maya Ortiz (you), Sam Patel, Lena Fischer, Jordan Brooks. A change saves at once and \"Saved\" appears for a moment.\n- The server saves it: `POST /api/tickets/<id>/assignee` with a team member's id, or null to unassign. Anyone not on the team, such as \"mallory\", \"customer\" or a number, is refused with a 400, \"Assign the ticket to someone on the team\". An unknown ticket gets a 404, \"There is no such ticket\".\n- In the inbox a new Owner column shows the owner's initials in a coloured circle, with the full name on hover, and \"—\" for an unassigned ticket. The column is hidden on screens narrower than 900 px, like the Customer and Updated columns.\n- A new row of tabs above the status tabs: All tickets, Mine, Unassigned, each with a count, kept in the address as `?view=mine` or `?view=unassigned` (any other view is a 400). Mine means tickets assigned to Maya Ortiz, the current user in the seed; there is no login. The view counts follow the search, the priority and the status; the status counts follow the view.\n- Starting owners: a ticket starts with the last team member who replied in it; a ticket only the customer has written in starts unassigned. `npm run reset` restores this. A data file saved before this change, without the field, gets the same starting owners the first time it is read.\n- Testing found a bug: unassigning a ticket was undone on the next load, because the default owner was filled in whenever the value was empty (`??=` also fires on null). It was fixed so only a missing value gets the default, and unassigning and the reset were checked again.\n- Replying does not change the owner.\n\n### Message 3: overdue tickets\n\n- The limits are `ANSWER_WITHIN` in `store.js`: urgent 60 minutes, high 4 hours, normal 24 hours, low 48 hours.\n- A ticket is overdue when it is open, the last message is from the customer, and that message is older than the limit for its priority. \"Longer than\" is read literally: exactly at the limit still counts as on time.\n- The server works it out on every list request, from the messages and the current time, and stores nothing. Each ticket in the list comes back with `overdue` and `waitingMinutes`.\n- Overdue tickets are sorted first, the longest wait at the top; the rest by latest activity, newest first.\n- An overdue row gets a red badge after the subject, such as \"Overdue · waiting 6 h\", and a faint red tint. The badge's tooltip says \"The customer has been waiting longer than our answer time for this priority\". The wait is rounded down: under an hour in minutes, under a day in hours, then in days, so 40 hours shows as \"waiting 1 day\".\n- An Overdue toggle with a count sits beside All tickets, Mine and Unassigned. It is kept in the address as `?overdue=1` (any other value is a 400, \"Overdue must be 1, or left out\"); pressing it again turns it off, and Clear filters resets it. Its count follows the search, priority, status and view, and the other counts follow it.\n- A reply clears the mark with nothing else to do: after a reply the team wrote last, and replying to an open ticket also makes it pending. In the thread a reply to #1048 cleared it and the overdue count went from 5 to 4.\n- The marks are not refreshed while the page stays open: they are worked out each time the list is asked for, so a reload or a filter change updates them.\n\n## The key logic, precisely\n\nIn `store.js`:\n\n- `filterTickets(tickets, { q, status, priority, view, overdue, me, now })` first keeps the tickets of the chosen priority where every search word matches (`matchesSearch`). Then it applies the status, the view and the overdue filter. Each group of counts (`counts` for the status tabs, `viewCounts` for All tickets, Mine and Unassigned, `overdueCount`) is computed with every filter except its own.\n- `waitingMinutes(ticket, now)` returns the whole minutes the customer has waited when the ticket is overdue, or null.\n- `overdueFirst` sorts overdue first by longest wait, then the rest by `updatedAt`, newest first.\n- `setAssignee(id, assignee)` refuses an assignee who is not in the team list.\n- `loadInbox` reads `data/inbox.json` from disk on every request.\n\nIn `server.js`, `GET /api/tickets` checks the query values, calls `filterTickets`, maps each ticket through `summary` (which adds `overdue` and `waitingMinutes`) and sorts with `overdueFirst`.\n\n## The people and the data\n\nThe team (the current user is Maya):\n\n- Maya Ortiz, Support lead (you)\n- Sam Patel, Customer support\n- Lena Fischer, Billing and wholesale\n- Jordan Brooks, Customer support\n\n24 tickets, #1031 to #1054: 11 open, 6 pending, 7 solved; 3 urgent, 5 high, 9 normal, 7 low.\n\n- Open: #1054 Charged twice for my November box (Priya Raman, urgent); #1053 Bag arrived torn, beans all over the box (Daniel Kim, high); #1052 Pause my subscription while I travel in December (Hannah Weiss, normal); #1051 Wholesale pricing for our café (Marco Bellini, normal); #1050 Can't log in after resetting my password (Tom Alvarez, high); #1048 Delivery stuck at the depot since Monday (Greg Novak, urgent); #1045 Discount code WELCOME15 doesn't work (Sofia Martins, normal); #1041 Wrong roast in my box (Emma Davis, high); #1038 Refund for a broken grinder (Nadia Petrova, urgent); #1032 Order confirmation never arrived (Ahmed Hassan, low); #1031 Missing scoop in the starter kit (Isabel Rossi, low).\n- Pending: #1049 Grind size for an AeroPress? (Aisha Bello, low); #1046 Is there a decaf option for the subscription? (Ben Carter, low); #1044 Gift subscription never reached my sister (Ruth Okafor, high); #1043 Invoice with our VAT number (Jens Larsen, normal); #1039 Replacement burr for the hand grinder (Victor Hale, normal); #1033 Coffee for our office of 40 people (Rachel Stein, normal).\n- Solved: #1047 Change delivery address for the next box (Linda Park, normal); #1042 Please cancel my subscription (Oliver Grant, normal); #1040 Can I switch to every two weeks? (Chloe Nguyen, low); #1037 Do you ship to Canada? (Liam O'Connor, low); #1036 Subscription renewed after I cancelled (Grace Lee, high); #1035 Beans taste stale (Patrick Moore, normal); #1034 Add a second delivery address (Yuki Tanaka, low).\n\nStarting owners: Maya 3 (#1046, #1037, #1034), Sam 4 (#1038, #1049, #1042, #1039), Lena 4 (#1044, #1043, #1036, #1033), Jordan 3 (#1047, #1040, #1035), unassigned 10 (every open ticket except #1038, which Sam answered before the customer wrote again).\n\nAt the start, 5 tickets are overdue, all open and unassigned except #1038:\n\n| Ticket | Priority | Limit | Customer waiting | Badge |\n| --- | --- | --- | --- | --- |\n| #1038 Refund for a broken grinder | urgent | 1 h | 40 h | waiting 1 day |\n| #1041 Wrong roast in my box | high | 4 h | 30 h | waiting 1 day |\n| #1045 Discount code WELCOME15 doesn't work | normal | 24 h | 26 h | waiting 1 day |\n| #1050 Can't log in after resetting my password | high | 4 h | 6 h | waiting 6 h |\n| #1048 Delivery stuck at the depot since Monday | urgent | 1 h | 80 min | waiting 1 h |\n\nOpen tickets that are not overdue: #1054 (urgent, 35 min), #1053 (high, 2 h 10 min), #1052 (normal, 3 h), #1051 (normal, 5 h), #1032 (low, 4 h), #1031 (low, 30 h). #1047 has the customer writing last but is solved, so it is not overdue.\n\nCounts on the inbox at the start: All 24, Open 11, Pending 6, Solved 7; All tickets 24, Mine 3, Unassigned 10; Overdue 5.\n\nThe search \"refund\" finds #1038 Refund for a broken grinder (subject), #1054 Charged twice for my November box (Priya asks for a refund in her message) and #1036 Subscription renewed after I cancelled (in the conversation). With Urgent: #1038 and #1054. With Urgent and Open: the same two.\n\n## What the show does in the app\n\n1. Opens the inbox: 24 tickets, the five overdue ones at the top.\n2. Searches \"refund\": 3 tickets; the tabs say Open 2, Pending 0, Solved 1.\n3. Opens #1054 (Priya Raman, charged twice, unassigned) and assigns it to Maya Ortiz: \"Saved\".\n4. Goes back to the inbox and clicks Mine: 4 tickets now, #1054 on top with Maya's initials, MO, in the Owner column.\n5. Clicks All tickets and points at the first overdue badge: #1038, \"Overdue · waiting 1 day\", owner Sam Patel (SP).\n\nThe recording starts from the seed every time. Every step above ran in a real browser (Chromium, 1280 by 800) when this recap was made, outside the agent's session; the agent itself never opened a page.\n\n## The brief's statuses\n\n| Item | Message | Status | How it was checked |\n| --- | --- | --- | --- |\n| Search and filters, counted tabs, priority dropdown, on the server, in the address, empty state | 1 | done | curl on the seed: 24 tickets (11 open, 6 pending, 7 solved); `q=refund` 3 tickets, 2 open, 0 pending, 1 solved; `q=PRIYA raman` found Priya's ticket; `priority=urgent` 3 tickets; `status=pending` 6; `q=zzzz` none; `status=bogus` 400. Status combined with q or priority was not run with curl, because the shell refused a quoted address with `&`. |\n| Assignment, Owner column, Mine and Unassigned views, starting owners, reset | 2 | done | curl after a reset: 3 mine, 10 unassigned, #1038 with Sam. Assigning #1054 to maya worked; mallory, customer and a number gave 400; ticket 9999 gave 404; `view=everyone` gave 400. `q=refund&view=mine&status=open` returned only #1054 once it was Maya's. The unassign bug was found, fixed and checked again. An old data file without assignees was not tested. |\n| Overdue: worked out on the server, badge, first in the list, filter with a count, cleared by a reply | 3 | partly done | curl on the seed: exactly 5 overdue (#1038, #1041, #1045, #1050, #1048), each checked by hand; tickets near their limits were not overdue; `priority=high&view=unassigned&overdue=1` gave #1041 and #1050; \"delivery\" listed its two overdue hits first; `overdue=yes` 400; a reply to #1048 cleared it, 5 became 4. Not tested: exactly at the limit (60 against 61 minutes) and a low-priority ticket going overdue, since no seed ticket is old enough. |\n\nNo page was opened in a browser during the thread: the layout, the Owner column, the badge, the tabs and the behaviour of the address and the back button were never seen by the agent.\n\n## Decided without the person\n\n- Search words are combined with AND: every word must appear in the ticket. Not specified.\n- Each group of tabs counts with every filter except its own, so a tab shows what it would list.\n- Inside the overdue group, the longest wait comes first; the rest by latest activity. The order inside the group was not specified.\n- Overdue is a toggle that a second press turns off, and exactly at the limit counts as on time (\"longer than the limit\" read literally).\n- An old data file without assignees gets the starting owners on first read, and an empty owner (null) is kept as a deliberate unassign.\n- The old \"… N open\" line became \"N tickets\" or \"N tickets found\", because the Open tab shows that number.\n- Mine and Unassigned sit in their own row of tabs, with Overdue beside them, above the status tabs.\n\n## Known limits and risks\n\n- Nothing was seen in a browser in the thread.\n- Exactly at the limit and a low-priority ticket going overdue were not tested.\n- Status combined with search or priority was not run with curl, although the code applies all of them together.\n- An old data file without the assignee field was not tested.\n- There is no login: \"Mine\" is always Maya.\n- Overdue marks do not update while the page stays open.\n- The limits are fixed in the code (`ANSWER_WITHIN`); they do not count business hours or weekends.\n- Nothing is committed.\n\n## Source files\n\n- `landing/demos/support-inbox/app/server.js`: the HTTP server and the API (`GET /api/tickets`, `POST /api/tickets/<id>/replies`, `/status`, `/assignee`).\n- `landing/demos/support-inbox/app/store.js`: the data, the filters and counts (`filterTickets`, `matchesSearch`), the overdue rule (`ANSWER_WITHIN`, `waitingMinutes`, `overdueFirst`), the starting owners and `setAssignee`.\n- `landing/demos/support-inbox/app/public/index.html` and `app.js`: the inbox page, its tabs, filters, address and badges.\n- `landing/demos/support-inbox/app/public/ticket.html` and `ticket.js`: the ticket page with the Assignee dropdown.\n- `landing/demos/support-inbox/app/seed.json`: the team and the 24 tickets; `reset.js` puts them back."
 		}, {
 			"name": "landing/demos/support-inbox/recapp.md",
 			"text": "# recapp: what it is, who it is for, how it works\n\nA developer builds a feature with an AI coding agent, and then has to demo it: to product, to design, to other teams, in meeting after meeting. recapp's AI gives the demo instead of the developer. With one command, /recapp, it builds the demo from the code change and returns a link. The link opens a running copy of the app, where an AI voice guide clicks through the new feature and explains it. Viewers can interrupt with a question and get an answer, or ask for a case nobody planned, and the guide runs it in the app. Bugs and change requests go back to the developer as Jira or Linear tickets, with a screenshot. One link replaces the repeated demos and the follow-up calls.\n\n## What recapp is\n\n- The name is recap plus app.\n- In one line: one link instead of a demo meeting.\n- It is a live demo, not a video. The app in the demo is a running copy of the real app, and the guide is an AI that speaks.\n- During a demo a viewer can:\n  - ask anything, and get the answer shown on the app, not only told;\n  - ask the guide to do something on the app, such as \"what happens if I search for refund?\", and watch it happen;\n  - ask for a case nobody planned, such as a failed payment, and the guide runs it;\n  - click the app themselves, or click a diagram and go inside it;\n  - say what should change, and the request goes back to the developer as a ticket.\n\n## Who it is for\n\n- Developers and software product teams that ship with AI coding tools. A developer who works alone can use it too.\n- The developer creates the demo with one command. Product managers, designers and other engineers watch it, ask questions and send requests back.\n- recapp starts with small and mid-size B2B software companies, where one developer already demos the same feature to several teams.\n- The problem, with its sources:\n  - On teams with heavy AI use, developers complete 66% more features (Faros AI Engineering Report, 2026). Each feature is still demoed by hand.\n  - A recording does not help, because a recording cannot answer questions: they come back as long chat threads or another call.\n  - Three in four developers answer questions they have already answered, and 47% spend 30 minutes or more a day answering questions (Stack Overflow survey, 2024).\n\n## How it works\n\n1. When the feature is ready, the developer types /recapp in the chat with the coding agent. That is the one command.\n2. recapp makes a copy of the agent's session: a fork of the same thread. The developer's thread is not touched. The copy holds the whole conversation, so it knows what was asked and what was done.\n3. The copy writes the brief: each request with its status (Done, Done differently, Partly done, Not done or Not verified) and how it was checked, the decisions the agent made on its own, and the risks.\n4. The copy writes the demo: a few points, each with narration, steps in the browser, and an animated diagram where there is nothing to click, such as a rule on the server.\n5. recapp starts a running copy of the app and drives a real browser through the demo.\n6. recapp records the narration in an AI voice.\n7. The developer gets a link and sends it to colleagues, instead of booking a meeting with each team.\n8. A viewer opens the link. The app runs live in the player's frame and follows the demo. Click it and the app is yours, in the state the demo was in. \"Back to the show\" returns you.\n9. A viewer can interrupt at any moment, by voice or by typing. The guide answers by voice and shows the answer on the app, runs a case nobody planned, and can point at parts of a diagram. Then the demo goes on from the sentence that was interrupted.\n10. When a viewer reports a bug or asks for a change, the guide writes it down with the moment and a screenshot of the page. The viewer reviews the list, edits or removes items, and sends it.\n11. Each item goes back to the developer as a Jira or Linear ticket, with the screenshot attached.\n\n## What it costs\n\n- recapp is a subscription, priced per developer.\n- A developer who works alone takes one seat.\n- A team takes a seat for each developer who creates demos. In a company the buyer is usually the head of engineering or product.\n- The viewers are product managers, designers and other engineers. They open the link.\n- There is no public price yet.\n\n## How to get it\n\n- recapp is in private beta. It is not open for self-serve sign-up, and there is nothing to download.\n- To ask for access, leave a work email in the form at the bottom of this page. The team writes back.\n\n## Where recapp is today\n\n- A working prototype, built by the two founders since 27 November 2026.\n- About 30 demos generated so far, on the founders' own work.\n- Both founders use it in their own engineering work, and one or two teammates see the demos as a private beta.\n- recapp is pre-revenue and pre-launch: no paying customers, no paid pilots and no investors yet. Next come the MVP and the first design partners.\n- recapp is still being built, so not every part described here is ready for every team. The team says what is ready when it answers a request for access.\n- The founders are Ivan Zhukau, co-founder and CEO, and Andrei Kireyeu, co-founder and CTO. Both are based in Batumi, Georgia. recapp was founded in 2026.\n\n## What it works with, and what it cannot do yet\n\n- Claude Code is the coding agent supported today. Other coding agents come next; none is built yet.\n- The app has to run in a browser. Native desktop apps and mobile apps are not supported.\n- A project with nothing to click gets narration and diagrams, without a live app.\n- The voice is tuned for English.\n- The guide can be wrong: it is built from the agent's own account of its work. So each request says how it was checked, \"Not verified\" is a status, and a viewer can try the running app instead of trusting the narration.\n\n## How it is different\n\n- From a video or a screen recording, and from tools that make a narrated demo video from a pull request: a video cannot answer. recapp's guide runs the feature in a running copy of the app, answers questions and runs a case nobody planned.\n- From live AI demo agents built for sales: those are set up once per product and show buyers the released product. recapp builds a new demo from every code change, including features that are not released yet, for colleagues inside the company.\n- From a written summary of the change: the demo shows the feature on the app instead of describing it, and it answers follow-up questions.\n- The loop is closed: bugs and change requests go back to the developer as tickets, with a screenshot.\n\n## About this page\n\n- The demo on this page was built from a real Claude Code thread about an invented product, Hollow Oak Support. The notes about the demo have the details.\n- The app in the frame is a running copy of that app, live in your own browser with data of its own. It is not a video: click it and use it.\n- Nothing on this page reaches a developer. A change you ask for here is noted in your list and collected as feedback for the recapp team; no ticket is created and nothing on the page changes.\n- On this page, answers come from Claude through an API, reading notes about the demo and about recapp.\n- The Privacy page says what this website receives. How the product handles a customer's code and data is not published yet; the team answers that when it replies to a request for access."
@@ -48354,79 +47794,6 @@ var handlers = new Map([
 					"offline": "I can't answer that one on this demo page. Pick one of the questions on screen."
 				},
 				"points": [
-					{
-						"title": "The developer's chat with Claude Code",
-						"relatesTo": [],
-						"beats": [
-							{
-								"kind": "say",
-								"text": "A developer built three features with an AI coder.",
-								"action": "",
-								"find": "",
-								"role": "",
-								"query": "",
-								"value": "",
-								"chat": "ask",
-								"hold": 1200
-							},
-							{
-								"kind": "say",
-								"text": "The agent's summary is three pages. The team wants a demo instead.",
-								"action": "",
-								"find": "",
-								"role": "",
-								"query": "",
-								"value": "",
-								"chat": "answer",
-								"hold": 1400
-							},
-							{
-								"kind": "say",
-								"text": "So the developer types slash recapp, and sends one link.",
-								"action": "",
-								"find": "",
-								"role": "",
-								"query": "",
-								"value": "",
-								"chat": "recapp",
-								"hold": 2200
-							}
-						],
-						"visual": {
-							"kind": "none",
-							"source": "",
-							"caption": ""
-						},
-						"template": "",
-						"intro": true,
-						"chat": {
-							"look": "web",
-							"agent": "Claude Code",
-							"project": "hollow-oak-support",
-							"request": "Our support inbox needs search and filters, a way to assign tickets to the team, and a flag on tickets where a customer has waited too long. Check that it all works.",
-							"work": [
-								"Read server.js",
-								"Read store.js",
-								"Edit store.js",
-								"Edit server.js",
-								"Edit public/app.js",
-								"Bash npm start",
-								"Bash curl /api/tickets?q=refund",
-								"Bash curl /api/tickets?status=bogus",
-								"Edit public/ticket.js",
-								"Bash curl -X POST /api/tickets/1054/assignee",
-								"Edit store.js",
-								"Bash curl /api/tickets?overdue=1",
-								"Bash npm run reset"
-							],
-							"worked": "Worked for 4m 52s · 130 tool uses",
-							"answer": "## Search and filters\n\nThe inbox now has search, status tabs with counts, and a priority dropdown. I tested the server side with curl. I couldn't open a browser, so the page behavior (tabs, URL updates, back button, empty state) is untested.\n\n**What I checked with curl**\n- With no filters, the counts are 24 all, 11 open, 6 pending and 7 solved.\n- `q=refund` returns 3 tickets, and the tab counts are 2 open, 0 pending, 1 solved. One match is \"Refund for a broken grinder\". Another, \"Subscription renewed after I cancelled\", matches only through its conversation text.\n- `q=PRIYA raman` finds Priya's ticket, so search ignores case, and a customer name works.\n- `priority=urgent` gives 3 tickets, and the counts follow the priority.\n- `status=pending` lists the 6 pending tickets, and the counts still show all the statuses.\n- `q=zzzz` returns no tickets and zero counts.\n- `status=bogus` returns a 400 error.\n- The page HTML is served with the new controls.\n- I didn't test `status` combined with `q` or `priority`, because my shell wouldn't run a URL containing `&`. The code applies all three together.\n\n**How it works**\n- **Search:** it covers the subject, the customer's name and email, and every message in the conversation. Each word you type has to appear somewhere in the ticket, so `refund grinder` narrows the results.\n- **Server filtering:** `GET /api/tickets` now takes `q`, `status` and `priority`, and returns `{ tickets, counts }`. The filtering is in `store.js` and `server.js`.\n- **Counts:** they follow the search and the priority but not the status tab, so each tab shows what it would list.\n- **Address:** the search, status and priority are kept as `?q=…&status=…&priority=…`.\n  - The page restores them on load.\n  - The back and forward buttons restore them too.\n  - Typing in the search box updates the address without adding history entries. Changing a tab or the priority adds one.\n- **Nothing matches:** the list shows \"No tickets match these filters.\" with a **Clear filters** button.\n- **Other details:**\n  - Typing waits 200 ms before searching.\n  - A slow, older response can't overwrite a newer one.\n  - A bad `status` or `priority` in a shared link falls back to \"all\".\n  - The header line now says \"N tickets\", or \"N tickets found\" when filtering. It no longer says how many are open, because the Open tab shows that.\n\nI added no libraries. I stopped the server I started, and I didn't commit anything. The changes are in `store.js`, `server.js`, `public/app.js`, `public/index.html` and `public/styles.css`.\n\n## Assigning tickets\n\nYou can now assign tickets to people on the team. I tested the server side with curl, but I couldn't open a browser, so I haven't seen the screens. That means the inbox column, the tab layout and the ticket-page dropdown still need a quick look from you.\n\n**What it does**\n- **Ticket page:** there is an Assignee dropdown with \"Unassigned\" and the four team members, with \"(you)\" next to Maya. The change saves right away and shows \"Saved\".\n- **Inbox:** a new Owner column shows the assignee's initials in a colored circle. Hovering shows the full name, and unassigned tickets show \"—\". The column is hidden on narrow screens, as the customer and updated columns already are.\n- **Views:** a new row of tabs above the status tabs reads \"All tickets\", \"Mine\" and \"Unassigned\", each with a count. It works together with search, priority and status. The address keeps it as `?view=mine` or `?view=unassigned`.\n  - The status tab counts follow the chosen view.\n  - The view counts follow the chosen status.\n  - Both follow the search and the priority.\n- **Server:** assignments are saved on the server, and anyone who isn't on the team is refused with a 400 error.\n- **Starting point:** a ticket starts assigned to the last team member who answered it. Tickets only the customer has written to start unassigned. `npm run reset` restores this. A saved `data/inbox.json` from before this change gets the same starting point the first time it's read.\n\n**What I checked with curl**\n- After a reset, 3 tickets are Maya's, 10 are unassigned and the rest belong to Sam, Lena and Jordan. For example, #1038 starts with Sam, who answered it last, even though the customer wrote after.\n- The combination `q=refund`, `view=mine` and `status=open` returns only #1054 once it's assigned to Maya. The counts match: 1 open in the status tabs, and 2 / 1 / 0 for all / mine / unassigned.\n- Assigning to Maya works. Assigning to `mallory`, to `customer` or to a number returns 400. Assigning on a ticket that doesn't exist returns 404. A bad `view` value returns 400.\n- Testing found a bug: unassigning a ticket was silently undone on the next load, because the default assignee was refilled whenever the value was empty. I fixed it so only a missing value gets the default. Then I confirmed that #1038 stays unassigned across requests, and that a reset puts it back with Sam.\n- I didn't test an old `data/inbox.json` that has no assignee field, because I wasn't writing scratch files. That path shares the same default code the reset uses.\n\nThe server I started is stopped, and the inbox data is back at the seed. Nothing is committed. The earlier search and filter work is also still uncommitted.\n\n## Overdue tickets\n\nOverdue tickets are now marked, sorted to the top and filterable. I checked it with curl against the seed data, but I haven't opened it in a browser. The red badge, the Overdue toggle and the row tint are untested by eye.\n\n**How it works**\n- **Overdue rule:** the server works it out on every list request and stores nothing. A ticket is overdue when it's open, the customer wrote last, and that message is older than the limit for its priority (urgent 60 min, high 4 h, normal 24 h, low 48 h). The limits are in `ANSWER_WITHIN` in `store.js`.\n- **List:** each ticket comes back with `overdue` and `waitingMinutes`. Overdue tickets sort first, longest wait at the top, then the rest by latest activity. I chose longest-wait-first within the overdue group so the worst case is the first row.\n- **Row:** an overdue row gets a red badge like \"Overdue · waiting 6 h\", plus a faint tint.\n- **Filter:** an \"Overdue\" toggle sits beside Mine and Unassigned, with a count, and is kept in the address as `?overdue=1`. Click it again to turn it off. The count follows the search, priority, status and view, and the other tab counts now follow the Overdue filter.\n- **Clearing:** nothing is stored, so a reply clears the mark on the next load. \"Clear filters\" also resets this filter.\n\n**What I checked against the seed**\n- Exactly 5 tickets were overdue, and I confirmed each by hand against the limits:\n\n| Ticket | Priority | Waiting |\n|---|---|---|\n| #1038 | urgent | 40 h |\n| #1041 | high | 30 h |\n| #1045 | normal | 26 h |\n| #1050 | high | 6 h |\n| #1048 | urgent | 80 min |\n\n- Nearby tickets that should not be overdue were not:\n  - #1054 (urgent, 36 min), #1053 (high, about 2 h), #1052 and #1051 (normal, 1 h and 5 h), #1032 and #1031 (low, 4 h and 30 h).\n  - #1047, which the customer wrote last, but it's solved.\n- Search, priority and view all follow the filter. `priority=high` with `view=unassigned` and `overdue=1` returns #1041 and #1050, and `overdueCount` is 2. A search for \"delivery\" lists its two overdue hits first, and the Overdue count is 2.\n- I replied to #1048, which is urgent and was overdue. The next list no longer showed it, and the overdue count went from 5 to 4.\n- `overdue=yes` returns a 400 error.\n\n**Not checked**\n- Exact boundaries, such as 60 versus 61 minutes: the code uses \"longer than\", so exactly at the limit is still on time. A direct check wasn't approved here.\n- A low-priority ticket going overdue, since no seed ticket is that old.\n\nThe server is stopped and the inbox data is back at the seed. Nothing from this or the earlier steps is committed yet.",
-							"command": "/recapp",
-							"hint": "recapp builds a live demo and returns a link",
-							"preparing": "Building the demo",
-							"link": "recapp.space/r/{id}"
-						}
-					},
 					{
 						"title": "What's in this demo",
 						"relatesTo": [],
@@ -49656,7 +49023,7 @@ var handlers = new Map([
 				]
 			},
 			"timeline": {
-				"duration": 192341,
+				"duration": 176813,
 				"viewport": {
 					"width": 1280,
 					"height": 800
@@ -49667,210 +49034,7 @@ var handlers = new Map([
 						"beatIndex": 0,
 						"kind": "say",
 						"start": 0,
-						"end": 3880,
-						"snapshotId": null,
-						"failed": false,
-						"visualStep": null,
-						"clip": {
-							"file": "b464549b789f668d7c35ce1ef0c6ec63d0a81484d5529149a3c3de6e5b1d8597.mp3",
-							"durationMs": 2560,
-							"words": [
-								{
-									"text": "A",
-									"startMs": 0,
-									"endMs": 64
-								},
-								{
-									"text": "developer",
-									"startMs": 288,
-									"endMs": 512
-								},
-								{
-									"text": "built",
-									"startMs": 576,
-									"endMs": 768
-								},
-								{
-									"text": "three",
-									"startMs": 832,
-									"endMs": 1024
-								},
-								{
-									"text": "features",
-									"startMs": 1152,
-									"endMs": 1472
-								},
-								{
-									"text": "with",
-									"startMs": 1536,
-									"endMs": 1600
-								},
-								{
-									"text": "an",
-									"startMs": 1664,
-									"endMs": 1728
-								},
-								{
-									"text": "AI",
-									"startMs": 1792,
-									"endMs": 2048
-								},
-								{
-									"text": "coder.",
-									"startMs": 2208,
-									"endMs": 2624
-								}
-							]
-						}
-					},
-					{
-						"pointIndex": 0,
-						"beatIndex": 1,
-						"kind": "say",
-						"start": 3880,
-						"end": 9048,
-						"snapshotId": null,
-						"failed": false,
-						"visualStep": null,
-						"clip": {
-							"file": "459e6ca2b04fd0da2e075d458eaac163e67f9235272e106f64406059be7f64b6.mp3",
-							"durationMs": 3648,
-							"words": [
-								{
-									"text": "The",
-									"startMs": 0,
-									"endMs": 64
-								},
-								{
-									"text": "agent's",
-									"startMs": 192,
-									"endMs": 448
-								},
-								{
-									"text": "summary",
-									"startMs": 512,
-									"endMs": 832
-								},
-								{
-									"text": "is",
-									"startMs": 896,
-									"endMs": 1088
-								},
-								{
-									"text": "three",
-									"startMs": 1152,
-									"endMs": 1344
-								},
-								{
-									"text": "pages.",
-									"startMs": 1472,
-									"endMs": 2080
-								},
-								{
-									"text": "The",
-									"startMs": 2240,
-									"endMs": 2304
-								},
-								{
-									"text": "team",
-									"startMs": 2400,
-									"endMs": 2496
-								},
-								{
-									"text": "wants",
-									"startMs": 2538,
-									"endMs": 2624
-								},
-								{
-									"text": "a",
-									"startMs": 2688,
-									"endMs": 2752
-								},
-								{
-									"text": "demo",
-									"startMs": 2816,
-									"endMs": 3072
-								},
-								{
-									"text": "instead.",
-									"startMs": 3296,
-									"endMs": 3712
-								}
-							]
-						}
-					},
-					{
-						"pointIndex": 0,
-						"beatIndex": 2,
-						"kind": "say",
-						"start": 9048,
-						"end": 14568,
-						"snapshotId": null,
-						"failed": false,
-						"visualStep": null,
-						"clip": {
-							"file": "db7db03e6f48aa352a5b58270d37ccfe6aad08d0f1dd15c9ef798696e5830a41.mp3",
-							"durationMs": 3200,
-							"words": [
-								{
-									"text": "So",
-									"startMs": 0,
-									"endMs": 192
-								},
-								{
-									"text": "the",
-									"startMs": 320,
-									"endMs": 352
-								},
-								{
-									"text": "developer",
-									"startMs": 384,
-									"endMs": 768
-								},
-								{
-									"text": "types",
-									"startMs": 832,
-									"endMs": 1152
-								},
-								{
-									"text": "slash",
-									"startMs": 1280,
-									"endMs": 1536
-								},
-								{
-									"text": "recapp,",
-									"startMs": 1600,
-									"endMs": 2176
-								},
-								{
-									"text": "and",
-									"startMs": 2240,
-									"endMs": 2304
-								},
-								{
-									"text": "sends",
-									"startMs": 2336,
-									"endMs": 2560
-								},
-								{
-									"text": "one",
-									"startMs": 2624,
-									"endMs": 2752
-								},
-								{
-									"text": "link.",
-									"startMs": 2816,
-									"endMs": 3264
-								}
-							]
-						}
-					},
-					{
-						"pointIndex": 1,
-						"beatIndex": 0,
-						"kind": "say",
-						"start": 15528,
-						"end": 19616,
+						"end": 4088,
 						"snapshotId": null,
 						"failed": false,
 						"visualStep": -1,
@@ -49957,11 +49121,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 1,
+						"pointIndex": 0,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 19616,
-						"end": 23408,
+						"start": 4088,
+						"end": 7880,
 						"snapshotId": null,
 						"failed": false,
 						"visualStep": 0,
@@ -50023,11 +49187,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 2,
+						"pointIndex": 1,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 24368,
-						"end": 27520,
+						"start": 8840,
+						"end": 11992,
 						"snapshotId": 0,
 						"failed": false,
 						"visualStep": null,
@@ -50089,11 +49253,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 2,
+						"pointIndex": 1,
 						"beatIndex": 1,
 						"kind": "do",
-						"start": 27520,
-						"end": 31072,
+						"start": 11992,
+						"end": 15544,
 						"snapshotId": 1,
 						"failed": false,
 						"visualStep": null,
@@ -50155,11 +49319,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 2,
+						"pointIndex": 1,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 31072,
-						"end": 34776,
+						"start": 15544,
+						"end": 19248,
 						"snapshotId": 1,
 						"failed": false,
 						"visualStep": null,
@@ -50221,11 +49385,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 2,
+						"pointIndex": 1,
 						"beatIndex": 3,
 						"kind": "do",
-						"start": 34776,
-						"end": 37936,
+						"start": 19248,
+						"end": 22408,
 						"snapshotId": 2,
 						"failed": false,
 						"visualStep": null,
@@ -50257,11 +49421,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 2,
+						"pointIndex": 1,
 						"beatIndex": 4,
 						"kind": "do",
-						"start": 37936,
-						"end": 41096,
+						"start": 22408,
+						"end": 25568,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": null,
@@ -50313,11 +49477,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 2,
+						"pointIndex": 1,
 						"beatIndex": 5,
 						"kind": "do",
-						"start": 41096,
-						"end": 44256,
+						"start": 25568,
+						"end": 28728,
 						"snapshotId": 4,
 						"failed": false,
 						"visualStep": null,
@@ -50354,11 +49518,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 2,
+						"pointIndex": 1,
 						"beatIndex": 6,
 						"kind": "say",
-						"start": 44256,
-						"end": 47384,
+						"start": 28728,
+						"end": 31856,
 						"snapshotId": 4,
 						"failed": false,
 						"visualStep": null,
@@ -50430,11 +49594,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 3,
+						"pointIndex": 2,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 48344,
-						"end": 50344,
+						"start": 32816,
+						"end": 34816,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": null,
@@ -50476,11 +49640,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 3,
+						"pointIndex": 2,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 50344,
-						"end": 52960,
+						"start": 34816,
+						"end": 37432,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": null,
@@ -50532,11 +49696,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 3,
+						"pointIndex": 2,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 52960,
-						"end": 55e3,
+						"start": 37432,
+						"end": 39472,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": null,
@@ -50578,11 +49742,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 3,
+						"pointIndex": 2,
 						"beatIndex": 3,
 						"kind": "say",
-						"start": 55e3,
-						"end": 58896,
+						"start": 39472,
+						"end": 43368,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": null,
@@ -50664,11 +49828,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 3,
+						"pointIndex": 2,
 						"beatIndex": 4,
 						"kind": "say",
-						"start": 58896,
-						"end": 59848,
+						"start": 43368,
+						"end": 44320,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": null,
@@ -50687,11 +49851,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 4,
+						"pointIndex": 3,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 59848,
-						"end": 63960,
+						"start": 44320,
+						"end": 48432,
 						"snapshotId": 6,
 						"failed": false,
 						"visualStep": null,
@@ -50758,11 +49922,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 4,
+						"pointIndex": 3,
 						"beatIndex": 1,
 						"kind": "do",
-						"start": 63960,
-						"end": 67624,
+						"start": 48432,
+						"end": 52096,
 						"snapshotId": 7,
 						"failed": false,
 						"visualStep": null,
@@ -50829,11 +49993,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 4,
+						"pointIndex": 3,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 67624,
-						"end": 73504,
+						"start": 52096,
+						"end": 57976,
 						"snapshotId": 7,
 						"failed": false,
 						"visualStep": null,
@@ -50950,11 +50114,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 5,
+						"pointIndex": 4,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 74224,
-						"end": 77696,
+						"start": 58696,
+						"end": 62168,
 						"snapshotId": 8,
 						"failed": false,
 						"visualStep": null,
@@ -51016,11 +50180,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 6,
+						"pointIndex": 5,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 78416,
-						"end": 82464,
+						"start": 62888,
+						"end": 66936,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": null,
@@ -51107,11 +50271,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 6,
+						"pointIndex": 5,
 						"beatIndex": 1,
 						"kind": "do",
-						"start": 82464,
-						"end": 85928,
+						"start": 66936,
+						"end": 70400,
 						"snapshotId": 10,
 						"failed": false,
 						"visualStep": null,
@@ -51148,11 +50312,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 7,
+						"pointIndex": 6,
 						"beatIndex": 0,
 						"kind": "show",
-						"start": 86648,
-						"end": 90504,
+						"start": 71120,
+						"end": 74976,
 						"snapshotId": 10,
 						"failed": false,
 						"visualStep": 0,
@@ -51224,11 +50388,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 7,
+						"pointIndex": 6,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 90504,
-						"end": 95192,
+						"start": 74976,
+						"end": 79664,
 						"snapshotId": 10,
 						"failed": false,
 						"visualStep": 1,
@@ -51310,11 +50474,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 7,
+						"pointIndex": 6,
 						"beatIndex": 2,
 						"kind": "show",
-						"start": 95192,
-						"end": 98984,
+						"start": 79664,
+						"end": 83456,
 						"snapshotId": 10,
 						"failed": false,
 						"visualStep": 2,
@@ -51376,11 +50540,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 7,
+						"pointIndex": 6,
 						"beatIndex": 3,
 						"kind": "show",
-						"start": 98984,
-						"end": 102840,
+						"start": 83456,
+						"end": 87312,
 						"snapshotId": 10,
 						"failed": false,
 						"visualStep": 3,
@@ -51447,11 +50611,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 7,
+						"pointIndex": 6,
 						"beatIndex": 4,
 						"kind": "show",
-						"start": 102840,
-						"end": 107336,
+						"start": 87312,
+						"end": 91808,
 						"snapshotId": 10,
 						"failed": false,
 						"visualStep": 4,
@@ -51558,11 +50722,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 7,
+						"pointIndex": 6,
 						"beatIndex": 5,
 						"kind": "show",
-						"start": 107336,
-						"end": 111176,
+						"start": 91808,
+						"end": 95648,
 						"snapshotId": 10,
 						"failed": false,
 						"visualStep": 5,
@@ -51644,11 +50808,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 7,
+						"pointIndex": 6,
 						"beatIndex": 6,
 						"kind": "say",
-						"start": 111176,
-						"end": 112896,
+						"start": 95648,
+						"end": 97368,
 						"snapshotId": 10,
 						"failed": false,
 						"visualStep": 5,
@@ -51690,11 +50854,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 8,
+						"pointIndex": 7,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 113616,
-						"end": 116616,
+						"start": 98088,
+						"end": 101088,
 						"snapshotId": 10,
 						"failed": false,
 						"visualStep": -1,
@@ -51756,11 +50920,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 8,
+						"pointIndex": 7,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 116616,
-						"end": 121496,
+						"start": 101088,
+						"end": 105968,
 						"snapshotId": 10,
 						"failed": false,
 						"visualStep": 0,
@@ -51842,11 +51006,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 8,
+						"pointIndex": 7,
 						"beatIndex": 2,
 						"kind": "show",
-						"start": 121496,
-						"end": 125224,
+						"start": 105968,
+						"end": 109696,
 						"snapshotId": 10,
 						"failed": false,
 						"visualStep": 1,
@@ -51918,11 +51082,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 9,
+						"pointIndex": 8,
 						"beatIndex": 0,
 						"kind": "show",
-						"start": 125944,
-						"end": 128968,
+						"start": 110416,
+						"end": 113440,
 						"snapshotId": 10,
 						"failed": false,
 						"visualStep": 0,
@@ -51969,11 +51133,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 9,
+						"pointIndex": 8,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 128968,
-						"end": 134040,
+						"start": 113440,
+						"end": 118512,
 						"snapshotId": 10,
 						"failed": false,
 						"visualStep": 1,
@@ -52065,11 +51229,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 9,
+						"pointIndex": 8,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 134040,
-						"end": 137360,
+						"start": 118512,
+						"end": 121832,
 						"snapshotId": 10,
 						"failed": false,
 						"visualStep": 1,
@@ -52146,11 +51310,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 10,
+						"pointIndex": 9,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 138080,
-						"end": 139864,
+						"start": 122552,
+						"end": 124336,
 						"snapshotId": 10,
 						"failed": false,
 						"visualStep": null,
@@ -52187,11 +51351,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 10,
+						"pointIndex": 9,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 139864,
-						"end": 142864,
+						"start": 124336,
+						"end": 127336,
 						"snapshotId": 10,
 						"failed": false,
 						"visualStep": null,
@@ -52273,11 +51437,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 10,
+						"pointIndex": 9,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 142864,
-						"end": 143752,
+						"start": 127336,
+						"end": 128224,
 						"snapshotId": 10,
 						"failed": false,
 						"visualStep": null,
@@ -52304,11 +51468,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 11,
+						"pointIndex": 10,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 144472,
-						"end": 148776,
+						"start": 128944,
+						"end": 133248,
 						"snapshotId": 11,
 						"failed": false,
 						"visualStep": null,
@@ -52380,11 +51544,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 11,
+						"pointIndex": 10,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 148776,
-						"end": 151840,
+						"start": 133248,
+						"end": 136312,
 						"snapshotId": 11,
 						"failed": false,
 						"visualStep": null,
@@ -52446,11 +51610,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 11,
+						"pointIndex": 10,
 						"beatIndex": 2,
 						"kind": "do",
-						"start": 151840,
-						"end": 155613,
+						"start": 136312,
+						"end": 140085,
 						"snapshotId": 12,
 						"failed": false,
 						"visualStep": null,
@@ -52501,11 +51665,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 12,
+						"pointIndex": 11,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 156333,
-						"end": 160381,
+						"start": 140805,
+						"end": 144853,
 						"snapshotId": 13,
 						"failed": false,
 						"visualStep": null,
@@ -52567,11 +51731,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 12,
+						"pointIndex": 11,
 						"beatIndex": 1,
 						"kind": "do",
-						"start": 160381,
-						"end": 163541,
+						"start": 144853,
+						"end": 148013,
 						"snapshotId": 14,
 						"failed": false,
 						"visualStep": null,
@@ -52598,11 +51762,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 12,
+						"pointIndex": 11,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 163541,
-						"end": 166733,
+						"start": 148013,
+						"end": 151205,
 						"snapshotId": 14,
 						"failed": false,
 						"visualStep": null,
@@ -52684,11 +51848,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 12,
+						"pointIndex": 11,
 						"beatIndex": 3,
 						"kind": "say",
-						"start": 166733,
-						"end": 171909,
+						"start": 151205,
+						"end": 156381,
 						"snapshotId": 14,
 						"failed": false,
 						"visualStep": null,
@@ -52805,11 +51969,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 13,
+						"pointIndex": 12,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 172629,
-						"end": 177637,
+						"start": 157101,
+						"end": 162109,
 						"snapshotId": 15,
 						"failed": false,
 						"visualStep": null,
@@ -52891,11 +52055,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 14,
+						"pointIndex": 13,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 178357,
-						"end": 182085,
+						"start": 162829,
+						"end": 166557,
 						"snapshotId": 16,
 						"failed": false,
 						"visualStep": null,
@@ -52967,11 +52131,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 15,
+						"pointIndex": 14,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 182805,
-						"end": 188173,
+						"start": 167277,
+						"end": 172645,
 						"snapshotId": 16,
 						"failed": false,
 						"visualStep": null,
@@ -53078,11 +52242,11 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 15,
+						"pointIndex": 14,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 188173,
-						"end": 191621,
+						"start": 172645,
+						"end": 176093,
 						"snapshotId": 16,
 						"failed": false,
 						"visualStep": null,
@@ -53152,80 +52316,76 @@ var handlers = new Map([
 				"points": [
 					{
 						"start": 0,
-						"end": 15528
+						"end": 8840
 					},
 					{
-						"start": 15528,
-						"end": 24368
+						"start": 8840,
+						"end": 32816
 					},
 					{
-						"start": 24368,
-						"end": 48344
+						"start": 32816,
+						"end": 44320
 					},
 					{
-						"start": 48344,
-						"end": 59848
+						"start": 44320,
+						"end": 58696
 					},
 					{
-						"start": 59848,
-						"end": 74224
+						"start": 58696,
+						"end": 62888
 					},
 					{
-						"start": 74224,
-						"end": 78416
+						"start": 62888,
+						"end": 71120
 					},
 					{
-						"start": 78416,
-						"end": 86648
+						"start": 71120,
+						"end": 98088
 					},
 					{
-						"start": 86648,
-						"end": 113616
+						"start": 98088,
+						"end": 110416
 					},
 					{
-						"start": 113616,
-						"end": 125944
+						"start": 110416,
+						"end": 122552
 					},
 					{
-						"start": 125944,
-						"end": 138080
+						"start": 122552,
+						"end": 128944
 					},
 					{
-						"start": 138080,
-						"end": 144472
+						"start": 128944,
+						"end": 140805
 					},
 					{
-						"start": 144472,
-						"end": 156333
+						"start": 140805,
+						"end": 157101
 					},
 					{
-						"start": 156333,
-						"end": 172629
+						"start": 157101,
+						"end": 162829
 					},
 					{
-						"start": 172629,
-						"end": 178357
+						"start": 162829,
+						"end": 167277
 					},
 					{
-						"start": 178357,
-						"end": 182805
-					},
-					{
-						"start": 182805,
-						"end": 192341
+						"start": 167277,
+						"end": 176813
 					}
 				],
-				"main": 59848,
+				"main": 44320,
 				"pace": 1.25
 			},
 			"failures": [],
 			"snapshots": [
 				{
 					"id": 0,
-					"pointIndex": 2,
+					"pointIndex": 1,
 					"beatIndex": 0,
 					"file": "0000.png",
-					"url": "http://127.0.0.1:46059/",
+					"url": "http://127.0.0.1:36059/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -53233,10 +52393,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 1,
-					"pointIndex": 2,
+					"pointIndex": 1,
 					"beatIndex": 1,
 					"file": "0001.png",
-					"url": "http://127.0.0.1:46059/?q=refund",
+					"url": "http://127.0.0.1:36059/?q=refund",
 					"status": 200,
 					"box": {
 						"x": 68,
@@ -53246,16 +52406,16 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0001-before.png",
-						"url": "http://127.0.0.1:46059/"
+						"url": "http://127.0.0.1:36059/"
 					},
 					"scroll": null
 				},
 				{
 					"id": 2,
-					"pointIndex": 2,
+					"pointIndex": 1,
 					"beatIndex": 3,
 					"file": "0002.png",
-					"url": "http://127.0.0.1:46059/tickets/1038",
+					"url": "http://127.0.0.1:36059/tickets/1038",
 					"status": 200,
 					"box": {
 						"x": 69,
@@ -53265,16 +52425,16 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0002-before.png",
-						"url": "http://127.0.0.1:46059/?q=refund"
+						"url": "http://127.0.0.1:36059/?q=refund"
 					},
 					"scroll": null
 				},
 				{
 					"id": 3,
-					"pointIndex": 2,
+					"pointIndex": 1,
 					"beatIndex": 4,
 					"file": "0003.png",
-					"url": "http://127.0.0.1:46059/tickets/1038",
+					"url": "http://127.0.0.1:36059/tickets/1038",
 					"status": 200,
 					"box": {
 						"x": 1035,
@@ -53284,16 +52444,16 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0003-before.png",
-						"url": "http://127.0.0.1:46059/tickets/1038"
+						"url": "http://127.0.0.1:36059/tickets/1038"
 					},
 					"scroll": null
 				},
 				{
 					"id": 4,
-					"pointIndex": 2,
+					"pointIndex": 1,
 					"beatIndex": 5,
 					"file": "0004.png",
-					"url": "http://127.0.0.1:46059/",
+					"url": "http://127.0.0.1:36059/",
 					"status": 200,
 					"box": {
 						"x": 68,
@@ -53303,16 +52463,16 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0004-before.png",
-						"url": "http://127.0.0.1:46059/tickets/1038"
+						"url": "http://127.0.0.1:36059/tickets/1038"
 					},
 					"scroll": null
 				},
 				{
 					"id": 5,
-					"pointIndex": 3,
+					"pointIndex": 2,
 					"beatIndex": 0,
 					"file": "0005.png",
-					"url": "http://127.0.0.1:46059/",
+					"url": "http://127.0.0.1:36059/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -53320,10 +52480,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 6,
-					"pointIndex": 4,
+					"pointIndex": 3,
 					"beatIndex": 0,
 					"file": "0006.png",
-					"url": "http://127.0.0.1:46059/",
+					"url": "http://127.0.0.1:36059/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -53331,10 +52491,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 7,
-					"pointIndex": 4,
+					"pointIndex": 3,
 					"beatIndex": 1,
 					"file": "0007.png",
-					"url": "http://127.0.0.1:46059/?overdue=1",
+					"url": "http://127.0.0.1:36059/?overdue=1",
 					"status": 200,
 					"box": {
 						"x": 436.328125,
@@ -53344,16 +52504,16 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0007-before.png",
-						"url": "http://127.0.0.1:46059/"
+						"url": "http://127.0.0.1:36059/"
 					},
 					"scroll": null
 				},
 				{
 					"id": 8,
-					"pointIndex": 5,
+					"pointIndex": 4,
 					"beatIndex": 0,
 					"file": "0008.png",
-					"url": "http://127.0.0.1:46059/?priority=urgent",
+					"url": "http://127.0.0.1:36059/?priority=urgent",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -53361,10 +52521,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 9,
-					"pointIndex": 6,
+					"pointIndex": 5,
 					"beatIndex": 0,
 					"file": "0009.png",
-					"url": "http://127.0.0.1:46059/",
+					"url": "http://127.0.0.1:36059/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -53372,10 +52532,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 10,
-					"pointIndex": 6,
+					"pointIndex": 5,
 					"beatIndex": 1,
 					"file": "0010.png",
-					"url": "http://127.0.0.1:46059/?q=decaf",
+					"url": "http://127.0.0.1:36059/?q=decaf",
 					"status": 200,
 					"box": {
 						"x": 68,
@@ -53385,16 +52545,16 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0010-before.png",
-						"url": "http://127.0.0.1:46059/"
+						"url": "http://127.0.0.1:36059/"
 					},
 					"scroll": null
 				},
 				{
 					"id": 11,
-					"pointIndex": 11,
+					"pointIndex": 10,
 					"beatIndex": 0,
 					"file": "0011.png",
-					"url": "http://127.0.0.1:46059/",
+					"url": "http://127.0.0.1:36059/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -53402,10 +52562,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 12,
-					"pointIndex": 11,
+					"pointIndex": 10,
 					"beatIndex": 2,
 					"file": "0012.png",
-					"url": "http://127.0.0.1:46059/tickets/1054",
+					"url": "http://127.0.0.1:36059/tickets/1054",
 					"status": 200,
 					"box": {
 						"x": 69,
@@ -53415,7 +52575,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0012-before.png",
-						"url": "http://127.0.0.1:46059/"
+						"url": "http://127.0.0.1:36059/"
 					},
 					"scroll": {
 						"from": 0,
@@ -53431,10 +52591,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 13,
-					"pointIndex": 12,
+					"pointIndex": 11,
 					"beatIndex": 0,
 					"file": "0013.png",
-					"url": "http://127.0.0.1:46059/",
+					"url": "http://127.0.0.1:36059/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -53442,10 +52602,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 14,
-					"pointIndex": 12,
+					"pointIndex": 11,
 					"beatIndex": 1,
 					"file": "0014.png",
-					"url": "http://127.0.0.1:46059/",
+					"url": "http://127.0.0.1:36059/",
 					"status": 200,
 					"box": {
 						"x": 339.515625,
@@ -53455,16 +52615,16 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0014-before.png",
-						"url": "http://127.0.0.1:46059/"
+						"url": "http://127.0.0.1:36059/"
 					},
 					"scroll": null
 				},
 				{
 					"id": 15,
-					"pointIndex": 13,
+					"pointIndex": 12,
 					"beatIndex": 0,
 					"file": "0015.png",
-					"url": "http://127.0.0.1:46059/?overdue=1",
+					"url": "http://127.0.0.1:36059/?overdue=1",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -53472,10 +52632,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 16,
-					"pointIndex": 14,
+					"pointIndex": 13,
 					"beatIndex": 0,
 					"file": "0016.png",
-					"url": "http://127.0.0.1:46059/?view=unassigned",
+					"url": "http://127.0.0.1:36059/?view=unassigned",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -53485,7 +52645,7 @@ var handlers = new Map([
 		},
 		"visuals": [
 			{
-				"pointIndex": 1,
+				"pointIndex": 0,
 				"title": "What's in this demo",
 				"template": "table",
 				"elements": [{
@@ -53498,7 +52658,7 @@ var handlers = new Map([
 				}]
 			},
 			{
-				"pointIndex": 7,
+				"pointIndex": 6,
 				"title": "How does it work?",
 				"template": "flow",
 				"elements": [
@@ -53828,7 +52988,7 @@ var handlers = new Map([
 				]
 			},
 			{
-				"pointIndex": 8,
+				"pointIndex": 7,
 				"title": "Who is it for?",
 				"template": "table",
 				"elements": [{
@@ -53845,7 +53005,7 @@ var handlers = new Map([
 				}]
 			},
 			{
-				"pointIndex": 9,
+				"pointIndex": 8,
 				"title": "What does it cost?",
 				"template": "table",
 				"elements": [{
@@ -53864,7 +53024,7 @@ var handlers = new Map([
 		],
 		"knowledge": [{
 			"name": "landing/demos/support-inbox/knowledge.md",
-			"text": "# Hollow Oak Support: search, assignment and overdue tickets\n\nA real Claude Code thread (model Sonnet) added three features to Hollow Oak Support, the support inbox of Hollow Oak Coffee, a small coffee roaster that sells beans by subscription. The company, its team, its customers and its tickets are invented; the inbox before the thread and the three messages were written for this demo. The thread itself is real and unedited: three messages from the person, the agent's work after each, in just under five minutes (19:21 to 19:26 UTC on November 28, 2026).\n\nThe show on this page is the recap of that thread, as the person who sent the messages would get it. The visitor is asked to imagine being the developer of Hollow Oak Support. The browser steps in the show were recorded from the real app as the thread left it: a small Node server and plain HTML, CSS and JavaScript, no dependencies, no build step. On this page the app also runs live in the frame of the show, in the visitor's own browser with data of its own that starts from the seed; there is no agent behind the show.\n\n## The opening of the show\n\nThe show opens with a drawing of the Claude Code chat in the player, before the recap starts: the person's request in one short message (the three real messages, shortened), the agent's tool calls flicking by, \"Worked for 4m 52s · 130 tool uses\" (the real totals of the thread), then the agent's three real answers joined into one long report that scrolls past, about three pages. The person then types /recapp as the next message, and the recap opens. The narrator of the show is recapp, which read everything Claude Code did in the thread; the builder is Claude Code, \"the agent that built it\", and changes go back to it. The point of the opening: nobody reads pages like that, so the agent that did the work shows it instead, on the real app, and the person can interrupt it by voice or by typing. In some versions of the show the chat is drawn like the web interface at claude.ai/code instead of the terminal, or the visitor presses Run /recapp themselves.\n\n## The three messages, verbatim\n\n1. Hi! This is the support inbox we use at Hollow Oak Coffee. With twenty-something tickets it was fine, but we get more every week, and scrolling the whole list to find one is getting old. Could you add search and filters to the inbox? Search should find a ticket by its subject, the customer's name or email, or anything written in the conversation. Status as tabs above the list (All, Open, Pending, Solved) with how many tickets are in each, and priority as a dropdown next to the search. The counts should follow the search and the priority: if I search for \"refund\", the tabs should tell me how many refund tickets are open, pending and solved. Do the filtering on the server, not in the browser, the list will only get longer. And keep the search and the filters in the address, so I can send a teammate a link to exactly what I'm looking at, and reloading or going back doesn't lose it. If nothing matches, say so and offer a way to clear the filters. No new libraries, keep it as simple as the rest of the code, and please check that it actually works before you tell me it's done.\n2. Great, that's already much better. Next thing: right now nobody knows whose ticket is whose. On the ticket page, let us assign the ticket to someone on the team, or leave it unassigned. In the inbox, show who has each ticket, initials are fine. And give me a quick way to see only my tickets: \"Mine\" and \"Unassigned\" views with counts, like the status tabs, that work together with the search and the other filters and are kept in the address too. Save the assignment on the server, and refuse anyone who isn't on the team. Tickets someone on the team has already answered should start assigned to whoever answered last, the rest unassigned, and npm run reset should put it back that way. Check it, and don't leave the server running.\n3. Last one, and it's mostly on the server. We promise customers an answer within an hour for urgent tickets, four hours for high, a day for normal and two days for low. I want the inbox to show when we've broken that promise. A ticket is overdue when it's open, the last message in it is from the customer, and they've been waiting longer than the limit for its priority, counted from that last message. Work it out on the server every time the list is asked for, don't store it, so it's always right. In the list, mark overdue tickets with how long the customer has been waiting, put them at the top, and add an \"Overdue\" filter with a count like the others. Once we reply, the mark should go away on its own. Check it with curl against the seed data, and don't leave the server running.\n\n## How the thread worked\n\n- The agent was told to check its work by starting the app (`npm start`) on its own port and calling it with curl, and to stop the server before ending each turn. It had no browser, so no page was ever opened in the thread: everything was checked through the server's API.\n- Some commands needed an approval that nobody gave: a scripted edit, curl addresses with `&` in quotes, a command with `-o`, and a direct test of the overdue limits with made-up tickets. The agent then edited with its file tools and retried curl with plain unquoted addresses, so some combinations were not run.\n- It added no libraries and committed nothing. All three changes are uncommitted in the working tree, and it put the data back to the seed at the end of each turn.\n\n## The inbox before the thread\n\n- A list of 24 tickets with the columns Ticket (number, subject, last message), Customer, Status, Priority and Updated, under a line such as \"24 tickets · 11 open\".\n- A ticket page with the conversation, a reply box (\"Send reply\") and a Status dropdown. Replying to an open ticket makes it pending; this was there before.\n- The tickets and the team are kept in `data/inbox.json`, created from `seed.json` on first start with the times moved so that the seed's moment is now. `npm run reset` puts the inbox back to the seed. Node 20 or newer, no dependencies.\n\n## What was built\n\n### Message 1: search and filters\n\n- A search box, \"Search subject, customer or conversation\", and a priority dropdown next to it: All priorities, Urgent, High, Normal, Low.\n- Status tabs above the list: All, Open, Pending, Solved, each with a count.\n- Search covers the subject, the customer's name and email, and every message in the conversation. Case does not matter. Several words are combined with AND: every word must appear somewhere in the ticket, so \"refund grinder\" narrows the results.\n- The filtering is on the server: `GET /api/tickets` takes `q`, `status` and `priority` and returns the tickets with the counts. A status or priority that does not exist gets a 400, for example \"Status must be one of: open, pending, solved\".\n- The counts follow the search and the priority, but not the status tab itself, so each tab shows how many tickets it would list. Searching \"refund\" gives 3 tickets: 2 open, 0 pending, 1 solved.\n- The address keeps the filters as `?q=…&status=…&priority=…`. The page restores them on load and on back and forward. Typing in the search box waits 200 ms, then searches and replaces the history entry; changing a tab or the priority adds a history entry. A bad value in a shared link falls back to \"all\" on the page. A slow, older answer cannot overwrite a newer one.\n- When nothing matches, the list says \"No tickets match these filters.\" with a Clear filters button, which resets every filter.\n- The line under the title became \"N tickets\", or \"N tickets found\" while filtering; it no longer says how many are open, because the Open tab shows that.\n\n### Message 2: assigning tickets\n\n- On the ticket page, under Status in Details, an Assignee dropdown: Unassigned, Maya Ortiz (you), Sam Patel, Lena Fischer, Jordan Brooks. A change saves at once and \"Saved\" appears for a moment.\n- The server saves it: `POST /api/tickets/<id>/assignee` with a team member's id, or null to unassign. Anyone not on the team, such as \"mallory\", \"customer\" or a number, is refused with a 400, \"Assign the ticket to someone on the team\". An unknown ticket gets a 404, \"There is no such ticket\".\n- In the inbox a new Owner column shows the owner's initials in a coloured circle, with the full name on hover, and \"—\" for an unassigned ticket. The column is hidden on screens narrower than 900 px, like the Customer and Updated columns.\n- A new row of tabs above the status tabs: All tickets, Mine, Unassigned, each with a count, kept in the address as `?view=mine` or `?view=unassigned` (any other view is a 400). Mine means tickets assigned to Maya Ortiz, the current user in the seed; there is no login. The view counts follow the search, the priority and the status; the status counts follow the view.\n- Starting owners: a ticket starts with the last team member who replied in it; a ticket only the customer has written in starts unassigned. `npm run reset` restores this. A data file saved before this change, without the field, gets the same starting owners the first time it is read.\n- Testing found a bug: unassigning a ticket was undone on the next load, because the default owner was filled in whenever the value was empty (`??=` also fires on null). It was fixed so only a missing value gets the default, and unassigning and the reset were checked again.\n- Replying does not change the owner.\n\n### Message 3: overdue tickets\n\n- The limits are `ANSWER_WITHIN` in `store.js`: urgent 60 minutes, high 4 hours, normal 24 hours, low 48 hours.\n- A ticket is overdue when it is open, the last message is from the customer, and that message is older than the limit for its priority. \"Longer than\" is read literally: exactly at the limit still counts as on time.\n- The server works it out on every list request, from the messages and the current time, and stores nothing. Each ticket in the list comes back with `overdue` and `waitingMinutes`.\n- Overdue tickets are sorted first, the longest wait at the top; the rest by latest activity, newest first.\n- An overdue row gets a red badge after the subject, such as \"Overdue · waiting 6 h\", and a faint red tint. The badge's tooltip says \"The customer has been waiting longer than our answer time for this priority\". The wait is rounded down: under an hour in minutes, under a day in hours, then in days, so 40 hours shows as \"waiting 1 day\".\n- An Overdue toggle with a count sits beside All tickets, Mine and Unassigned. It is kept in the address as `?overdue=1` (any other value is a 400, \"Overdue must be 1, or left out\"); pressing it again turns it off, and Clear filters resets it. Its count follows the search, priority, status and view, and the other counts follow it.\n- A reply clears the mark with nothing else to do: after a reply the team wrote last, and replying to an open ticket also makes it pending. In the thread a reply to #1048 cleared it and the overdue count went from 5 to 4.\n- The marks are not refreshed while the page stays open: they are worked out each time the list is asked for, so a reload or a filter change updates them.\n\n## The key logic, precisely\n\nIn `store.js`:\n\n- `filterTickets(tickets, { q, status, priority, view, overdue, me, now })` first keeps the tickets of the chosen priority where every search word matches (`matchesSearch`). Then it applies the status, the view and the overdue filter. Each group of counts (`counts` for the status tabs, `viewCounts` for All tickets, Mine and Unassigned, `overdueCount`) is computed with every filter except its own.\n- `waitingMinutes(ticket, now)` returns the whole minutes the customer has waited when the ticket is overdue, or null.\n- `overdueFirst` sorts overdue first by longest wait, then the rest by `updatedAt`, newest first.\n- `setAssignee(id, assignee)` refuses an assignee who is not in the team list.\n- `loadInbox` reads `data/inbox.json` from disk on every request.\n\nIn `server.js`, `GET /api/tickets` checks the query values, calls `filterTickets`, maps each ticket through `summary` (which adds `overdue` and `waitingMinutes`) and sorts with `overdueFirst`.\n\n## The people and the data\n\nThe team (the current user is Maya):\n\n- Maya Ortiz, Support lead (you)\n- Sam Patel, Customer support\n- Lena Fischer, Billing and wholesale\n- Jordan Brooks, Customer support\n\n24 tickets, #1031 to #1054: 11 open, 6 pending, 7 solved; 3 urgent, 5 high, 9 normal, 7 low.\n\n- Open: #1054 Charged twice for my November box (Priya Raman, urgent); #1053 Bag arrived torn, beans all over the box (Daniel Kim, high); #1052 Pause my subscription while I travel in December (Hannah Weiss, normal); #1051 Wholesale pricing for our café (Marco Bellini, normal); #1050 Can't log in after resetting my password (Tom Alvarez, high); #1048 Delivery stuck at the depot since Monday (Greg Novak, urgent); #1045 Discount code WELCOME15 doesn't work (Sofia Martins, normal); #1041 Wrong roast in my box (Emma Davis, high); #1038 Refund for a broken grinder (Nadia Petrova, urgent); #1032 Order confirmation never arrived (Ahmed Hassan, low); #1031 Missing scoop in the starter kit (Isabel Rossi, low).\n- Pending: #1049 Grind size for an AeroPress? (Aisha Bello, low); #1046 Is there a decaf option for the subscription? (Ben Carter, low); #1044 Gift subscription never reached my sister (Ruth Okafor, high); #1043 Invoice with our VAT number (Jens Larsen, normal); #1039 Replacement burr for the hand grinder (Victor Hale, normal); #1033 Coffee for our office of 40 people (Rachel Stein, normal).\n- Solved: #1047 Change delivery address for the next box (Linda Park, normal); #1042 Please cancel my subscription (Oliver Grant, normal); #1040 Can I switch to every two weeks? (Chloe Nguyen, low); #1037 Do you ship to Canada? (Liam O'Connor, low); #1036 Subscription renewed after I cancelled (Grace Lee, high); #1035 Beans taste stale (Patrick Moore, normal); #1034 Add a second delivery address (Yuki Tanaka, low).\n\nStarting owners: Maya 3 (#1046, #1037, #1034), Sam 4 (#1038, #1049, #1042, #1039), Lena 4 (#1044, #1043, #1036, #1033), Jordan 3 (#1047, #1040, #1035), unassigned 10 (every open ticket except #1038, which Sam answered before the customer wrote again).\n\nAt the start, 5 tickets are overdue, all open and unassigned except #1038:\n\n| Ticket | Priority | Limit | Customer waiting | Badge |\n| --- | --- | --- | --- | --- |\n| #1038 Refund for a broken grinder | urgent | 1 h | 40 h | waiting 1 day |\n| #1041 Wrong roast in my box | high | 4 h | 30 h | waiting 1 day |\n| #1045 Discount code WELCOME15 doesn't work | normal | 24 h | 26 h | waiting 1 day |\n| #1050 Can't log in after resetting my password | high | 4 h | 6 h | waiting 6 h |\n| #1048 Delivery stuck at the depot since Monday | urgent | 1 h | 80 min | waiting 1 h |\n\nOpen tickets that are not overdue: #1054 (urgent, 35 min), #1053 (high, 2 h 10 min), #1052 (normal, 3 h), #1051 (normal, 5 h), #1032 (low, 4 h), #1031 (low, 30 h). #1047 has the customer writing last but is solved, so it is not overdue.\n\nCounts on the inbox at the start: All 24, Open 11, Pending 6, Solved 7; All tickets 24, Mine 3, Unassigned 10; Overdue 5.\n\nThe search \"refund\" finds #1038 Refund for a broken grinder (subject), #1054 Charged twice for my November box (Priya asks for a refund in her message) and #1036 Subscription renewed after I cancelled (in the conversation). With Urgent: #1038 and #1054. With Urgent and Open: the same two.\n\n## What the show does in the app\n\n1. Opens the inbox: 24 tickets, the five overdue ones at the top.\n2. Searches \"refund\": 3 tickets; the tabs say Open 2, Pending 0, Solved 1.\n3. Opens #1054 (Priya Raman, charged twice, unassigned) and assigns it to Maya Ortiz: \"Saved\".\n4. Goes back to the inbox and clicks Mine: 4 tickets now, #1054 on top with Maya's initials, MO, in the Owner column.\n5. Clicks All tickets and points at the first overdue badge: #1038, \"Overdue · waiting 1 day\", owner Sam Patel (SP).\n\nThe recording starts from the seed every time. Every step above ran in a real browser (Chromium, 1280 by 800) when this recap was made, outside the agent's session; the agent itself never opened a page.\n\n## The brief's statuses\n\n| Item | Message | Status | How it was checked |\n| --- | --- | --- | --- |\n| Search and filters, counted tabs, priority dropdown, on the server, in the address, empty state | 1 | done | curl on the seed: 24 tickets (11 open, 6 pending, 7 solved); `q=refund` 3 tickets, 2 open, 0 pending, 1 solved; `q=PRIYA raman` found Priya's ticket; `priority=urgent` 3 tickets; `status=pending` 6; `q=zzzz` none; `status=bogus` 400. Status combined with q or priority was not run with curl, because the shell refused a quoted address with `&`. |\n| Assignment, Owner column, Mine and Unassigned views, starting owners, reset | 2 | done | curl after a reset: 3 mine, 10 unassigned, #1038 with Sam. Assigning #1054 to maya worked; mallory, customer and a number gave 400; ticket 9999 gave 404; `view=everyone` gave 400. `q=refund&view=mine&status=open` returned only #1054 once it was Maya's. The unassign bug was found, fixed and checked again. An old data file without assignees was not tested. |\n| Overdue: worked out on the server, badge, first in the list, filter with a count, cleared by a reply | 3 | partly done | curl on the seed: exactly 5 overdue (#1038, #1041, #1045, #1050, #1048), each checked by hand; tickets near their limits were not overdue; `priority=high&view=unassigned&overdue=1` gave #1041 and #1050; \"delivery\" listed its two overdue hits first; `overdue=yes` 400; a reply to #1048 cleared it, 5 became 4. Not tested: exactly at the limit (60 against 61 minutes) and a low-priority ticket going overdue, since no seed ticket is old enough. |\n\nNo page was opened in a browser during the thread: the layout, the Owner column, the badge, the tabs and the behaviour of the address and the back button were never seen by the agent.\n\n## Decided without the person\n\n- Search words are combined with AND: every word must appear in the ticket. Not specified.\n- Each group of tabs counts with every filter except its own, so a tab shows what it would list.\n- Inside the overdue group, the longest wait comes first; the rest by latest activity. The order inside the group was not specified.\n- Overdue is a toggle that a second press turns off, and exactly at the limit counts as on time (\"longer than the limit\" read literally).\n- An old data file without assignees gets the starting owners on first read, and an empty owner (null) is kept as a deliberate unassign.\n- The old \"… N open\" line became \"N tickets\" or \"N tickets found\", because the Open tab shows that number.\n- Mine and Unassigned sit in their own row of tabs, with Overdue beside them, above the status tabs.\n\n## Known limits and risks\n\n- Nothing was seen in a browser in the thread.\n- Exactly at the limit and a low-priority ticket going overdue were not tested.\n- Status combined with search or priority was not run with curl, although the code applies all of them together.\n- An old data file without the assignee field was not tested.\n- There is no login: \"Mine\" is always Maya.\n- Overdue marks do not update while the page stays open.\n- The limits are fixed in the code (`ANSWER_WITHIN`); they do not count business hours or weekends.\n- Nothing is committed.\n\n## Source files\n\n- `landing/demos/support-inbox/app/server.js`: the HTTP server and the API (`GET /api/tickets`, `POST /api/tickets/<id>/replies`, `/status`, `/assignee`).\n- `landing/demos/support-inbox/app/store.js`: the data, the filters and counts (`filterTickets`, `matchesSearch`), the overdue rule (`ANSWER_WITHIN`, `waitingMinutes`, `overdueFirst`), the starting owners and `setAssignee`.\n- `landing/demos/support-inbox/app/public/index.html` and `app.js`: the inbox page, its tabs, filters, address and badges.\n- `landing/demos/support-inbox/app/public/ticket.html` and `ticket.js`: the ticket page with the Assignee dropdown.\n- `landing/demos/support-inbox/app/seed.json`: the team and the 24 tickets; `reset.js` puts them back."
+			"text": "# Hollow Oak Support: search, assignment and overdue tickets\n\nA real Claude Code thread (model Sonnet) added three features to Hollow Oak Support, the support inbox of Hollow Oak Coffee, a small coffee roaster that sells beans by subscription. The company, its team, its customers and its tickets are invented; the inbox before the thread and the three messages were written for this demo. The thread itself is real and unedited: three messages from the person, the agent's work after each, in just under five minutes (19:21 to 19:26 UTC on November 28, 2026).\n\nThe show on this page is the recap of that thread, as the person who sent the messages would get it. The visitor is asked to imagine being the developer of Hollow Oak Support. The browser steps in the show were recorded from the real app as the thread left it: a small Node server and plain HTML, CSS and JavaScript, no dependencies, no build step. On this page the app also runs live in the frame of the show, in the visitor's own browser with data of its own that starts from the seed; there is no agent behind the show.\n\n## How the show starts\n\nThe show starts with the demo itself: recapp says who it is, shows the three features in a table, and then opens the running app. There is no opening scene before that. The narrator of the show is recapp, which read everything Claude Code did in the thread; the builder is Claude Code, \"the agent that built it\", and changes go back to it.\n\n## The three messages, verbatim\n\n1. Hi! This is the support inbox we use at Hollow Oak Coffee. With twenty-something tickets it was fine, but we get more every week, and scrolling the whole list to find one is getting old. Could you add search and filters to the inbox? Search should find a ticket by its subject, the customer's name or email, or anything written in the conversation. Status as tabs above the list (All, Open, Pending, Solved) with how many tickets are in each, and priority as a dropdown next to the search. The counts should follow the search and the priority: if I search for \"refund\", the tabs should tell me how many refund tickets are open, pending and solved. Do the filtering on the server, not in the browser, the list will only get longer. And keep the search and the filters in the address, so I can send a teammate a link to exactly what I'm looking at, and reloading or going back doesn't lose it. If nothing matches, say so and offer a way to clear the filters. No new libraries, keep it as simple as the rest of the code, and please check that it actually works before you tell me it's done.\n2. Great, that's already much better. Next thing: right now nobody knows whose ticket is whose. On the ticket page, let us assign the ticket to someone on the team, or leave it unassigned. In the inbox, show who has each ticket, initials are fine. And give me a quick way to see only my tickets: \"Mine\" and \"Unassigned\" views with counts, like the status tabs, that work together with the search and the other filters and are kept in the address too. Save the assignment on the server, and refuse anyone who isn't on the team. Tickets someone on the team has already answered should start assigned to whoever answered last, the rest unassigned, and npm run reset should put it back that way. Check it, and don't leave the server running.\n3. Last one, and it's mostly on the server. We promise customers an answer within an hour for urgent tickets, four hours for high, a day for normal and two days for low. I want the inbox to show when we've broken that promise. A ticket is overdue when it's open, the last message in it is from the customer, and they've been waiting longer than the limit for its priority, counted from that last message. Work it out on the server every time the list is asked for, don't store it, so it's always right. In the list, mark overdue tickets with how long the customer has been waiting, put them at the top, and add an \"Overdue\" filter with a count like the others. Once we reply, the mark should go away on its own. Check it with curl against the seed data, and don't leave the server running.\n\n## How the thread worked\n\n- The agent was told to check its work by starting the app (`npm start`) on its own port and calling it with curl, and to stop the server before ending each turn. It had no browser, so no page was ever opened in the thread: everything was checked through the server's API.\n- Some commands needed an approval that nobody gave: a scripted edit, curl addresses with `&` in quotes, a command with `-o`, and a direct test of the overdue limits with made-up tickets. The agent then edited with its file tools and retried curl with plain unquoted addresses, so some combinations were not run.\n- It added no libraries and committed nothing. All three changes are uncommitted in the working tree, and it put the data back to the seed at the end of each turn.\n\n## The inbox before the thread\n\n- A list of 24 tickets with the columns Ticket (number, subject, last message), Customer, Status, Priority and Updated, under a line such as \"24 tickets · 11 open\".\n- A ticket page with the conversation, a reply box (\"Send reply\") and a Status dropdown. Replying to an open ticket makes it pending; this was there before.\n- The tickets and the team are kept in `data/inbox.json`, created from `seed.json` on first start with the times moved so that the seed's moment is now. `npm run reset` puts the inbox back to the seed. Node 20 or newer, no dependencies.\n\n## What was built\n\n### Message 1: search and filters\n\n- A search box, \"Search subject, customer or conversation\", and a priority dropdown next to it: All priorities, Urgent, High, Normal, Low.\n- Status tabs above the list: All, Open, Pending, Solved, each with a count.\n- Search covers the subject, the customer's name and email, and every message in the conversation. Case does not matter. Several words are combined with AND: every word must appear somewhere in the ticket, so \"refund grinder\" narrows the results.\n- The filtering is on the server: `GET /api/tickets` takes `q`, `status` and `priority` and returns the tickets with the counts. A status or priority that does not exist gets a 400, for example \"Status must be one of: open, pending, solved\".\n- The counts follow the search and the priority, but not the status tab itself, so each tab shows how many tickets it would list. Searching \"refund\" gives 3 tickets: 2 open, 0 pending, 1 solved.\n- The address keeps the filters as `?q=…&status=…&priority=…`. The page restores them on load and on back and forward. Typing in the search box waits 200 ms, then searches and replaces the history entry; changing a tab or the priority adds a history entry. A bad value in a shared link falls back to \"all\" on the page. A slow, older answer cannot overwrite a newer one.\n- When nothing matches, the list says \"No tickets match these filters.\" with a Clear filters button, which resets every filter.\n- The line under the title became \"N tickets\", or \"N tickets found\" while filtering; it no longer says how many are open, because the Open tab shows that.\n\n### Message 2: assigning tickets\n\n- On the ticket page, under Status in Details, an Assignee dropdown: Unassigned, Maya Ortiz (you), Sam Patel, Lena Fischer, Jordan Brooks. A change saves at once and \"Saved\" appears for a moment.\n- The server saves it: `POST /api/tickets/<id>/assignee` with a team member's id, or null to unassign. Anyone not on the team, such as \"mallory\", \"customer\" or a number, is refused with a 400, \"Assign the ticket to someone on the team\". An unknown ticket gets a 404, \"There is no such ticket\".\n- In the inbox a new Owner column shows the owner's initials in a coloured circle, with the full name on hover, and \"—\" for an unassigned ticket. The column is hidden on screens narrower than 900 px, like the Customer and Updated columns.\n- A new row of tabs above the status tabs: All tickets, Mine, Unassigned, each with a count, kept in the address as `?view=mine` or `?view=unassigned` (any other view is a 400). Mine means tickets assigned to Maya Ortiz, the current user in the seed; there is no login. The view counts follow the search, the priority and the status; the status counts follow the view.\n- Starting owners: a ticket starts with the last team member who replied in it; a ticket only the customer has written in starts unassigned. `npm run reset` restores this. A data file saved before this change, without the field, gets the same starting owners the first time it is read.\n- Testing found a bug: unassigning a ticket was undone on the next load, because the default owner was filled in whenever the value was empty (`??=` also fires on null). It was fixed so only a missing value gets the default, and unassigning and the reset were checked again.\n- Replying does not change the owner.\n\n### Message 3: overdue tickets\n\n- The limits are `ANSWER_WITHIN` in `store.js`: urgent 60 minutes, high 4 hours, normal 24 hours, low 48 hours.\n- A ticket is overdue when it is open, the last message is from the customer, and that message is older than the limit for its priority. \"Longer than\" is read literally: exactly at the limit still counts as on time.\n- The server works it out on every list request, from the messages and the current time, and stores nothing. Each ticket in the list comes back with `overdue` and `waitingMinutes`.\n- Overdue tickets are sorted first, the longest wait at the top; the rest by latest activity, newest first.\n- An overdue row gets a red badge after the subject, such as \"Overdue · waiting 6 h\", and a faint red tint. The badge's tooltip says \"The customer has been waiting longer than our answer time for this priority\". The wait is rounded down: under an hour in minutes, under a day in hours, then in days, so 40 hours shows as \"waiting 1 day\".\n- An Overdue toggle with a count sits beside All tickets, Mine and Unassigned. It is kept in the address as `?overdue=1` (any other value is a 400, \"Overdue must be 1, or left out\"); pressing it again turns it off, and Clear filters resets it. Its count follows the search, priority, status and view, and the other counts follow it.\n- A reply clears the mark with nothing else to do: after a reply the team wrote last, and replying to an open ticket also makes it pending. In the thread a reply to #1048 cleared it and the overdue count went from 5 to 4.\n- The marks are not refreshed while the page stays open: they are worked out each time the list is asked for, so a reload or a filter change updates them.\n\n## The key logic, precisely\n\nIn `store.js`:\n\n- `filterTickets(tickets, { q, status, priority, view, overdue, me, now })` first keeps the tickets of the chosen priority where every search word matches (`matchesSearch`). Then it applies the status, the view and the overdue filter. Each group of counts (`counts` for the status tabs, `viewCounts` for All tickets, Mine and Unassigned, `overdueCount`) is computed with every filter except its own.\n- `waitingMinutes(ticket, now)` returns the whole minutes the customer has waited when the ticket is overdue, or null.\n- `overdueFirst` sorts overdue first by longest wait, then the rest by `updatedAt`, newest first.\n- `setAssignee(id, assignee)` refuses an assignee who is not in the team list.\n- `loadInbox` reads `data/inbox.json` from disk on every request.\n\nIn `server.js`, `GET /api/tickets` checks the query values, calls `filterTickets`, maps each ticket through `summary` (which adds `overdue` and `waitingMinutes`) and sorts with `overdueFirst`.\n\n## The people and the data\n\nThe team (the current user is Maya):\n\n- Maya Ortiz, Support lead (you)\n- Sam Patel, Customer support\n- Lena Fischer, Billing and wholesale\n- Jordan Brooks, Customer support\n\n24 tickets, #1031 to #1054: 11 open, 6 pending, 7 solved; 3 urgent, 5 high, 9 normal, 7 low.\n\n- Open: #1054 Charged twice for my November box (Priya Raman, urgent); #1053 Bag arrived torn, beans all over the box (Daniel Kim, high); #1052 Pause my subscription while I travel in December (Hannah Weiss, normal); #1051 Wholesale pricing for our café (Marco Bellini, normal); #1050 Can't log in after resetting my password (Tom Alvarez, high); #1048 Delivery stuck at the depot since Monday (Greg Novak, urgent); #1045 Discount code WELCOME15 doesn't work (Sofia Martins, normal); #1041 Wrong roast in my box (Emma Davis, high); #1038 Refund for a broken grinder (Nadia Petrova, urgent); #1032 Order confirmation never arrived (Ahmed Hassan, low); #1031 Missing scoop in the starter kit (Isabel Rossi, low).\n- Pending: #1049 Grind size for an AeroPress? (Aisha Bello, low); #1046 Is there a decaf option for the subscription? (Ben Carter, low); #1044 Gift subscription never reached my sister (Ruth Okafor, high); #1043 Invoice with our VAT number (Jens Larsen, normal); #1039 Replacement burr for the hand grinder (Victor Hale, normal); #1033 Coffee for our office of 40 people (Rachel Stein, normal).\n- Solved: #1047 Change delivery address for the next box (Linda Park, normal); #1042 Please cancel my subscription (Oliver Grant, normal); #1040 Can I switch to every two weeks? (Chloe Nguyen, low); #1037 Do you ship to Canada? (Liam O'Connor, low); #1036 Subscription renewed after I cancelled (Grace Lee, high); #1035 Beans taste stale (Patrick Moore, normal); #1034 Add a second delivery address (Yuki Tanaka, low).\n\nStarting owners: Maya 3 (#1046, #1037, #1034), Sam 4 (#1038, #1049, #1042, #1039), Lena 4 (#1044, #1043, #1036, #1033), Jordan 3 (#1047, #1040, #1035), unassigned 10 (every open ticket except #1038, which Sam answered before the customer wrote again).\n\nAt the start, 5 tickets are overdue, all open and unassigned except #1038:\n\n| Ticket | Priority | Limit | Customer waiting | Badge |\n| --- | --- | --- | --- | --- |\n| #1038 Refund for a broken grinder | urgent | 1 h | 40 h | waiting 1 day |\n| #1041 Wrong roast in my box | high | 4 h | 30 h | waiting 1 day |\n| #1045 Discount code WELCOME15 doesn't work | normal | 24 h | 26 h | waiting 1 day |\n| #1050 Can't log in after resetting my password | high | 4 h | 6 h | waiting 6 h |\n| #1048 Delivery stuck at the depot since Monday | urgent | 1 h | 80 min | waiting 1 h |\n\nOpen tickets that are not overdue: #1054 (urgent, 35 min), #1053 (high, 2 h 10 min), #1052 (normal, 3 h), #1051 (normal, 5 h), #1032 (low, 4 h), #1031 (low, 30 h). #1047 has the customer writing last but is solved, so it is not overdue.\n\nCounts on the inbox at the start: All 24, Open 11, Pending 6, Solved 7; All tickets 24, Mine 3, Unassigned 10; Overdue 5.\n\nThe search \"refund\" finds #1038 Refund for a broken grinder (subject), #1054 Charged twice for my November box (Priya asks for a refund in her message) and #1036 Subscription renewed after I cancelled (in the conversation). With Urgent: #1038 and #1054. With Urgent and Open: the same two.\n\n## What the show does in the app\n\n1. Opens the inbox: 24 tickets, the five overdue ones at the top.\n2. Searches \"refund\": 3 tickets; the tabs say Open 2, Pending 0, Solved 1.\n3. Opens #1054 (Priya Raman, charged twice, unassigned) and assigns it to Maya Ortiz: \"Saved\".\n4. Goes back to the inbox and clicks Mine: 4 tickets now, #1054 on top with Maya's initials, MO, in the Owner column.\n5. Clicks All tickets and points at the first overdue badge: #1038, \"Overdue · waiting 1 day\", owner Sam Patel (SP).\n\nThe recording starts from the seed every time. Every step above ran in a real browser (Chromium, 1280 by 800) when this recap was made, outside the agent's session; the agent itself never opened a page.\n\n## The brief's statuses\n\n| Item | Message | Status | How it was checked |\n| --- | --- | --- | --- |\n| Search and filters, counted tabs, priority dropdown, on the server, in the address, empty state | 1 | done | curl on the seed: 24 tickets (11 open, 6 pending, 7 solved); `q=refund` 3 tickets, 2 open, 0 pending, 1 solved; `q=PRIYA raman` found Priya's ticket; `priority=urgent` 3 tickets; `status=pending` 6; `q=zzzz` none; `status=bogus` 400. Status combined with q or priority was not run with curl, because the shell refused a quoted address with `&`. |\n| Assignment, Owner column, Mine and Unassigned views, starting owners, reset | 2 | done | curl after a reset: 3 mine, 10 unassigned, #1038 with Sam. Assigning #1054 to maya worked; mallory, customer and a number gave 400; ticket 9999 gave 404; `view=everyone` gave 400. `q=refund&view=mine&status=open` returned only #1054 once it was Maya's. The unassign bug was found, fixed and checked again. An old data file without assignees was not tested. |\n| Overdue: worked out on the server, badge, first in the list, filter with a count, cleared by a reply | 3 | partly done | curl on the seed: exactly 5 overdue (#1038, #1041, #1045, #1050, #1048), each checked by hand; tickets near their limits were not overdue; `priority=high&view=unassigned&overdue=1` gave #1041 and #1050; \"delivery\" listed its two overdue hits first; `overdue=yes` 400; a reply to #1048 cleared it, 5 became 4. Not tested: exactly at the limit (60 against 61 minutes) and a low-priority ticket going overdue, since no seed ticket is old enough. |\n\nNo page was opened in a browser during the thread: the layout, the Owner column, the badge, the tabs and the behaviour of the address and the back button were never seen by the agent.\n\n## Decided without the person\n\n- Search words are combined with AND: every word must appear in the ticket. Not specified.\n- Each group of tabs counts with every filter except its own, so a tab shows what it would list.\n- Inside the overdue group, the longest wait comes first; the rest by latest activity. The order inside the group was not specified.\n- Overdue is a toggle that a second press turns off, and exactly at the limit counts as on time (\"longer than the limit\" read literally).\n- An old data file without assignees gets the starting owners on first read, and an empty owner (null) is kept as a deliberate unassign.\n- The old \"… N open\" line became \"N tickets\" or \"N tickets found\", because the Open tab shows that number.\n- Mine and Unassigned sit in their own row of tabs, with Overdue beside them, above the status tabs.\n\n## Known limits and risks\n\n- Nothing was seen in a browser in the thread.\n- Exactly at the limit and a low-priority ticket going overdue were not tested.\n- Status combined with search or priority was not run with curl, although the code applies all of them together.\n- An old data file without the assignee field was not tested.\n- There is no login: \"Mine\" is always Maya.\n- Overdue marks do not update while the page stays open.\n- The limits are fixed in the code (`ANSWER_WITHIN`); they do not count business hours or weekends.\n- Nothing is committed.\n\n## Source files\n\n- `landing/demos/support-inbox/app/server.js`: the HTTP server and the API (`GET /api/tickets`, `POST /api/tickets/<id>/replies`, `/status`, `/assignee`).\n- `landing/demos/support-inbox/app/store.js`: the data, the filters and counts (`filterTickets`, `matchesSearch`), the overdue rule (`ANSWER_WITHIN`, `waitingMinutes`, `overdueFirst`), the starting owners and `setAssignee`.\n- `landing/demos/support-inbox/app/public/index.html` and `app.js`: the inbox page, its tabs, filters, address and badges.\n- `landing/demos/support-inbox/app/public/ticket.html` and `ticket.js`: the ticket page with the Assignee dropdown.\n- `landing/demos/support-inbox/app/seed.json`: the team and the 24 tickets; `reset.js` puts them back."
 		}, {
 			"name": "landing/demos/support-inbox/recapp.md",
 			"text": "# recapp: what it is, who it is for, how it works\n\nA developer builds a feature with an AI coding agent, and then has to demo it: to product, to design, to other teams, in meeting after meeting. recapp's AI gives the demo instead of the developer. With one command, /recapp, it builds the demo from the code change and returns a link. The link opens a running copy of the app, where an AI voice guide clicks through the new feature and explains it. Viewers can interrupt with a question and get an answer, or ask for a case nobody planned, and the guide runs it in the app. Bugs and change requests go back to the developer as Jira or Linear tickets, with a screenshot. One link replaces the repeated demos and the follow-up calls.\n\n## What recapp is\n\n- The name is recap plus app.\n- In one line: one link instead of a demo meeting.\n- It is a live demo, not a video. The app in the demo is a running copy of the real app, and the guide is an AI that speaks.\n- During a demo a viewer can:\n  - ask anything, and get the answer shown on the app, not only told;\n  - ask the guide to do something on the app, such as \"what happens if I search for refund?\", and watch it happen;\n  - ask for a case nobody planned, such as a failed payment, and the guide runs it;\n  - click the app themselves, or click a diagram and go inside it;\n  - say what should change, and the request goes back to the developer as a ticket.\n\n## Who it is for\n\n- Developers and software product teams that ship with AI coding tools. A developer who works alone can use it too.\n- The developer creates the demo with one command. Product managers, designers and other engineers watch it, ask questions and send requests back.\n- recapp starts with small and mid-size B2B software companies, where one developer already demos the same feature to several teams.\n- The problem, with its sources:\n  - On teams with heavy AI use, developers complete 66% more features (Faros AI Engineering Report, 2026). Each feature is still demoed by hand.\n  - A recording does not help, because a recording cannot answer questions: they come back as long chat threads or another call.\n  - Three in four developers answer questions they have already answered, and 47% spend 30 minutes or more a day answering questions (Stack Overflow survey, 2024).\n\n## How it works\n\n1. When the feature is ready, the developer types /recapp in the chat with the coding agent. That is the one command.\n2. recapp makes a copy of the agent's session: a fork of the same thread. The developer's thread is not touched. The copy holds the whole conversation, so it knows what was asked and what was done.\n3. The copy writes the brief: each request with its status (Done, Done differently, Partly done, Not done or Not verified) and how it was checked, the decisions the agent made on its own, and the risks.\n4. The copy writes the demo: a few points, each with narration, steps in the browser, and an animated diagram where there is nothing to click, such as a rule on the server.\n5. recapp starts a running copy of the app and drives a real browser through the demo.\n6. recapp records the narration in an AI voice.\n7. The developer gets a link and sends it to colleagues, instead of booking a meeting with each team.\n8. A viewer opens the link. The app runs live in the player's frame and follows the demo. Click it and the app is yours, in the state the demo was in. \"Back to the show\" returns you.\n9. A viewer can interrupt at any moment, by voice or by typing. The guide answers by voice and shows the answer on the app, runs a case nobody planned, and can point at parts of a diagram. Then the demo goes on from the sentence that was interrupted.\n10. When a viewer reports a bug or asks for a change, the guide writes it down with the moment and a screenshot of the page. The viewer reviews the list, edits or removes items, and sends it.\n11. Each item goes back to the developer as a Jira or Linear ticket, with the screenshot attached.\n\n## What it costs\n\n- recapp is a subscription, priced per developer.\n- A developer who works alone takes one seat.\n- A team takes a seat for each developer who creates demos. In a company the buyer is usually the head of engineering or product.\n- The viewers are product managers, designers and other engineers. They open the link.\n- There is no public price yet.\n\n## How to get it\n\n- recapp is in private beta. It is not open for self-serve sign-up, and there is nothing to download.\n- To ask for access, leave a work email in the form at the bottom of this page. The team writes back.\n\n## Where recapp is today\n\n- A working prototype, built by the two founders since 27 November 2026.\n- About 30 demos generated so far, on the founders' own work.\n- Both founders use it in their own engineering work, and one or two teammates see the demos as a private beta.\n- recapp is pre-revenue and pre-launch: no paying customers, no paid pilots and no investors yet. Next come the MVP and the first design partners.\n- recapp is still being built, so not every part described here is ready for every team. The team says what is ready when it answers a request for access.\n- The founders are Ivan Zhukau, co-founder and CEO, and Andrei Kireyeu, co-founder and CTO. Both are based in Batumi, Georgia. recapp was founded in 2026.\n\n## What it works with, and what it cannot do yet\n\n- Claude Code is the coding agent supported today. Other coding agents come next; none is built yet.\n- The app has to run in a browser. Native desktop apps and mobile apps are not supported.\n- A project with nothing to click gets narration and diagrams, without a live app.\n- The voice is tuned for English.\n- The guide can be wrong: it is built from the agent's own account of its work. So each request says how it was checked, \"Not verified\" is a status, and a viewer can try the running app instead of trusting the narration.\n\n## How it is different\n\n- From a video or a screen recording, and from tools that make a narrated demo video from a pull request: a video cannot answer. recapp's guide runs the feature in a running copy of the app, answers questions and runs a case nobody planned.\n- From live AI demo agents built for sales: those are set up once per product and show buyers the released product. recapp builds a new demo from every code change, including features that are not released yet, for colleagues inside the company.\n- From a written summary of the change: the demo shows the feature on the app instead of describing it, and it answers follow-up questions.\n- The loop is closed: bugs and change requests go back to the developer as tickets, with a screenshot.\n\n## About this page\n\n- The demo on this page was built from a real Claude Code thread about an invented product, Hollow Oak Support. The notes about the demo have the details.\n- The app in the frame is a running copy of that app, live in your own browser with data of its own. It is not a video: click it and use it.\n- Nothing on this page reaches a developer. A change you ask for here is noted in your list and collected as feedback for the recapp team; no ticket is created and nothing on the page changes.\n- On this page, answers come from Claude through an API, reading notes about the demo and about recapp.\n- The Privacy page says what this website receives. How the product handles a customer's code and data is not published yet; the team answers that when it replies to a request for access."

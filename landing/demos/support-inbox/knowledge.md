@@ -4,9 +4,9 @@ A real Claude Code thread (model Sonnet) added three features to Hollow Oak Supp
 
 The show on this page is the recap of that thread, as the person who sent the messages would get it. The visitor is asked to imagine being the developer of Hollow Oak Support. The browser steps in the show were recorded from the real app as the thread left it: a small Node server and plain HTML, CSS and JavaScript, no dependencies, no build step. On this page the app also runs live in the frame of the show, in the visitor's own browser with data of its own that starts from the seed; there is no agent behind the show.
 
-## The opening of the show
+## How the show starts
 
-The show opens with a drawing of the Claude Code chat in the player, before the recap starts: the person's request in one short message (the three real messages, shortened), the agent's tool calls flicking by, "Worked for 4m 52s · 130 tool uses" (the real totals of the thread), then the agent's three real answers joined into one long report that scrolls past, about three pages. The person then types /recapp as the next message, and the recap opens. The narrator of the show is recapp, which read everything Claude Code did in the thread; the builder is Claude Code, "the agent that built it", and changes go back to it. The point of the opening: nobody reads pages like that, so the agent that did the work shows it instead, on the real app, and the person can interrupt it by voice or by typing. In some versions of the show the chat is drawn like the web interface at claude.ai/code instead of the terminal, or the visitor presses Run /recapp themselves.
+The show starts with the demo itself: recapp says who it is, shows the three features in a table, and then opens the running app. There is no opening scene before that. The narrator of the show is recapp, which read everything Claude Code did in the thread; the builder is Claude Code, "the agent that built it", and changes go back to it.
 
 ## The three messages, verbatim
 
