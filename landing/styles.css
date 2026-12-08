@@ -581,10 +581,7 @@ a {
   .hero-text {
     font-size: clamp(26px, min(4.78cqi, 7.74cqh), 65px);
     line-height: 1.04;
-  }
-
-  .hero-line {
-    display: block;
+    white-space: nowrap;
   }
 
   .hero-sub {
