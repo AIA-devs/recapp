@@ -3,12 +3,12 @@ import type { Show } from "./frame.js";
 import { introOf } from "./intro.js";
 
 export const CHAT_LEAVE_MS = 700;
-const TYPE_MS_PER_CHAR = 16;
-const TYPE_MAX_SHARE = 0.3;
+const TYPE_MS_PER_CHAR = 30;
+const TYPE_MAX_SHARE = 0.5;
 const SEND_PAUSE_MS = 250;
 const ANSWER_LAND_MS = 350;
 const COMMAND_WAIT_MS = 350;
-const COMMAND_MS_PER_CHAR = 85;
+const COMMAND_MS_PER_CHAR = 120;
 const MENU_HOLD_MS = 450;
 
 export interface ChatPart {

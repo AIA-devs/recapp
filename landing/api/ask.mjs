@@ -35060,7 +35060,8 @@ var handlers = new Map([
 								"role": "",
 								"query": "",
 								"value": "",
-								"chat": "ask"
+								"chat": "ask",
+								"hold": 1200
 							},
 							{
 								"kind": "say",
@@ -35071,7 +35072,7 @@ var handlers = new Map([
 								"query": "",
 								"value": "",
 								"chat": "answer",
-								"hold": 400
+								"hold": 1400
 							},
 							{
 								"kind": "say",
@@ -35081,7 +35082,8 @@ var handlers = new Map([
 								"role": "",
 								"query": "",
 								"value": "",
-								"chat": "recapp"
+								"chat": "recapp",
+								"hold": 1e3
 							}
 						],
 						"visual": {
@@ -35228,32 +35230,80 @@ var handlers = new Map([
 					{
 						"title": "A running copy of the app",
 						"relatesTo": [],
-						"beats": [{
-							"kind": "do",
-							"text": "Here's the app: a support inbox for a coffee company.",
-							"action": "goto",
-							"find": "",
-							"role": "",
-							"query": "",
-							"value": "/"
-						}, {
-							"kind": "say",
-							"text": "This is a running copy of the app. Live, not a video. Click any ticket.",
-							"action": "",
-							"find": "",
-							"role": "",
-							"query": "",
-							"value": "",
-							"turn": {
-								"expect": "page",
-								"hint": "Click any ticket in the inbox",
-								"wait": 5e3,
-								"reacts": "You opened that yourself. It's a running copy of the app, and it's yours to click any time.",
-								"skip": 0,
-								"place": "/tickets/",
-								"mark": "a.ticket-row"
+						"beats": [
+							{
+								"kind": "do",
+								"text": "Here's the app: a support inbox for a coffee company.",
+								"action": "goto",
+								"find": "",
+								"role": "",
+								"query": "",
+								"value": "/"
+							},
+							{
+								"kind": "do",
+								"text": "Watch me use it. I type refund in the search.",
+								"action": "fill",
+								"find": "placeholder",
+								"role": "",
+								"query": "Search subject, customer or conversation",
+								"value": "refund"
+							},
+							{
+								"kind": "say",
+								"text": "Three tickets. The tabs count them: two open, one solved.",
+								"action": "",
+								"find": "",
+								"role": "",
+								"query": "",
+								"value": ""
+							},
+							{
+								"kind": "do",
+								"text": "I open Nadia's ticket.",
+								"action": "click",
+								"find": "role",
+								"role": "link",
+								"query": "#1038 Refund for a broken grinder",
+								"value": ""
+							},
+							{
+								"kind": "do",
+								"text": "And I hand it to Lena, in billing.",
+								"action": "select",
+								"find": "label",
+								"role": "",
+								"query": "Assignee",
+								"value": "Lena Fischer"
+							},
+							{
+								"kind": "do",
+								"text": "And back to the inbox.",
+								"action": "click",
+								"find": "role",
+								"role": "link",
+								"query": "Back to inbox",
+								"value": ""
+							},
+							{
+								"kind": "say",
+								"text": "This is a running copy of the app. Live, not a video. Click any ticket.",
+								"action": "",
+								"find": "",
+								"role": "",
+								"query": "",
+								"value": "",
+								"turn": {
+									"expect": "page",
+									"hint": "Click any ticket in the inbox",
+									"wait": 5e3,
+									"reacts": "You opened that yourself. It's a running copy of the app, and it's yours to click any time.",
+									"skip": 0,
+									"place": "/tickets/",
+									"mark": "a.ticket-row"
+								}
 							}
-						}],
+						],
 						"visual": {
 							"kind": "none",
 							"source": "",
@@ -36622,7 +36672,7 @@ var handlers = new Map([
 				]
 			},
 			"timeline": {
-				"duration": 212669,
+				"duration": 232605,
 				"viewport": {
 					"width": 1280,
 					"height": 800
@@ -36633,7 +36683,7 @@ var handlers = new Map([
 						"beatIndex": 0,
 						"kind": "say",
 						"start": 0,
-						"end": 2680,
+						"end": 3880,
 						"snapshotId": null,
 						"failed": false,
 						"visualStep": null,
@@ -36693,8 +36743,8 @@ var handlers = new Map([
 						"pointIndex": 0,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 2680,
-						"end": 6848,
+						"start": 3880,
+						"end": 9048,
 						"snapshotId": null,
 						"failed": false,
 						"visualStep": null,
@@ -36769,8 +36819,8 @@ var handlers = new Map([
 						"pointIndex": 0,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 6848,
-						"end": 10168,
+						"start": 9048,
+						"end": 13368,
 						"snapshotId": null,
 						"failed": false,
 						"visualStep": null,
@@ -36835,8 +36885,8 @@ var handlers = new Map([
 						"pointIndex": 1,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 11128,
-						"end": 15216,
+						"start": 14328,
+						"end": 18416,
 						"snapshotId": null,
 						"failed": false,
 						"visualStep": -1,
@@ -36926,8 +36976,8 @@ var handlers = new Map([
 						"pointIndex": 1,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 15216,
-						"end": 19008,
+						"start": 18416,
+						"end": 22208,
 						"snapshotId": null,
 						"failed": false,
 						"visualStep": 0,
@@ -36992,8 +37042,8 @@ var handlers = new Map([
 						"pointIndex": 2,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 19968,
-						"end": 23120,
+						"start": 23168,
+						"end": 26320,
 						"snapshotId": 0,
 						"failed": false,
 						"visualStep": null,
@@ -37057,10 +37107,275 @@ var handlers = new Map([
 					{
 						"pointIndex": 2,
 						"beatIndex": 1,
+						"kind": "do",
+						"start": 26320,
+						"end": 29872,
+						"snapshotId": 1,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "86522f0753eaacb146a2eac73841973a150a1713e0e20c067efb1555ff02d156.mp3",
+							"durationMs": 2688,
+							"words": [
+								{
+									"text": "Watch",
+									"startMs": 0,
+									"endMs": 192
+								},
+								{
+									"text": "me",
+									"startMs": 256,
+									"endMs": 320
+								},
+								{
+									"text": "use",
+									"startMs": 384,
+									"endMs": 448
+								},
+								{
+									"text": "it.",
+									"startMs": 512,
+									"endMs": 960
+								},
+								{
+									"text": "I",
+									"startMs": 1024,
+									"endMs": 1088
+								},
+								{
+									"text": "type",
+									"startMs": 1184,
+									"endMs": 1280
+								},
+								{
+									"text": "refund",
+									"startMs": 1472,
+									"endMs": 1984
+								},
+								{
+									"text": "in",
+									"startMs": 2016,
+									"endMs": 2048
+								},
+								{
+									"text": "the",
+									"startMs": 2080,
+									"endMs": 2112
+								},
+								{
+									"text": "search.",
+									"startMs": 2176,
+									"endMs": 2688
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 2,
 						"kind": "say",
-						"start": 23120,
-						"end": 32272,
-						"snapshotId": 0,
+						"start": 29872,
+						"end": 33576,
+						"snapshotId": 1,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "0f8cb506e0e13dae312b60418e9f884a8c0af2e07ff4ee2701024bd55374855c.mp3",
+							"durationMs": 3584,
+							"words": [
+								{
+									"text": "Three",
+									"startMs": 0,
+									"endMs": 192
+								},
+								{
+									"text": "tickets.",
+									"startMs": 256,
+									"endMs": 800
+								},
+								{
+									"text": "The",
+									"startMs": 960,
+									"endMs": 1024
+								},
+								{
+									"text": "tabs",
+									"startMs": 1088,
+									"endMs": 1344
+								},
+								{
+									"text": "count",
+									"startMs": 1440,
+									"endMs": 1536
+								},
+								{
+									"text": "them:",
+									"startMs": 1632,
+									"endMs": 2048
+								},
+								{
+									"text": "two",
+									"startMs": 2112,
+									"endMs": 2176
+								},
+								{
+									"text": "open,",
+									"startMs": 2240,
+									"endMs": 2816
+								},
+								{
+									"text": "one",
+									"startMs": 2880,
+									"endMs": 3008
+								},
+								{
+									"text": "solved.",
+									"startMs": 3072,
+									"endMs": 3648
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 3,
+						"kind": "do",
+						"start": 33576,
+						"end": 36736,
+						"snapshotId": 2,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "715db0d276c8eefdb69c5c75df4d260d380fa5e4ae2e8a757c8f6452a5561c9e.mp3",
+							"durationMs": 1344,
+							"words": [
+								{
+									"text": "I",
+									"startMs": 0,
+									"endMs": 128
+								},
+								{
+									"text": "open",
+									"startMs": 192,
+									"endMs": 384
+								},
+								{
+									"text": "Nadia's",
+									"startMs": 448,
+									"endMs": 768
+								},
+								{
+									"text": "ticket.",
+									"startMs": 832,
+									"endMs": 1408
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 4,
+						"kind": "do",
+						"start": 36736,
+						"end": 39896,
+						"snapshotId": 3,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "4507afd561ec0dbe1292579d1b1f21f0e9aaa994a15c49a77207cdc353f5c27f.mp3",
+							"durationMs": 1856,
+							"words": [
+								{
+									"text": "And",
+									"startMs": 0,
+									"endMs": 128
+								},
+								{
+									"text": "I",
+									"startMs": 192,
+									"endMs": 256
+								},
+								{
+									"text": "hand",
+									"startMs": 320,
+									"endMs": 384
+								},
+								{
+									"text": "it",
+									"startMs": 448,
+									"endMs": 512
+								},
+								{
+									"text": "to",
+									"startMs": 544,
+									"endMs": 576
+								},
+								{
+									"text": "Lena,",
+									"startMs": 640,
+									"endMs": 1152
+								},
+								{
+									"text": "in",
+									"startMs": 1216,
+									"endMs": 1280
+								},
+								{
+									"text": "billing.",
+									"startMs": 1344,
+									"endMs": 1920
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 5,
+						"kind": "do",
+						"start": 39896,
+						"end": 43056,
+						"snapshotId": 4,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "46e56350b3c20d0fd3c34049333182199e5a4491c0766acab00dbfdfba0749a5.mp3",
+							"durationMs": 1344,
+							"words": [
+								{
+									"text": "And",
+									"startMs": 0,
+									"endMs": 192
+								},
+								{
+									"text": "back",
+									"startMs": 320,
+									"endMs": 448
+								},
+								{
+									"text": "to",
+									"startMs": 512,
+									"endMs": 576
+								},
+								{
+									"text": "the",
+									"startMs": 608,
+									"endMs": 640
+								},
+								{
+									"text": "inbox.",
+									"startMs": 704,
+									"endMs": 1408
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 6,
+						"kind": "say",
+						"start": 43056,
+						"end": 52208,
+						"snapshotId": 4,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -37149,9 +37464,9 @@ var handlers = new Map([
 						"pointIndex": 3,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 33232,
-						"end": 35232,
-						"snapshotId": 1,
+						"start": 53168,
+						"end": 55168,
+						"snapshotId": 5,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -37195,9 +37510,9 @@ var handlers = new Map([
 						"pointIndex": 3,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 35232,
-						"end": 41848,
-						"snapshotId": 1,
+						"start": 55168,
+						"end": 61784,
+						"snapshotId": 5,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -37251,9 +37566,9 @@ var handlers = new Map([
 						"pointIndex": 3,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 41848,
-						"end": 43888,
-						"snapshotId": 1,
+						"start": 61784,
+						"end": 63824,
+						"snapshotId": 5,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -37297,9 +37612,9 @@ var handlers = new Map([
 						"pointIndex": 3,
 						"beatIndex": 3,
 						"kind": "say",
-						"start": 43888,
-						"end": 47144,
-						"snapshotId": 1,
+						"start": 63824,
+						"end": 67080,
+						"snapshotId": 5,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -37373,9 +37688,9 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 48104,
-						"end": 50272,
-						"snapshotId": 1,
+						"start": 68040,
+						"end": 70208,
+						"snapshotId": 5,
 						"failed": false,
 						"visualStep": -1,
 						"clip": {
@@ -37434,9 +37749,9 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 50272,
-						"end": 54352,
-						"snapshotId": 1,
+						"start": 70208,
+						"end": 74288,
+						"snapshotId": 5,
 						"failed": false,
 						"visualStep": 0,
 						"clip": {
@@ -37505,9 +37820,9 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 2,
 						"kind": "show",
-						"start": 54352,
-						"end": 56928,
-						"snapshotId": 1,
+						"start": 74288,
+						"end": 76864,
+						"snapshotId": 5,
 						"failed": false,
 						"visualStep": 1,
 						"clip": {
@@ -37561,9 +37876,9 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 3,
 						"kind": "say",
-						"start": 56928,
-						"end": 62800,
-						"snapshotId": 1,
+						"start": 76864,
+						"end": 82736,
+						"snapshotId": 5,
 						"failed": false,
 						"visualStep": 1,
 						"clip": {
@@ -37622,9 +37937,9 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 4,
 						"kind": "show",
-						"start": 62800,
-						"end": 67232,
-						"snapshotId": 1,
+						"start": 82736,
+						"end": 87168,
+						"snapshotId": 5,
 						"failed": false,
 						"visualStep": 2,
 						"clip": {
@@ -37703,9 +38018,9 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 5,
 						"kind": "show",
-						"start": 67232,
-						"end": 71280,
-						"snapshotId": 1,
+						"start": 87168,
+						"end": 91216,
+						"snapshotId": 5,
 						"failed": false,
 						"visualStep": 3,
 						"clip": {
@@ -37784,9 +38099,9 @@ var handlers = new Map([
 						"pointIndex": 5,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 72240,
-						"end": 76416,
-						"snapshotId": 2,
+						"start": 92176,
+						"end": 96352,
+						"snapshotId": 6,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -37870,9 +38185,9 @@ var handlers = new Map([
 						"pointIndex": 5,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 76416,
-						"end": 79224,
-						"snapshotId": 2,
+						"start": 96352,
+						"end": 99160,
+						"snapshotId": 6,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -37926,9 +38241,9 @@ var handlers = new Map([
 						"pointIndex": 5,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 79224,
-						"end": 80176,
-						"snapshotId": 2,
+						"start": 99160,
+						"end": 100112,
+						"snapshotId": 6,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -37949,9 +38264,9 @@ var handlers = new Map([
 						"pointIndex": 6,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 80176,
-						"end": 84288,
-						"snapshotId": 3,
+						"start": 100112,
+						"end": 104224,
+						"snapshotId": 7,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -38020,9 +38335,9 @@ var handlers = new Map([
 						"pointIndex": 6,
 						"beatIndex": 1,
 						"kind": "do",
-						"start": 84288,
-						"end": 87952,
-						"snapshotId": 4,
+						"start": 104224,
+						"end": 107888,
+						"snapshotId": 8,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -38091,9 +38406,9 @@ var handlers = new Map([
 						"pointIndex": 6,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 87952,
-						"end": 93832,
-						"snapshotId": 4,
+						"start": 107888,
+						"end": 113768,
+						"snapshotId": 8,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -38212,9 +38527,9 @@ var handlers = new Map([
 						"pointIndex": 7,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 94552,
-						"end": 98024,
-						"snapshotId": 5,
+						"start": 114488,
+						"end": 117960,
+						"snapshotId": 9,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -38278,9 +38593,9 @@ var handlers = new Map([
 						"pointIndex": 8,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 98744,
-						"end": 102792,
-						"snapshotId": 6,
+						"start": 118680,
+						"end": 122728,
+						"snapshotId": 10,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -38369,9 +38684,9 @@ var handlers = new Map([
 						"pointIndex": 8,
 						"beatIndex": 1,
 						"kind": "do",
-						"start": 102792,
-						"end": 106256,
-						"snapshotId": 7,
+						"start": 122728,
+						"end": 126192,
+						"snapshotId": 11,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -38410,9 +38725,9 @@ var handlers = new Map([
 						"pointIndex": 9,
 						"beatIndex": 0,
 						"kind": "show",
-						"start": 106976,
-						"end": 110832,
-						"snapshotId": 7,
+						"start": 126912,
+						"end": 130768,
+						"snapshotId": 11,
 						"failed": false,
 						"visualStep": 0,
 						"clip": {
@@ -38486,9 +38801,9 @@ var handlers = new Map([
 						"pointIndex": 9,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 110832,
-						"end": 115520,
-						"snapshotId": 7,
+						"start": 130768,
+						"end": 135456,
+						"snapshotId": 11,
 						"failed": false,
 						"visualStep": 1,
 						"clip": {
@@ -38572,9 +38887,9 @@ var handlers = new Map([
 						"pointIndex": 9,
 						"beatIndex": 2,
 						"kind": "show",
-						"start": 115520,
-						"end": 119312,
-						"snapshotId": 7,
+						"start": 135456,
+						"end": 139248,
+						"snapshotId": 11,
 						"failed": false,
 						"visualStep": 2,
 						"clip": {
@@ -38638,9 +38953,9 @@ var handlers = new Map([
 						"pointIndex": 9,
 						"beatIndex": 3,
 						"kind": "show",
-						"start": 119312,
-						"end": 123168,
-						"snapshotId": 7,
+						"start": 139248,
+						"end": 143104,
+						"snapshotId": 11,
 						"failed": false,
 						"visualStep": 3,
 						"clip": {
@@ -38709,9 +39024,9 @@ var handlers = new Map([
 						"pointIndex": 9,
 						"beatIndex": 4,
 						"kind": "show",
-						"start": 123168,
-						"end": 127664,
-						"snapshotId": 7,
+						"start": 143104,
+						"end": 147600,
+						"snapshotId": 11,
 						"failed": false,
 						"visualStep": 4,
 						"clip": {
@@ -38820,9 +39135,9 @@ var handlers = new Map([
 						"pointIndex": 9,
 						"beatIndex": 5,
 						"kind": "show",
-						"start": 127664,
-						"end": 131504,
-						"snapshotId": 7,
+						"start": 147600,
+						"end": 151440,
+						"snapshotId": 11,
 						"failed": false,
 						"visualStep": 5,
 						"clip": {
@@ -38906,9 +39221,9 @@ var handlers = new Map([
 						"pointIndex": 9,
 						"beatIndex": 6,
 						"kind": "say",
-						"start": 131504,
-						"end": 133224,
-						"snapshotId": 7,
+						"start": 151440,
+						"end": 153160,
+						"snapshotId": 11,
 						"failed": false,
 						"visualStep": 5,
 						"clip": {
@@ -38952,9 +39267,9 @@ var handlers = new Map([
 						"pointIndex": 10,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 133944,
-						"end": 136944,
-						"snapshotId": 7,
+						"start": 153880,
+						"end": 156880,
+						"snapshotId": 11,
 						"failed": false,
 						"visualStep": -1,
 						"clip": {
@@ -39018,9 +39333,9 @@ var handlers = new Map([
 						"pointIndex": 10,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 136944,
-						"end": 141824,
-						"snapshotId": 7,
+						"start": 156880,
+						"end": 161760,
+						"snapshotId": 11,
 						"failed": false,
 						"visualStep": 0,
 						"clip": {
@@ -39104,9 +39419,9 @@ var handlers = new Map([
 						"pointIndex": 10,
 						"beatIndex": 2,
 						"kind": "show",
-						"start": 141824,
-						"end": 145552,
-						"snapshotId": 7,
+						"start": 161760,
+						"end": 165488,
+						"snapshotId": 11,
 						"failed": false,
 						"visualStep": 1,
 						"clip": {
@@ -39180,9 +39495,9 @@ var handlers = new Map([
 						"pointIndex": 11,
 						"beatIndex": 0,
 						"kind": "show",
-						"start": 146272,
-						"end": 149296,
-						"snapshotId": 7,
+						"start": 166208,
+						"end": 169232,
+						"snapshotId": 11,
 						"failed": false,
 						"visualStep": 0,
 						"clip": {
@@ -39231,9 +39546,9 @@ var handlers = new Map([
 						"pointIndex": 11,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 149296,
-						"end": 154368,
-						"snapshotId": 7,
+						"start": 169232,
+						"end": 174304,
+						"snapshotId": 11,
 						"failed": false,
 						"visualStep": 1,
 						"clip": {
@@ -39327,9 +39642,9 @@ var handlers = new Map([
 						"pointIndex": 11,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 154368,
-						"end": 157688,
-						"snapshotId": 7,
+						"start": 174304,
+						"end": 177624,
+						"snapshotId": 11,
 						"failed": false,
 						"visualStep": 1,
 						"clip": {
@@ -39408,9 +39723,9 @@ var handlers = new Map([
 						"pointIndex": 12,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 158408,
-						"end": 160192,
-						"snapshotId": 7,
+						"start": 178344,
+						"end": 180128,
+						"snapshotId": 11,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -39449,9 +39764,9 @@ var handlers = new Map([
 						"pointIndex": 12,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 160192,
-						"end": 163192,
-						"snapshotId": 7,
+						"start": 180128,
+						"end": 183128,
+						"snapshotId": 11,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -39535,9 +39850,9 @@ var handlers = new Map([
 						"pointIndex": 12,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 163192,
-						"end": 164080,
-						"snapshotId": 7,
+						"start": 183128,
+						"end": 184016,
+						"snapshotId": 11,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -39566,9 +39881,9 @@ var handlers = new Map([
 						"pointIndex": 13,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 164800,
-						"end": 169104,
-						"snapshotId": 8,
+						"start": 184736,
+						"end": 189040,
+						"snapshotId": 12,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -39642,9 +39957,9 @@ var handlers = new Map([
 						"pointIndex": 13,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 169104,
-						"end": 172168,
-						"snapshotId": 8,
+						"start": 189040,
+						"end": 192104,
+						"snapshotId": 12,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -39708,9 +40023,9 @@ var handlers = new Map([
 						"pointIndex": 13,
 						"beatIndex": 2,
 						"kind": "do",
-						"start": 172168,
-						"end": 175941,
-						"snapshotId": 9,
+						"start": 192104,
+						"end": 195877,
+						"snapshotId": 13,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -39763,9 +40078,9 @@ var handlers = new Map([
 						"pointIndex": 14,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 176661,
-						"end": 180709,
-						"snapshotId": 10,
+						"start": 196597,
+						"end": 200645,
+						"snapshotId": 14,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -39829,9 +40144,9 @@ var handlers = new Map([
 						"pointIndex": 14,
 						"beatIndex": 1,
 						"kind": "do",
-						"start": 180709,
-						"end": 183869,
-						"snapshotId": 11,
+						"start": 200645,
+						"end": 203805,
+						"snapshotId": 15,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -39860,9 +40175,9 @@ var handlers = new Map([
 						"pointIndex": 14,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 183869,
-						"end": 187061,
-						"snapshotId": 11,
+						"start": 203805,
+						"end": 206997,
+						"snapshotId": 15,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -39946,9 +40261,9 @@ var handlers = new Map([
 						"pointIndex": 14,
 						"beatIndex": 3,
 						"kind": "say",
-						"start": 187061,
-						"end": 192237,
-						"snapshotId": 11,
+						"start": 206997,
+						"end": 212173,
+						"snapshotId": 15,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -40067,9 +40382,9 @@ var handlers = new Map([
 						"pointIndex": 15,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 192957,
-						"end": 197965,
-						"snapshotId": 12,
+						"start": 212893,
+						"end": 217901,
+						"snapshotId": 16,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -40153,9 +40468,9 @@ var handlers = new Map([
 						"pointIndex": 16,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 198685,
-						"end": 202413,
-						"snapshotId": 13,
+						"start": 218621,
+						"end": 222349,
+						"snapshotId": 17,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -40229,9 +40544,9 @@ var handlers = new Map([
 						"pointIndex": 17,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 203133,
-						"end": 208501,
-						"snapshotId": 13,
+						"start": 223069,
+						"end": 228437,
+						"snapshotId": 17,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -40340,9 +40655,9 @@ var handlers = new Map([
 						"pointIndex": 17,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 208501,
-						"end": 211949,
-						"snapshotId": 13,
+						"start": 228437,
+						"end": 231885,
+						"snapshotId": 17,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -40411,78 +40726,78 @@ var handlers = new Map([
 				"points": [
 					{
 						"start": 0,
-						"end": 11128
+						"end": 14328
 					},
 					{
-						"start": 11128,
-						"end": 19968
+						"start": 14328,
+						"end": 23168
 					},
 					{
-						"start": 19968,
-						"end": 33232
+						"start": 23168,
+						"end": 53168
 					},
 					{
-						"start": 33232,
-						"end": 48104
+						"start": 53168,
+						"end": 68040
 					},
 					{
-						"start": 48104,
-						"end": 72240
+						"start": 68040,
+						"end": 92176
 					},
 					{
-						"start": 72240,
-						"end": 80176
+						"start": 92176,
+						"end": 100112
 					},
 					{
-						"start": 80176,
-						"end": 94552
+						"start": 100112,
+						"end": 114488
 					},
 					{
-						"start": 94552,
-						"end": 98744
+						"start": 114488,
+						"end": 118680
 					},
 					{
-						"start": 98744,
-						"end": 106976
+						"start": 118680,
+						"end": 126912
 					},
 					{
-						"start": 106976,
-						"end": 133944
+						"start": 126912,
+						"end": 153880
 					},
 					{
-						"start": 133944,
-						"end": 146272
+						"start": 153880,
+						"end": 166208
 					},
 					{
-						"start": 146272,
-						"end": 158408
+						"start": 166208,
+						"end": 178344
 					},
 					{
-						"start": 158408,
-						"end": 164800
+						"start": 178344,
+						"end": 184736
 					},
 					{
-						"start": 164800,
-						"end": 176661
+						"start": 184736,
+						"end": 196597
 					},
 					{
-						"start": 176661,
-						"end": 192957
+						"start": 196597,
+						"end": 212893
 					},
 					{
-						"start": 192957,
-						"end": 198685
+						"start": 212893,
+						"end": 218621
 					},
 					{
-						"start": 198685,
-						"end": 203133
+						"start": 218621,
+						"end": 223069
 					},
 					{
-						"start": 203133,
-						"end": 212669
+						"start": 223069,
+						"end": 232605
 					}
 				],
-				"main": 80176,
+				"main": 100112,
 				"pace": 1.25
 			},
 			"failures": [],
@@ -40492,7 +40807,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 0,
 					"file": "0000.png",
-					"url": "http://127.0.0.1:37611/",
+					"url": "http://127.0.0.1:41265/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -40500,84 +40815,10 @@ var handlers = new Map([
 				},
 				{
 					"id": 1,
-					"pointIndex": 3,
-					"beatIndex": 0,
+					"pointIndex": 2,
+					"beatIndex": 1,
 					"file": "0001.png",
-					"url": "http://127.0.0.1:37611/",
-					"status": 200,
-					"box": null,
-					"before": null,
-					"scroll": null
-				},
-				{
-					"id": 2,
-					"pointIndex": 5,
-					"beatIndex": 0,
-					"file": "0002.png",
-					"url": "http://127.0.0.1:37611/",
-					"status": 200,
-					"box": null,
-					"before": null,
-					"scroll": null
-				},
-				{
-					"id": 3,
-					"pointIndex": 6,
-					"beatIndex": 0,
-					"file": "0003.png",
-					"url": "http://127.0.0.1:37611/",
-					"status": 200,
-					"box": null,
-					"before": null,
-					"scroll": null
-				},
-				{
-					"id": 4,
-					"pointIndex": 6,
-					"beatIndex": 1,
-					"file": "0004.png",
-					"url": "http://127.0.0.1:37611/?overdue=1",
-					"status": 200,
-					"box": {
-						"x": 436.328125,
-						"y": 221.1875,
-						"width": 101.890625,
-						"height": 36.5
-					},
-					"before": {
-						"file": "0004-before.png",
-						"url": "http://127.0.0.1:37611/"
-					},
-					"scroll": null
-				},
-				{
-					"id": 5,
-					"pointIndex": 7,
-					"beatIndex": 0,
-					"file": "0005.png",
-					"url": "http://127.0.0.1:37611/?priority=urgent",
-					"status": 200,
-					"box": null,
-					"before": null,
-					"scroll": null
-				},
-				{
-					"id": 6,
-					"pointIndex": 8,
-					"beatIndex": 0,
-					"file": "0006.png",
-					"url": "http://127.0.0.1:37611/",
-					"status": 200,
-					"box": null,
-					"before": null,
-					"scroll": null
-				},
-				{
-					"id": 7,
-					"pointIndex": 8,
-					"beatIndex": 1,
-					"file": "0007.png",
-					"url": "http://127.0.0.1:37611/?q=decaf",
+					"url": "http://127.0.0.1:41265/?q=refund",
 					"status": 200,
 					"box": {
 						"x": 68,
@@ -40586,28 +40827,178 @@ var handlers = new Map([
 						"height": 42.5
 					},
 					"before": {
-						"file": "0007-before.png",
-						"url": "http://127.0.0.1:37611/"
+						"file": "0001-before.png",
+						"url": "http://127.0.0.1:41265/"
 					},
 					"scroll": null
 				},
 				{
-					"id": 8,
-					"pointIndex": 13,
+					"id": 2,
+					"pointIndex": 2,
+					"beatIndex": 3,
+					"file": "0002.png",
+					"url": "http://127.0.0.1:41265/tickets/1038",
+					"status": 200,
+					"box": {
+						"x": 69,
+						"y": 365.1875,
+						"width": 1142,
+						"height": 72
+					},
+					"before": {
+						"file": "0002-before.png",
+						"url": "http://127.0.0.1:41265/?q=refund"
+					},
+					"scroll": null
+				},
+				{
+					"id": 3,
+					"pointIndex": 2,
+					"beatIndex": 4,
+					"file": "0003.png",
+					"url": "http://127.0.0.1:41265/tickets/1038",
+					"status": 200,
+					"box": {
+						"x": 1035,
+						"y": 328.1875,
+						"width": 156,
+						"height": 33
+					},
+					"before": {
+						"file": "0003-before.png",
+						"url": "http://127.0.0.1:41265/tickets/1038"
+					},
+					"scroll": null
+				},
+				{
+					"id": 4,
+					"pointIndex": 2,
+					"beatIndex": 5,
+					"file": "0004.png",
+					"url": "http://127.0.0.1:41265/",
+					"status": 200,
+					"box": {
+						"x": 68,
+						"y": 89,
+						"width": 109.21875,
+						"height": 22.5
+					},
+					"before": {
+						"file": "0004-before.png",
+						"url": "http://127.0.0.1:41265/tickets/1038"
+					},
+					"scroll": null
+				},
+				{
+					"id": 5,
+					"pointIndex": 3,
 					"beatIndex": 0,
-					"file": "0008.png",
-					"url": "http://127.0.0.1:37611/",
+					"file": "0005.png",
+					"url": "http://127.0.0.1:41265/",
 					"status": 200,
 					"box": null,
 					"before": null,
 					"scroll": null
 				},
 				{
+					"id": 6,
+					"pointIndex": 5,
+					"beatIndex": 0,
+					"file": "0006.png",
+					"url": "http://127.0.0.1:41265/",
+					"status": 200,
+					"box": null,
+					"before": null,
+					"scroll": null
+				},
+				{
+					"id": 7,
+					"pointIndex": 6,
+					"beatIndex": 0,
+					"file": "0007.png",
+					"url": "http://127.0.0.1:41265/",
+					"status": 200,
+					"box": null,
+					"before": null,
+					"scroll": null
+				},
+				{
+					"id": 8,
+					"pointIndex": 6,
+					"beatIndex": 1,
+					"file": "0008.png",
+					"url": "http://127.0.0.1:41265/?overdue=1",
+					"status": 200,
+					"box": {
+						"x": 436.328125,
+						"y": 221.1875,
+						"width": 101.890625,
+						"height": 36.5
+					},
+					"before": {
+						"file": "0008-before.png",
+						"url": "http://127.0.0.1:41265/"
+					},
+					"scroll": null
+				},
+				{
 					"id": 9,
+					"pointIndex": 7,
+					"beatIndex": 0,
+					"file": "0009.png",
+					"url": "http://127.0.0.1:41265/?priority=urgent",
+					"status": 200,
+					"box": null,
+					"before": null,
+					"scroll": null
+				},
+				{
+					"id": 10,
+					"pointIndex": 8,
+					"beatIndex": 0,
+					"file": "0010.png",
+					"url": "http://127.0.0.1:41265/",
+					"status": 200,
+					"box": null,
+					"before": null,
+					"scroll": null
+				},
+				{
+					"id": 11,
+					"pointIndex": 8,
+					"beatIndex": 1,
+					"file": "0011.png",
+					"url": "http://127.0.0.1:41265/?q=decaf",
+					"status": 200,
+					"box": {
+						"x": 68,
+						"y": 164.6875,
+						"width": 1008,
+						"height": 42.5
+					},
+					"before": {
+						"file": "0011-before.png",
+						"url": "http://127.0.0.1:41265/"
+					},
+					"scroll": null
+				},
+				{
+					"id": 12,
+					"pointIndex": 13,
+					"beatIndex": 0,
+					"file": "0012.png",
+					"url": "http://127.0.0.1:41265/",
+					"status": 200,
+					"box": null,
+					"before": null,
+					"scroll": null
+				},
+				{
+					"id": 13,
 					"pointIndex": 13,
 					"beatIndex": 2,
-					"file": "0009.png",
-					"url": "http://127.0.0.1:37611/tickets/1054",
+					"file": "0013.png",
+					"url": "http://127.0.0.1:41265/tickets/1054",
 					"status": 200,
 					"box": {
 						"x": 69,
@@ -40616,8 +41007,8 @@ var handlers = new Map([
 						"height": 72
 					},
 					"before": {
-						"file": "0009-before.png",
-						"url": "http://127.0.0.1:37611/"
+						"file": "0013-before.png",
+						"url": "http://127.0.0.1:41265/"
 					},
 					"scroll": {
 						"from": 0,
@@ -40625,29 +41016,29 @@ var handlers = new Map([
 						"landed": 0,
 						"result": 0,
 						"before": {
-							"file": "0009-before-page.png",
+							"file": "0013-before-page.png",
 							"height": 2173
 						},
 						"after": null
 					}
 				},
 				{
-					"id": 10,
+					"id": 14,
 					"pointIndex": 14,
 					"beatIndex": 0,
-					"file": "0010.png",
-					"url": "http://127.0.0.1:37611/",
+					"file": "0014.png",
+					"url": "http://127.0.0.1:41265/",
 					"status": 200,
 					"box": null,
 					"before": null,
 					"scroll": null
 				},
 				{
-					"id": 11,
+					"id": 15,
 					"pointIndex": 14,
 					"beatIndex": 1,
-					"file": "0011.png",
-					"url": "http://127.0.0.1:37611/",
+					"file": "0015.png",
+					"url": "http://127.0.0.1:41265/",
 					"status": 200,
 					"box": {
 						"x": 339.515625,
@@ -40656,28 +41047,28 @@ var handlers = new Map([
 						"height": 20
 					},
 					"before": {
-						"file": "0011-before.png",
-						"url": "http://127.0.0.1:37611/"
+						"file": "0015-before.png",
+						"url": "http://127.0.0.1:41265/"
 					},
 					"scroll": null
 				},
 				{
-					"id": 12,
+					"id": 16,
 					"pointIndex": 15,
 					"beatIndex": 0,
-					"file": "0012.png",
-					"url": "http://127.0.0.1:37611/?overdue=1",
+					"file": "0016.png",
+					"url": "http://127.0.0.1:41265/?overdue=1",
 					"status": 200,
 					"box": null,
 					"before": null,
 					"scroll": null
 				},
 				{
-					"id": 13,
+					"id": 17,
 					"pointIndex": 16,
 					"beatIndex": 0,
-					"file": "0013.png",
-					"url": "http://127.0.0.1:37611/?view=unassigned",
+					"file": "0017.png",
+					"url": "http://127.0.0.1:41265/?view=unassigned",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -41305,7 +41696,8 @@ var handlers = new Map([
 								"role": "",
 								"query": "",
 								"value": "",
-								"chat": "ask"
+								"chat": "ask",
+								"hold": 1200
 							},
 							{
 								"kind": "say",
@@ -41316,7 +41708,7 @@ var handlers = new Map([
 								"query": "",
 								"value": "",
 								"chat": "answer",
-								"hold": 400
+								"hold": 1400
 							},
 							{
 								"kind": "say",
@@ -41326,7 +41718,8 @@ var handlers = new Map([
 								"role": "",
 								"query": "",
 								"value": "",
-								"chat": "recapp"
+								"chat": "recapp",
+								"hold": 1e3
 							}
 						],
 						"visual": {
@@ -42927,7 +43320,7 @@ var handlers = new Map([
 				]
 			},
 			"timeline": {
-				"duration": 238042,
+				"duration": 241242,
 				"viewport": {
 					"width": 1280,
 					"height": 800
@@ -42938,7 +43331,7 @@ var handlers = new Map([
 						"beatIndex": 0,
 						"kind": "say",
 						"start": 0,
-						"end": 2680,
+						"end": 3880,
 						"snapshotId": null,
 						"failed": false,
 						"visualStep": null,
@@ -42998,8 +43391,8 @@ var handlers = new Map([
 						"pointIndex": 0,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 2680,
-						"end": 6848,
+						"start": 3880,
+						"end": 9048,
 						"snapshotId": null,
 						"failed": false,
 						"visualStep": null,
@@ -43074,8 +43467,8 @@ var handlers = new Map([
 						"pointIndex": 0,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 6848,
-						"end": 10168,
+						"start": 9048,
+						"end": 13368,
 						"snapshotId": null,
 						"failed": false,
 						"visualStep": null,
@@ -43140,8 +43533,8 @@ var handlers = new Map([
 						"pointIndex": 1,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 11128,
-						"end": 15216,
+						"start": 14328,
+						"end": 18416,
 						"snapshotId": null,
 						"failed": false,
 						"visualStep": -1,
@@ -43231,8 +43624,8 @@ var handlers = new Map([
 						"pointIndex": 1,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 15216,
-						"end": 22464,
+						"start": 18416,
+						"end": 25664,
 						"snapshotId": null,
 						"failed": false,
 						"visualStep": 0,
@@ -43342,8 +43735,8 @@ var handlers = new Map([
 						"pointIndex": 2,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 23424,
-						"end": 26576,
+						"start": 26624,
+						"end": 29776,
 						"snapshotId": 0,
 						"failed": false,
 						"visualStep": null,
@@ -43408,8 +43801,8 @@ var handlers = new Map([
 						"pointIndex": 2,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 26576,
-						"end": 39176,
+						"start": 29776,
+						"end": 42376,
 						"snapshotId": 0,
 						"failed": false,
 						"visualStep": null,
@@ -43509,8 +43902,8 @@ var handlers = new Map([
 						"pointIndex": 2,
 						"beatIndex": 2,
 						"kind": "do",
-						"start": 39176,
-						"end": 42949,
+						"start": 42376,
+						"end": 46149,
 						"snapshotId": 1,
 						"failed": false,
 						"visualStep": null,
@@ -43559,8 +43952,8 @@ var handlers = new Map([
 						"pointIndex": 2,
 						"beatIndex": 3,
 						"kind": "do",
-						"start": 42949,
-						"end": 46109,
+						"start": 46149,
+						"end": 49309,
 						"snapshotId": 2,
 						"failed": false,
 						"visualStep": null,
@@ -43600,8 +43993,8 @@ var handlers = new Map([
 						"pointIndex": 2,
 						"beatIndex": 4,
 						"kind": "say",
-						"start": 46109,
-						"end": 52629,
+						"start": 49309,
+						"end": 55829,
 						"snapshotId": 2,
 						"failed": false,
 						"visualStep": null,
@@ -43736,8 +44129,8 @@ var handlers = new Map([
 						"pointIndex": 2,
 						"beatIndex": 5,
 						"kind": "say",
-						"start": 52629,
-						"end": 54669,
+						"start": 55829,
+						"end": 57869,
 						"snapshotId": 2,
 						"failed": false,
 						"visualStep": null,
@@ -43782,8 +44175,8 @@ var handlers = new Map([
 						"pointIndex": 2,
 						"beatIndex": 6,
 						"kind": "say",
-						"start": 54669,
-						"end": 57925,
+						"start": 57869,
+						"end": 61125,
 						"snapshotId": 2,
 						"failed": false,
 						"visualStep": null,
@@ -43858,8 +44251,8 @@ var handlers = new Map([
 						"pointIndex": 3,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 58885,
-						"end": 60885,
+						"start": 62085,
+						"end": 64085,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": null,
@@ -43904,8 +44297,8 @@ var handlers = new Map([
 						"pointIndex": 3,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 60885,
-						"end": 68501,
+						"start": 64085,
+						"end": 71701,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": null,
@@ -43960,8 +44353,8 @@ var handlers = new Map([
 						"pointIndex": 3,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 68501,
-						"end": 69517,
+						"start": 71701,
+						"end": 72717,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": null,
@@ -43991,8 +44384,8 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 70477,
-						"end": 72645,
+						"start": 73677,
+						"end": 75845,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": -1,
@@ -44052,8 +44445,8 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 72645,
-						"end": 76725,
+						"start": 75845,
+						"end": 79925,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": 0,
@@ -44123,8 +44516,8 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 2,
 						"kind": "show",
-						"start": 76725,
-						"end": 79301,
+						"start": 79925,
+						"end": 82501,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": 1,
@@ -44179,8 +44572,8 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 3,
 						"kind": "say",
-						"start": 79301,
-						"end": 88173,
+						"start": 82501,
+						"end": 91373,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": 1,
@@ -44240,8 +44633,8 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 4,
 						"kind": "show",
-						"start": 88173,
-						"end": 92605,
+						"start": 91373,
+						"end": 95805,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": 2,
@@ -44321,8 +44714,8 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 5,
 						"kind": "show",
-						"start": 92605,
-						"end": 96653,
+						"start": 95805,
+						"end": 99853,
 						"snapshotId": 3,
 						"failed": false,
 						"visualStep": 3,
@@ -44402,8 +44795,8 @@ var handlers = new Map([
 						"pointIndex": 5,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 97613,
-						"end": 101789,
+						"start": 100813,
+						"end": 104989,
 						"snapshotId": 4,
 						"failed": false,
 						"visualStep": null,
@@ -44488,8 +44881,8 @@ var handlers = new Map([
 						"pointIndex": 5,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 101789,
-						"end": 104597,
+						"start": 104989,
+						"end": 107797,
 						"snapshotId": 4,
 						"failed": false,
 						"visualStep": null,
@@ -44544,8 +44937,8 @@ var handlers = new Map([
 						"pointIndex": 5,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 104597,
-						"end": 105549,
+						"start": 107797,
+						"end": 108749,
 						"snapshotId": 4,
 						"failed": false,
 						"visualStep": null,
@@ -44567,8 +44960,8 @@ var handlers = new Map([
 						"pointIndex": 6,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 105549,
-						"end": 109661,
+						"start": 108749,
+						"end": 112861,
 						"snapshotId": 5,
 						"failed": false,
 						"visualStep": null,
@@ -44638,8 +45031,8 @@ var handlers = new Map([
 						"pointIndex": 6,
 						"beatIndex": 1,
 						"kind": "do",
-						"start": 109661,
-						"end": 113325,
+						"start": 112861,
+						"end": 116525,
 						"snapshotId": 6,
 						"failed": false,
 						"visualStep": null,
@@ -44709,8 +45102,8 @@ var handlers = new Map([
 						"pointIndex": 6,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 113325,
-						"end": 119205,
+						"start": 116525,
+						"end": 122405,
 						"snapshotId": 6,
 						"failed": false,
 						"visualStep": null,
@@ -44830,8 +45223,8 @@ var handlers = new Map([
 						"pointIndex": 7,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 119925,
-						"end": 123397,
+						"start": 123125,
+						"end": 126597,
 						"snapshotId": 7,
 						"failed": false,
 						"visualStep": null,
@@ -44896,8 +45289,8 @@ var handlers = new Map([
 						"pointIndex": 8,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 124117,
-						"end": 128165,
+						"start": 127317,
+						"end": 131365,
 						"snapshotId": 8,
 						"failed": false,
 						"visualStep": null,
@@ -44987,8 +45380,8 @@ var handlers = new Map([
 						"pointIndex": 8,
 						"beatIndex": 1,
 						"kind": "do",
-						"start": 128165,
-						"end": 131629,
+						"start": 131365,
+						"end": 134829,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": null,
@@ -45028,8 +45421,8 @@ var handlers = new Map([
 						"pointIndex": 9,
 						"beatIndex": 0,
 						"kind": "show",
-						"start": 132349,
-						"end": 136205,
+						"start": 135549,
+						"end": 139405,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": 0,
@@ -45104,8 +45497,8 @@ var handlers = new Map([
 						"pointIndex": 9,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 136205,
-						"end": 140893,
+						"start": 139405,
+						"end": 144093,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": 1,
@@ -45190,8 +45583,8 @@ var handlers = new Map([
 						"pointIndex": 9,
 						"beatIndex": 2,
 						"kind": "show",
-						"start": 140893,
-						"end": 144685,
+						"start": 144093,
+						"end": 147885,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": 2,
@@ -45256,8 +45649,8 @@ var handlers = new Map([
 						"pointIndex": 9,
 						"beatIndex": 3,
 						"kind": "show",
-						"start": 144685,
-						"end": 148541,
+						"start": 147885,
+						"end": 151741,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": 3,
@@ -45327,8 +45720,8 @@ var handlers = new Map([
 						"pointIndex": 9,
 						"beatIndex": 4,
 						"kind": "show",
-						"start": 148541,
-						"end": 153037,
+						"start": 151741,
+						"end": 156237,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": 4,
@@ -45438,8 +45831,8 @@ var handlers = new Map([
 						"pointIndex": 9,
 						"beatIndex": 5,
 						"kind": "show",
-						"start": 153037,
-						"end": 156877,
+						"start": 156237,
+						"end": 160077,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": 5,
@@ -45524,8 +45917,8 @@ var handlers = new Map([
 						"pointIndex": 9,
 						"beatIndex": 6,
 						"kind": "say",
-						"start": 156877,
-						"end": 158597,
+						"start": 160077,
+						"end": 161797,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": 5,
@@ -45570,8 +45963,8 @@ var handlers = new Map([
 						"pointIndex": 10,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 159317,
-						"end": 162317,
+						"start": 162517,
+						"end": 165517,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": -1,
@@ -45636,8 +46029,8 @@ var handlers = new Map([
 						"pointIndex": 10,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 162317,
-						"end": 167197,
+						"start": 165517,
+						"end": 170397,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": 0,
@@ -45722,8 +46115,8 @@ var handlers = new Map([
 						"pointIndex": 10,
 						"beatIndex": 2,
 						"kind": "show",
-						"start": 167197,
-						"end": 170925,
+						"start": 170397,
+						"end": 174125,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": 1,
@@ -45798,8 +46191,8 @@ var handlers = new Map([
 						"pointIndex": 11,
 						"beatIndex": 0,
 						"kind": "show",
-						"start": 171645,
-						"end": 174669,
+						"start": 174845,
+						"end": 177869,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": 0,
@@ -45849,8 +46242,8 @@ var handlers = new Map([
 						"pointIndex": 11,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 174669,
-						"end": 179741,
+						"start": 177869,
+						"end": 182941,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": 1,
@@ -45945,8 +46338,8 @@ var handlers = new Map([
 						"pointIndex": 11,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 179741,
-						"end": 183061,
+						"start": 182941,
+						"end": 186261,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": 1,
@@ -46026,8 +46419,8 @@ var handlers = new Map([
 						"pointIndex": 12,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 183781,
-						"end": 185565,
+						"start": 186981,
+						"end": 188765,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": null,
@@ -46067,8 +46460,8 @@ var handlers = new Map([
 						"pointIndex": 12,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 185565,
-						"end": 188565,
+						"start": 188765,
+						"end": 191765,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": null,
@@ -46153,8 +46546,8 @@ var handlers = new Map([
 						"pointIndex": 12,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 188565,
-						"end": 189453,
+						"start": 191765,
+						"end": 192653,
 						"snapshotId": 9,
 						"failed": false,
 						"visualStep": null,
@@ -46184,8 +46577,8 @@ var handlers = new Map([
 						"pointIndex": 13,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 190173,
-						"end": 194477,
+						"start": 193373,
+						"end": 197677,
 						"snapshotId": 10,
 						"failed": false,
 						"visualStep": null,
@@ -46260,8 +46653,8 @@ var handlers = new Map([
 						"pointIndex": 13,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 194477,
-						"end": 197541,
+						"start": 197677,
+						"end": 200741,
 						"snapshotId": 10,
 						"failed": false,
 						"visualStep": null,
@@ -46326,8 +46719,8 @@ var handlers = new Map([
 						"pointIndex": 13,
 						"beatIndex": 2,
 						"kind": "do",
-						"start": 197541,
-						"end": 201314,
+						"start": 200741,
+						"end": 204514,
 						"snapshotId": 11,
 						"failed": false,
 						"visualStep": null,
@@ -46381,8 +46774,8 @@ var handlers = new Map([
 						"pointIndex": 14,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 202034,
-						"end": 206082,
+						"start": 205234,
+						"end": 209282,
 						"snapshotId": 12,
 						"failed": false,
 						"visualStep": null,
@@ -46447,8 +46840,8 @@ var handlers = new Map([
 						"pointIndex": 14,
 						"beatIndex": 1,
 						"kind": "do",
-						"start": 206082,
-						"end": 209242,
+						"start": 209282,
+						"end": 212442,
 						"snapshotId": 13,
 						"failed": false,
 						"visualStep": null,
@@ -46478,8 +46871,8 @@ var handlers = new Map([
 						"pointIndex": 14,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 209242,
-						"end": 212434,
+						"start": 212442,
+						"end": 215634,
 						"snapshotId": 13,
 						"failed": false,
 						"visualStep": null,
@@ -46564,8 +46957,8 @@ var handlers = new Map([
 						"pointIndex": 14,
 						"beatIndex": 3,
 						"kind": "say",
-						"start": 212434,
-						"end": 217610,
+						"start": 215634,
+						"end": 220810,
 						"snapshotId": 13,
 						"failed": false,
 						"visualStep": null,
@@ -46685,8 +47078,8 @@ var handlers = new Map([
 						"pointIndex": 15,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 218330,
-						"end": 223338,
+						"start": 221530,
+						"end": 226538,
 						"snapshotId": 14,
 						"failed": false,
 						"visualStep": null,
@@ -46771,8 +47164,8 @@ var handlers = new Map([
 						"pointIndex": 16,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 224058,
-						"end": 227786,
+						"start": 227258,
+						"end": 230986,
 						"snapshotId": 15,
 						"failed": false,
 						"visualStep": null,
@@ -46847,8 +47240,8 @@ var handlers = new Map([
 						"pointIndex": 17,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 228506,
-						"end": 233874,
+						"start": 231706,
+						"end": 237074,
 						"snapshotId": 15,
 						"failed": false,
 						"visualStep": null,
@@ -46958,8 +47351,8 @@ var handlers = new Map([
 						"pointIndex": 17,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 233874,
-						"end": 237322,
+						"start": 237074,
+						"end": 240522,
 						"snapshotId": 15,
 						"failed": false,
 						"visualStep": null,
@@ -47029,78 +47422,78 @@ var handlers = new Map([
 				"points": [
 					{
 						"start": 0,
-						"end": 11128
+						"end": 14328
 					},
 					{
-						"start": 11128,
-						"end": 23424
+						"start": 14328,
+						"end": 26624
 					},
 					{
-						"start": 23424,
-						"end": 58885
+						"start": 26624,
+						"end": 62085
 					},
 					{
-						"start": 58885,
-						"end": 70477
+						"start": 62085,
+						"end": 73677
 					},
 					{
-						"start": 70477,
-						"end": 97613
+						"start": 73677,
+						"end": 100813
 					},
 					{
-						"start": 97613,
-						"end": 105549
+						"start": 100813,
+						"end": 108749
 					},
 					{
-						"start": 105549,
-						"end": 119925
+						"start": 108749,
+						"end": 123125
 					},
 					{
-						"start": 119925,
-						"end": 124117
+						"start": 123125,
+						"end": 127317
 					},
 					{
-						"start": 124117,
-						"end": 132349
+						"start": 127317,
+						"end": 135549
 					},
 					{
-						"start": 132349,
-						"end": 159317
+						"start": 135549,
+						"end": 162517
 					},
 					{
-						"start": 159317,
-						"end": 171645
+						"start": 162517,
+						"end": 174845
 					},
 					{
-						"start": 171645,
-						"end": 183781
+						"start": 174845,
+						"end": 186981
 					},
 					{
-						"start": 183781,
-						"end": 190173
+						"start": 186981,
+						"end": 193373
 					},
 					{
-						"start": 190173,
-						"end": 202034
+						"start": 193373,
+						"end": 205234
 					},
 					{
-						"start": 202034,
-						"end": 218330
+						"start": 205234,
+						"end": 221530
 					},
 					{
-						"start": 218330,
-						"end": 224058
+						"start": 221530,
+						"end": 227258
 					},
 					{
-						"start": 224058,
-						"end": 228506
+						"start": 227258,
+						"end": 231706
 					},
 					{
-						"start": 228506,
-						"end": 238042
+						"start": 231706,
+						"end": 241242
 					}
 				],
-				"main": 105549,
+				"main": 108749,
 				"pace": 1.25
 			},
 			"failures": [],
@@ -47110,7 +47503,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 0,
 					"file": "0000.png",
-					"url": "http://127.0.0.1:41883/",
+					"url": "http://127.0.0.1:46023/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -47121,7 +47514,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 2,
 					"file": "0001.png",
-					"url": "http://127.0.0.1:41883/tickets/1054",
+					"url": "http://127.0.0.1:46023/tickets/1054",
 					"status": 200,
 					"box": {
 						"x": 69,
@@ -47131,7 +47524,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0001-before.png",
-						"url": "http://127.0.0.1:41883/"
+						"url": "http://127.0.0.1:46023/"
 					},
 					"scroll": {
 						"from": 0,
@@ -47150,7 +47543,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 3,
 					"file": "0002.png",
-					"url": "http://127.0.0.1:41883/",
+					"url": "http://127.0.0.1:46023/",
 					"status": 200,
 					"box": {
 						"x": 68,
@@ -47160,7 +47553,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0002-before.png",
-						"url": "http://127.0.0.1:41883/tickets/1054"
+						"url": "http://127.0.0.1:46023/tickets/1054"
 					},
 					"scroll": null
 				},
@@ -47169,7 +47562,7 @@ var handlers = new Map([
 					"pointIndex": 3,
 					"beatIndex": 0,
 					"file": "0003.png",
-					"url": "http://127.0.0.1:41883/",
+					"url": "http://127.0.0.1:46023/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -47180,7 +47573,7 @@ var handlers = new Map([
 					"pointIndex": 5,
 					"beatIndex": 0,
 					"file": "0004.png",
-					"url": "http://127.0.0.1:41883/",
+					"url": "http://127.0.0.1:46023/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -47191,7 +47584,7 @@ var handlers = new Map([
 					"pointIndex": 6,
 					"beatIndex": 0,
 					"file": "0005.png",
-					"url": "http://127.0.0.1:41883/",
+					"url": "http://127.0.0.1:46023/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -47202,7 +47595,7 @@ var handlers = new Map([
 					"pointIndex": 6,
 					"beatIndex": 1,
 					"file": "0006.png",
-					"url": "http://127.0.0.1:41883/?overdue=1",
+					"url": "http://127.0.0.1:46023/?overdue=1",
 					"status": 200,
 					"box": {
 						"x": 436.328125,
@@ -47212,7 +47605,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0006-before.png",
-						"url": "http://127.0.0.1:41883/"
+						"url": "http://127.0.0.1:46023/"
 					},
 					"scroll": null
 				},
@@ -47221,7 +47614,7 @@ var handlers = new Map([
 					"pointIndex": 7,
 					"beatIndex": 0,
 					"file": "0007.png",
-					"url": "http://127.0.0.1:41883/?priority=urgent",
+					"url": "http://127.0.0.1:46023/?priority=urgent",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -47232,7 +47625,7 @@ var handlers = new Map([
 					"pointIndex": 8,
 					"beatIndex": 0,
 					"file": "0008.png",
-					"url": "http://127.0.0.1:41883/",
+					"url": "http://127.0.0.1:46023/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -47243,7 +47636,7 @@ var handlers = new Map([
 					"pointIndex": 8,
 					"beatIndex": 1,
 					"file": "0009.png",
-					"url": "http://127.0.0.1:41883/?q=decaf",
+					"url": "http://127.0.0.1:46023/?q=decaf",
 					"status": 200,
 					"box": {
 						"x": 68,
@@ -47253,7 +47646,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0009-before.png",
-						"url": "http://127.0.0.1:41883/"
+						"url": "http://127.0.0.1:46023/"
 					},
 					"scroll": null
 				},
@@ -47262,7 +47655,7 @@ var handlers = new Map([
 					"pointIndex": 13,
 					"beatIndex": 0,
 					"file": "0010.png",
-					"url": "http://127.0.0.1:41883/",
+					"url": "http://127.0.0.1:46023/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -47273,7 +47666,7 @@ var handlers = new Map([
 					"pointIndex": 13,
 					"beatIndex": 2,
 					"file": "0011.png",
-					"url": "http://127.0.0.1:41883/tickets/1054",
+					"url": "http://127.0.0.1:46023/tickets/1054",
 					"status": 200,
 					"box": {
 						"x": 69,
@@ -47283,7 +47676,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0011-before.png",
-						"url": "http://127.0.0.1:41883/"
+						"url": "http://127.0.0.1:46023/"
 					},
 					"scroll": {
 						"from": 0,
@@ -47302,7 +47695,7 @@ var handlers = new Map([
 					"pointIndex": 14,
 					"beatIndex": 0,
 					"file": "0012.png",
-					"url": "http://127.0.0.1:41883/",
+					"url": "http://127.0.0.1:46023/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -47313,7 +47706,7 @@ var handlers = new Map([
 					"pointIndex": 14,
 					"beatIndex": 1,
 					"file": "0013.png",
-					"url": "http://127.0.0.1:41883/",
+					"url": "http://127.0.0.1:46023/",
 					"status": 200,
 					"box": {
 						"x": 339.515625,
@@ -47323,7 +47716,7 @@ var handlers = new Map([
 					},
 					"before": {
 						"file": "0013-before.png",
-						"url": "http://127.0.0.1:41883/"
+						"url": "http://127.0.0.1:46023/"
 					},
 					"scroll": null
 				},
@@ -47332,7 +47725,7 @@ var handlers = new Map([
 					"pointIndex": 15,
 					"beatIndex": 0,
 					"file": "0014.png",
-					"url": "http://127.0.0.1:41883/?overdue=1",
+					"url": "http://127.0.0.1:46023/?overdue=1",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -47343,7 +47736,7 @@ var handlers = new Map([
 					"pointIndex": 16,
 					"beatIndex": 0,
 					"file": "0015.png",
-					"url": "http://127.0.0.1:41883/?view=unassigned",
+					"url": "http://127.0.0.1:46023/?view=unassigned",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -47971,7 +48364,8 @@ var handlers = new Map([
 								"role": "",
 								"query": "",
 								"value": "",
-								"chat": "ask"
+								"chat": "ask",
+								"hold": 1200
 							},
 							{
 								"kind": "say",
@@ -47982,7 +48376,7 @@ var handlers = new Map([
 								"query": "",
 								"value": "",
 								"chat": "answer",
-								"hold": 400
+								"hold": 1400
 							},
 							{
 								"kind": "say",
@@ -47992,7 +48386,8 @@ var handlers = new Map([
 								"role": "",
 								"query": "",
 								"value": "",
-								"chat": "recapp"
+								"chat": "recapp",
+								"hold": 1e3
 							}
 						],
 						"visual": {
@@ -48150,8 +48545,17 @@ var handlers = new Map([
 								"value": "/"
 							},
 							{
+								"kind": "do",
+								"text": "Watch me use it. I type refund in the search.",
+								"action": "fill",
+								"find": "placeholder",
+								"role": "",
+								"query": "Search subject, customer or conversation",
+								"value": "refund"
+							},
+							{
 								"kind": "say",
-								"text": "This is a running copy of the app. Live, not a video.",
+								"text": "Three tickets. The tabs count them: two open, one solved.",
 								"action": "",
 								"find": "",
 								"role": "",
@@ -48160,11 +48564,38 @@ var handlers = new Map([
 							},
 							{
 								"kind": "do",
-								"text": "I'll open one for you: Priya's.",
+								"text": "I open Nadia's ticket.",
 								"action": "click",
 								"find": "role",
 								"role": "link",
-								"query": "#1054 Charged twice for my November box",
+								"query": "#1038 Refund for a broken grinder",
+								"value": ""
+							},
+							{
+								"kind": "do",
+								"text": "And I hand it to Lena, in billing.",
+								"action": "select",
+								"find": "label",
+								"role": "",
+								"query": "Assignee",
+								"value": "Lena Fischer"
+							},
+							{
+								"kind": "do",
+								"text": "And back to the inbox.",
+								"action": "click",
+								"find": "role",
+								"role": "link",
+								"query": "Back to inbox",
+								"value": ""
+							},
+							{
+								"kind": "say",
+								"text": "This is a running copy of the app. Live, not a video.",
+								"action": "",
+								"find": "",
+								"role": "",
+								"query": "",
 								"value": ""
 							}
 						],
@@ -49222,7 +49653,7 @@ var handlers = new Map([
 				]
 			},
 			"timeline": {
-				"duration": 174978,
+				"duration": 191141,
 				"viewport": {
 					"width": 1280,
 					"height": 800
@@ -49233,7 +49664,7 @@ var handlers = new Map([
 						"beatIndex": 0,
 						"kind": "say",
 						"start": 0,
-						"end": 2680,
+						"end": 3880,
 						"snapshotId": null,
 						"failed": false,
 						"visualStep": null,
@@ -49293,8 +49724,8 @@ var handlers = new Map([
 						"pointIndex": 0,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 2680,
-						"end": 6848,
+						"start": 3880,
+						"end": 9048,
 						"snapshotId": null,
 						"failed": false,
 						"visualStep": null,
@@ -49369,8 +49800,8 @@ var handlers = new Map([
 						"pointIndex": 0,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 6848,
-						"end": 10168,
+						"start": 9048,
+						"end": 13368,
 						"snapshotId": null,
 						"failed": false,
 						"visualStep": null,
@@ -49435,8 +49866,8 @@ var handlers = new Map([
 						"pointIndex": 1,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 11128,
-						"end": 15216,
+						"start": 14328,
+						"end": 18416,
 						"snapshotId": null,
 						"failed": false,
 						"visualStep": -1,
@@ -49526,8 +49957,8 @@ var handlers = new Map([
 						"pointIndex": 1,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 15216,
-						"end": 19008,
+						"start": 18416,
+						"end": 22208,
 						"snapshotId": null,
 						"failed": false,
 						"visualStep": 0,
@@ -49592,8 +50023,8 @@ var handlers = new Map([
 						"pointIndex": 2,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 19968,
-						"end": 23120,
+						"start": 23168,
+						"end": 26320,
 						"snapshotId": 0,
 						"failed": false,
 						"visualStep": null,
@@ -49657,10 +50088,275 @@ var handlers = new Map([
 					{
 						"pointIndex": 2,
 						"beatIndex": 1,
+						"kind": "do",
+						"start": 26320,
+						"end": 29872,
+						"snapshotId": 1,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "86522f0753eaacb146a2eac73841973a150a1713e0e20c067efb1555ff02d156.mp3",
+							"durationMs": 2688,
+							"words": [
+								{
+									"text": "Watch",
+									"startMs": 0,
+									"endMs": 192
+								},
+								{
+									"text": "me",
+									"startMs": 256,
+									"endMs": 320
+								},
+								{
+									"text": "use",
+									"startMs": 384,
+									"endMs": 448
+								},
+								{
+									"text": "it.",
+									"startMs": 512,
+									"endMs": 960
+								},
+								{
+									"text": "I",
+									"startMs": 1024,
+									"endMs": 1088
+								},
+								{
+									"text": "type",
+									"startMs": 1184,
+									"endMs": 1280
+								},
+								{
+									"text": "refund",
+									"startMs": 1472,
+									"endMs": 1984
+								},
+								{
+									"text": "in",
+									"startMs": 2016,
+									"endMs": 2048
+								},
+								{
+									"text": "the",
+									"startMs": 2080,
+									"endMs": 2112
+								},
+								{
+									"text": "search.",
+									"startMs": 2176,
+									"endMs": 2688
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 2,
 						"kind": "say",
-						"start": 23120,
-						"end": 26248,
-						"snapshotId": 0,
+						"start": 29872,
+						"end": 33576,
+						"snapshotId": 1,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "0f8cb506e0e13dae312b60418e9f884a8c0af2e07ff4ee2701024bd55374855c.mp3",
+							"durationMs": 3584,
+							"words": [
+								{
+									"text": "Three",
+									"startMs": 0,
+									"endMs": 192
+								},
+								{
+									"text": "tickets.",
+									"startMs": 256,
+									"endMs": 800
+								},
+								{
+									"text": "The",
+									"startMs": 960,
+									"endMs": 1024
+								},
+								{
+									"text": "tabs",
+									"startMs": 1088,
+									"endMs": 1344
+								},
+								{
+									"text": "count",
+									"startMs": 1440,
+									"endMs": 1536
+								},
+								{
+									"text": "them:",
+									"startMs": 1632,
+									"endMs": 2048
+								},
+								{
+									"text": "two",
+									"startMs": 2112,
+									"endMs": 2176
+								},
+								{
+									"text": "open,",
+									"startMs": 2240,
+									"endMs": 2816
+								},
+								{
+									"text": "one",
+									"startMs": 2880,
+									"endMs": 3008
+								},
+								{
+									"text": "solved.",
+									"startMs": 3072,
+									"endMs": 3648
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 3,
+						"kind": "do",
+						"start": 33576,
+						"end": 36736,
+						"snapshotId": 2,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "715db0d276c8eefdb69c5c75df4d260d380fa5e4ae2e8a757c8f6452a5561c9e.mp3",
+							"durationMs": 1344,
+							"words": [
+								{
+									"text": "I",
+									"startMs": 0,
+									"endMs": 128
+								},
+								{
+									"text": "open",
+									"startMs": 192,
+									"endMs": 384
+								},
+								{
+									"text": "Nadia's",
+									"startMs": 448,
+									"endMs": 768
+								},
+								{
+									"text": "ticket.",
+									"startMs": 832,
+									"endMs": 1408
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 4,
+						"kind": "do",
+						"start": 36736,
+						"end": 39896,
+						"snapshotId": 3,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "4507afd561ec0dbe1292579d1b1f21f0e9aaa994a15c49a77207cdc353f5c27f.mp3",
+							"durationMs": 1856,
+							"words": [
+								{
+									"text": "And",
+									"startMs": 0,
+									"endMs": 128
+								},
+								{
+									"text": "I",
+									"startMs": 192,
+									"endMs": 256
+								},
+								{
+									"text": "hand",
+									"startMs": 320,
+									"endMs": 384
+								},
+								{
+									"text": "it",
+									"startMs": 448,
+									"endMs": 512
+								},
+								{
+									"text": "to",
+									"startMs": 544,
+									"endMs": 576
+								},
+								{
+									"text": "Lena,",
+									"startMs": 640,
+									"endMs": 1152
+								},
+								{
+									"text": "in",
+									"startMs": 1216,
+									"endMs": 1280
+								},
+								{
+									"text": "billing.",
+									"startMs": 1344,
+									"endMs": 1920
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 5,
+						"kind": "do",
+						"start": 39896,
+						"end": 43056,
+						"snapshotId": 4,
+						"failed": false,
+						"visualStep": null,
+						"clip": {
+							"file": "46e56350b3c20d0fd3c34049333182199e5a4491c0766acab00dbfdfba0749a5.mp3",
+							"durationMs": 1344,
+							"words": [
+								{
+									"text": "And",
+									"startMs": 0,
+									"endMs": 192
+								},
+								{
+									"text": "back",
+									"startMs": 320,
+									"endMs": 448
+								},
+								{
+									"text": "to",
+									"startMs": 512,
+									"endMs": 576
+								},
+								{
+									"text": "the",
+									"startMs": 608,
+									"endMs": 640
+								},
+								{
+									"text": "inbox.",
+									"startMs": 704,
+									"endMs": 1408
+								}
+							]
+						}
+					},
+					{
+						"pointIndex": 2,
+						"beatIndex": 6,
+						"kind": "say",
+						"start": 43056,
+						"end": 46184,
+						"snapshotId": 4,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -49731,62 +50427,12 @@ var handlers = new Map([
 						}
 					},
 					{
-						"pointIndex": 2,
-						"beatIndex": 2,
-						"kind": "do",
-						"start": 26248,
-						"end": 30021,
-						"snapshotId": 1,
-						"failed": false,
-						"visualStep": null,
-						"clip": {
-							"file": "45818bb60c4395af243954b38afe7c6eda8da7e043c451d211342898df3c16ad.mp3",
-							"durationMs": 1728,
-							"words": [
-								{
-									"text": "I'll",
-									"startMs": 0,
-									"endMs": 128
-								},
-								{
-									"text": "open",
-									"startMs": 192,
-									"endMs": 320
-								},
-								{
-									"text": "one",
-									"startMs": 384,
-									"endMs": 448
-								},
-								{
-									"text": "for",
-									"startMs": 512,
-									"endMs": 640
-								},
-								{
-									"text": "you:",
-									"startMs": 704,
-									"endMs": 1152
-								},
-								{
-									"text": "Priya's.",
-									"startMs": 1248,
-									"endMs": 1792
-								}
-							]
-						},
-						"scrolls": {
-							"toTarget": 366,
-							"toResult": 0
-						}
-					},
-					{
 						"pointIndex": 3,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 30981,
-						"end": 32981,
-						"snapshotId": 2,
+						"start": 47144,
+						"end": 49144,
+						"snapshotId": 5,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -49830,9 +50476,9 @@ var handlers = new Map([
 						"pointIndex": 3,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 32981,
-						"end": 35597,
-						"snapshotId": 2,
+						"start": 49144,
+						"end": 51760,
+						"snapshotId": 5,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -49886,9 +50532,9 @@ var handlers = new Map([
 						"pointIndex": 3,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 35597,
-						"end": 37637,
-						"snapshotId": 2,
+						"start": 51760,
+						"end": 53800,
+						"snapshotId": 5,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -49932,9 +50578,9 @@ var handlers = new Map([
 						"pointIndex": 3,
 						"beatIndex": 3,
 						"kind": "say",
-						"start": 37637,
-						"end": 41533,
-						"snapshotId": 2,
+						"start": 53800,
+						"end": 57696,
+						"snapshotId": 5,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -50018,9 +50664,9 @@ var handlers = new Map([
 						"pointIndex": 3,
 						"beatIndex": 4,
 						"kind": "say",
-						"start": 41533,
-						"end": 42485,
-						"snapshotId": 2,
+						"start": 57696,
+						"end": 58648,
+						"snapshotId": 5,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -50041,9 +50687,9 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 42485,
-						"end": 46597,
-						"snapshotId": 3,
+						"start": 58648,
+						"end": 62760,
+						"snapshotId": 6,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -50112,9 +50758,9 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 1,
 						"kind": "do",
-						"start": 46597,
-						"end": 50261,
-						"snapshotId": 4,
+						"start": 62760,
+						"end": 66424,
+						"snapshotId": 7,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -50183,9 +50829,9 @@ var handlers = new Map([
 						"pointIndex": 4,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 50261,
-						"end": 56141,
-						"snapshotId": 4,
+						"start": 66424,
+						"end": 72304,
+						"snapshotId": 7,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -50304,9 +50950,9 @@ var handlers = new Map([
 						"pointIndex": 5,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 56861,
-						"end": 60333,
-						"snapshotId": 5,
+						"start": 73024,
+						"end": 76496,
+						"snapshotId": 8,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -50370,9 +51016,9 @@ var handlers = new Map([
 						"pointIndex": 6,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 61053,
-						"end": 65101,
-						"snapshotId": 6,
+						"start": 77216,
+						"end": 81264,
+						"snapshotId": 9,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -50461,9 +51107,9 @@ var handlers = new Map([
 						"pointIndex": 6,
 						"beatIndex": 1,
 						"kind": "do",
-						"start": 65101,
-						"end": 68565,
-						"snapshotId": 7,
+						"start": 81264,
+						"end": 84728,
+						"snapshotId": 10,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -50502,9 +51148,9 @@ var handlers = new Map([
 						"pointIndex": 7,
 						"beatIndex": 0,
 						"kind": "show",
-						"start": 69285,
-						"end": 73141,
-						"snapshotId": 7,
+						"start": 85448,
+						"end": 89304,
+						"snapshotId": 10,
 						"failed": false,
 						"visualStep": 0,
 						"clip": {
@@ -50578,9 +51224,9 @@ var handlers = new Map([
 						"pointIndex": 7,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 73141,
-						"end": 77829,
-						"snapshotId": 7,
+						"start": 89304,
+						"end": 93992,
+						"snapshotId": 10,
 						"failed": false,
 						"visualStep": 1,
 						"clip": {
@@ -50664,9 +51310,9 @@ var handlers = new Map([
 						"pointIndex": 7,
 						"beatIndex": 2,
 						"kind": "show",
-						"start": 77829,
-						"end": 81621,
-						"snapshotId": 7,
+						"start": 93992,
+						"end": 97784,
+						"snapshotId": 10,
 						"failed": false,
 						"visualStep": 2,
 						"clip": {
@@ -50730,9 +51376,9 @@ var handlers = new Map([
 						"pointIndex": 7,
 						"beatIndex": 3,
 						"kind": "show",
-						"start": 81621,
-						"end": 85477,
-						"snapshotId": 7,
+						"start": 97784,
+						"end": 101640,
+						"snapshotId": 10,
 						"failed": false,
 						"visualStep": 3,
 						"clip": {
@@ -50801,9 +51447,9 @@ var handlers = new Map([
 						"pointIndex": 7,
 						"beatIndex": 4,
 						"kind": "show",
-						"start": 85477,
-						"end": 89973,
-						"snapshotId": 7,
+						"start": 101640,
+						"end": 106136,
+						"snapshotId": 10,
 						"failed": false,
 						"visualStep": 4,
 						"clip": {
@@ -50912,9 +51558,9 @@ var handlers = new Map([
 						"pointIndex": 7,
 						"beatIndex": 5,
 						"kind": "show",
-						"start": 89973,
-						"end": 93813,
-						"snapshotId": 7,
+						"start": 106136,
+						"end": 109976,
+						"snapshotId": 10,
 						"failed": false,
 						"visualStep": 5,
 						"clip": {
@@ -50998,9 +51644,9 @@ var handlers = new Map([
 						"pointIndex": 7,
 						"beatIndex": 6,
 						"kind": "say",
-						"start": 93813,
-						"end": 95533,
-						"snapshotId": 7,
+						"start": 109976,
+						"end": 111696,
+						"snapshotId": 10,
 						"failed": false,
 						"visualStep": 5,
 						"clip": {
@@ -51044,9 +51690,9 @@ var handlers = new Map([
 						"pointIndex": 8,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 96253,
-						"end": 99253,
-						"snapshotId": 7,
+						"start": 112416,
+						"end": 115416,
+						"snapshotId": 10,
 						"failed": false,
 						"visualStep": -1,
 						"clip": {
@@ -51110,9 +51756,9 @@ var handlers = new Map([
 						"pointIndex": 8,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 99253,
-						"end": 104133,
-						"snapshotId": 7,
+						"start": 115416,
+						"end": 120296,
+						"snapshotId": 10,
 						"failed": false,
 						"visualStep": 0,
 						"clip": {
@@ -51196,9 +51842,9 @@ var handlers = new Map([
 						"pointIndex": 8,
 						"beatIndex": 2,
 						"kind": "show",
-						"start": 104133,
-						"end": 107861,
-						"snapshotId": 7,
+						"start": 120296,
+						"end": 124024,
+						"snapshotId": 10,
 						"failed": false,
 						"visualStep": 1,
 						"clip": {
@@ -51272,9 +51918,9 @@ var handlers = new Map([
 						"pointIndex": 9,
 						"beatIndex": 0,
 						"kind": "show",
-						"start": 108581,
-						"end": 111605,
-						"snapshotId": 7,
+						"start": 124744,
+						"end": 127768,
+						"snapshotId": 10,
 						"failed": false,
 						"visualStep": 0,
 						"clip": {
@@ -51323,9 +51969,9 @@ var handlers = new Map([
 						"pointIndex": 9,
 						"beatIndex": 1,
 						"kind": "show",
-						"start": 111605,
-						"end": 116677,
-						"snapshotId": 7,
+						"start": 127768,
+						"end": 132840,
+						"snapshotId": 10,
 						"failed": false,
 						"visualStep": 1,
 						"clip": {
@@ -51419,9 +52065,9 @@ var handlers = new Map([
 						"pointIndex": 9,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 116677,
-						"end": 119997,
-						"snapshotId": 7,
+						"start": 132840,
+						"end": 136160,
+						"snapshotId": 10,
 						"failed": false,
 						"visualStep": 1,
 						"clip": {
@@ -51500,9 +52146,9 @@ var handlers = new Map([
 						"pointIndex": 10,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 120717,
-						"end": 122501,
-						"snapshotId": 7,
+						"start": 136880,
+						"end": 138664,
+						"snapshotId": 10,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -51541,9 +52187,9 @@ var handlers = new Map([
 						"pointIndex": 10,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 122501,
-						"end": 125501,
-						"snapshotId": 7,
+						"start": 138664,
+						"end": 141664,
+						"snapshotId": 10,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -51627,9 +52273,9 @@ var handlers = new Map([
 						"pointIndex": 10,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 125501,
-						"end": 126389,
-						"snapshotId": 7,
+						"start": 141664,
+						"end": 142552,
+						"snapshotId": 10,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -51658,9 +52304,9 @@ var handlers = new Map([
 						"pointIndex": 11,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 127109,
-						"end": 131413,
-						"snapshotId": 8,
+						"start": 143272,
+						"end": 147576,
+						"snapshotId": 11,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -51734,9 +52380,9 @@ var handlers = new Map([
 						"pointIndex": 11,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 131413,
-						"end": 134477,
-						"snapshotId": 8,
+						"start": 147576,
+						"end": 150640,
+						"snapshotId": 11,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -51800,9 +52446,9 @@ var handlers = new Map([
 						"pointIndex": 11,
 						"beatIndex": 2,
 						"kind": "do",
-						"start": 134477,
-						"end": 138250,
-						"snapshotId": 9,
+						"start": 150640,
+						"end": 154413,
+						"snapshotId": 12,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -51855,9 +52501,9 @@ var handlers = new Map([
 						"pointIndex": 12,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 138970,
-						"end": 143018,
-						"snapshotId": 10,
+						"start": 155133,
+						"end": 159181,
+						"snapshotId": 13,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -51921,9 +52567,9 @@ var handlers = new Map([
 						"pointIndex": 12,
 						"beatIndex": 1,
 						"kind": "do",
-						"start": 143018,
-						"end": 146178,
-						"snapshotId": 11,
+						"start": 159181,
+						"end": 162341,
+						"snapshotId": 14,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -51952,9 +52598,9 @@ var handlers = new Map([
 						"pointIndex": 12,
 						"beatIndex": 2,
 						"kind": "say",
-						"start": 146178,
-						"end": 149370,
-						"snapshotId": 11,
+						"start": 162341,
+						"end": 165533,
+						"snapshotId": 14,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -52038,9 +52684,9 @@ var handlers = new Map([
 						"pointIndex": 12,
 						"beatIndex": 3,
 						"kind": "say",
-						"start": 149370,
-						"end": 154546,
-						"snapshotId": 11,
+						"start": 165533,
+						"end": 170709,
+						"snapshotId": 14,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -52159,9 +52805,9 @@ var handlers = new Map([
 						"pointIndex": 13,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 155266,
-						"end": 160274,
-						"snapshotId": 12,
+						"start": 171429,
+						"end": 176437,
+						"snapshotId": 15,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -52245,9 +52891,9 @@ var handlers = new Map([
 						"pointIndex": 14,
 						"beatIndex": 0,
 						"kind": "do",
-						"start": 160994,
-						"end": 164722,
-						"snapshotId": 13,
+						"start": 177157,
+						"end": 180885,
+						"snapshotId": 16,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -52321,9 +52967,9 @@ var handlers = new Map([
 						"pointIndex": 15,
 						"beatIndex": 0,
 						"kind": "say",
-						"start": 165442,
-						"end": 170810,
-						"snapshotId": 13,
+						"start": 181605,
+						"end": 186973,
+						"snapshotId": 16,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -52432,9 +53078,9 @@ var handlers = new Map([
 						"pointIndex": 15,
 						"beatIndex": 1,
 						"kind": "say",
-						"start": 170810,
-						"end": 174258,
-						"snapshotId": 13,
+						"start": 186973,
+						"end": 190421,
+						"snapshotId": 16,
 						"failed": false,
 						"visualStep": null,
 						"clip": {
@@ -52503,70 +53149,70 @@ var handlers = new Map([
 				"points": [
 					{
 						"start": 0,
-						"end": 11128
+						"end": 14328
 					},
 					{
-						"start": 11128,
-						"end": 19968
+						"start": 14328,
+						"end": 23168
 					},
 					{
-						"start": 19968,
-						"end": 30981
+						"start": 23168,
+						"end": 47144
 					},
 					{
-						"start": 30981,
-						"end": 42485
+						"start": 47144,
+						"end": 58648
 					},
 					{
-						"start": 42485,
-						"end": 56861
+						"start": 58648,
+						"end": 73024
 					},
 					{
-						"start": 56861,
-						"end": 61053
+						"start": 73024,
+						"end": 77216
 					},
 					{
-						"start": 61053,
-						"end": 69285
+						"start": 77216,
+						"end": 85448
 					},
 					{
-						"start": 69285,
-						"end": 96253
+						"start": 85448,
+						"end": 112416
 					},
 					{
-						"start": 96253,
-						"end": 108581
+						"start": 112416,
+						"end": 124744
 					},
 					{
-						"start": 108581,
-						"end": 120717
+						"start": 124744,
+						"end": 136880
 					},
 					{
-						"start": 120717,
-						"end": 127109
+						"start": 136880,
+						"end": 143272
 					},
 					{
-						"start": 127109,
-						"end": 138970
+						"start": 143272,
+						"end": 155133
 					},
 					{
-						"start": 138970,
-						"end": 155266
+						"start": 155133,
+						"end": 171429
 					},
 					{
-						"start": 155266,
-						"end": 160994
+						"start": 171429,
+						"end": 177157
 					},
 					{
-						"start": 160994,
-						"end": 165442
+						"start": 177157,
+						"end": 181605
 					},
 					{
-						"start": 165442,
-						"end": 174978
+						"start": 181605,
+						"end": 191141
 					}
 				],
-				"main": 42485,
+				"main": 58648,
 				"pace": 1.25
 			},
 			"failures": [],
@@ -52576,7 +53222,7 @@ var handlers = new Map([
 					"pointIndex": 2,
 					"beatIndex": 0,
 					"file": "0000.png",
-					"url": "http://127.0.0.1:32831/",
+					"url": "http://127.0.0.1:33081/",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -52585,101 +53231,9 @@ var handlers = new Map([
 				{
 					"id": 1,
 					"pointIndex": 2,
-					"beatIndex": 2,
+					"beatIndex": 1,
 					"file": "0001.png",
-					"url": "http://127.0.0.1:32831/tickets/1054",
-					"status": 200,
-					"box": {
-						"x": 69,
-						"y": 364.1875,
-						"width": 1142,
-						"height": 72
-					},
-					"before": {
-						"file": "0001-before.png",
-						"url": "http://127.0.0.1:32831/"
-					},
-					"scroll": {
-						"from": 0,
-						"aim": 366,
-						"landed": 0,
-						"result": 0,
-						"before": {
-							"file": "0001-before-page.png",
-							"height": 2173
-						},
-						"after": null
-					}
-				},
-				{
-					"id": 2,
-					"pointIndex": 3,
-					"beatIndex": 0,
-					"file": "0002.png",
-					"url": "http://127.0.0.1:32831/",
-					"status": 200,
-					"box": null,
-					"before": null,
-					"scroll": null
-				},
-				{
-					"id": 3,
-					"pointIndex": 4,
-					"beatIndex": 0,
-					"file": "0003.png",
-					"url": "http://127.0.0.1:32831/",
-					"status": 200,
-					"box": null,
-					"before": null,
-					"scroll": null
-				},
-				{
-					"id": 4,
-					"pointIndex": 4,
-					"beatIndex": 1,
-					"file": "0004.png",
-					"url": "http://127.0.0.1:32831/?overdue=1",
-					"status": 200,
-					"box": {
-						"x": 436.328125,
-						"y": 221.1875,
-						"width": 101.890625,
-						"height": 36.5
-					},
-					"before": {
-						"file": "0004-before.png",
-						"url": "http://127.0.0.1:32831/"
-					},
-					"scroll": null
-				},
-				{
-					"id": 5,
-					"pointIndex": 5,
-					"beatIndex": 0,
-					"file": "0005.png",
-					"url": "http://127.0.0.1:32831/?priority=urgent",
-					"status": 200,
-					"box": null,
-					"before": null,
-					"scroll": null
-				},
-				{
-					"id": 6,
-					"pointIndex": 6,
-					"beatIndex": 0,
-					"file": "0006.png",
-					"url": "http://127.0.0.1:32831/",
-					"status": 200,
-					"box": null,
-					"before": null,
-					"scroll": null
-				},
-				{
-					"id": 7,
-					"pointIndex": 6,
-					"beatIndex": 1,
-					"file": "0007.png",
-					"url": "http://127.0.0.1:32831/?q=decaf",
+					"url": "http://127.0.0.1:33081/?q=refund",
 					"status": 200,
 					"box": {
 						"x": 68,
@@ -52688,17 +53242,115 @@ var handlers = new Map([
 						"height": 42.5
 					},
 					"before": {
+						"file": "0001-before.png",
+						"url": "http://127.0.0.1:33081/"
+					},
+					"scroll": null
+				},
+				{
+					"id": 2,
+					"pointIndex": 2,
+					"beatIndex": 3,
+					"file": "0002.png",
+					"url": "http://127.0.0.1:33081/tickets/1038",
+					"status": 200,
+					"box": {
+						"x": 69,
+						"y": 365.1875,
+						"width": 1142,
+						"height": 72
+					},
+					"before": {
+						"file": "0002-before.png",
+						"url": "http://127.0.0.1:33081/?q=refund"
+					},
+					"scroll": null
+				},
+				{
+					"id": 3,
+					"pointIndex": 2,
+					"beatIndex": 4,
+					"file": "0003.png",
+					"url": "http://127.0.0.1:33081/tickets/1038",
+					"status": 200,
+					"box": {
+						"x": 1035,
+						"y": 328.1875,
+						"width": 156,
+						"height": 33
+					},
+					"before": {
+						"file": "0003-before.png",
+						"url": "http://127.0.0.1:33081/tickets/1038"
+					},
+					"scroll": null
+				},
+				{
+					"id": 4,
+					"pointIndex": 2,
+					"beatIndex": 5,
+					"file": "0004.png",
+					"url": "http://127.0.0.1:33081/",
+					"status": 200,
+					"box": {
+						"x": 68,
+						"y": 89,
+						"width": 109.21875,
+						"height": 22.5
+					},
+					"before": {
+						"file": "0004-before.png",
+						"url": "http://127.0.0.1:33081/tickets/1038"
+					},
+					"scroll": null
+				},
+				{
+					"id": 5,
+					"pointIndex": 3,
+					"beatIndex": 0,
+					"file": "0005.png",
+					"url": "http://127.0.0.1:33081/",
+					"status": 200,
+					"box": null,
+					"before": null,
+					"scroll": null
+				},
+				{
+					"id": 6,
+					"pointIndex": 4,
+					"beatIndex": 0,
+					"file": "0006.png",
+					"url": "http://127.0.0.1:33081/",
+					"status": 200,
+					"box": null,
+					"before": null,
+					"scroll": null
+				},
+				{
+					"id": 7,
+					"pointIndex": 4,
+					"beatIndex": 1,
+					"file": "0007.png",
+					"url": "http://127.0.0.1:33081/?overdue=1",
+					"status": 200,
+					"box": {
+						"x": 436.328125,
+						"y": 221.1875,
+						"width": 101.890625,
+						"height": 36.5
+					},
+					"before": {
 						"file": "0007-before.png",
-						"url": "http://127.0.0.1:32831/"
+						"url": "http://127.0.0.1:33081/"
 					},
 					"scroll": null
 				},
 				{
 					"id": 8,
-					"pointIndex": 11,
+					"pointIndex": 5,
 					"beatIndex": 0,
 					"file": "0008.png",
-					"url": "http://127.0.0.1:32831/",
+					"url": "http://127.0.0.1:33081/?priority=urgent",
 					"status": 200,
 					"box": null,
 					"before": null,
@@ -52706,10 +53358,51 @@ var handlers = new Map([
 				},
 				{
 					"id": 9,
+					"pointIndex": 6,
+					"beatIndex": 0,
+					"file": "0009.png",
+					"url": "http://127.0.0.1:33081/",
+					"status": 200,
+					"box": null,
+					"before": null,
+					"scroll": null
+				},
+				{
+					"id": 10,
+					"pointIndex": 6,
+					"beatIndex": 1,
+					"file": "0010.png",
+					"url": "http://127.0.0.1:33081/?q=decaf",
+					"status": 200,
+					"box": {
+						"x": 68,
+						"y": 164.6875,
+						"width": 1008,
+						"height": 42.5
+					},
+					"before": {
+						"file": "0010-before.png",
+						"url": "http://127.0.0.1:33081/"
+					},
+					"scroll": null
+				},
+				{
+					"id": 11,
+					"pointIndex": 11,
+					"beatIndex": 0,
+					"file": "0011.png",
+					"url": "http://127.0.0.1:33081/",
+					"status": 200,
+					"box": null,
+					"before": null,
+					"scroll": null
+				},
+				{
+					"id": 12,
 					"pointIndex": 11,
 					"beatIndex": 2,
-					"file": "0009.png",
-					"url": "http://127.0.0.1:32831/tickets/1054",
+					"file": "0012.png",
+					"url": "http://127.0.0.1:33081/tickets/1054",
 					"status": 200,
 					"box": {
 						"x": 69,
@@ -52718,8 +53411,8 @@ var handlers = new Map([
 						"height": 72
 					},
 					"before": {
-						"file": "0009-before.png",
-						"url": "http://127.0.0.1:32831/"
+						"file": "0012-before.png",
+						"url": "http://127.0.0.1:33081/"
 					},
 					"scroll": {
 						"from": 0,
@@ -52727,29 +53420,29 @@ var handlers = new Map([
 						"landed": 0,
 						"result": 0,
 						"before": {
-							"file": "0009-before-page.png",
+							"file": "0012-before-page.png",
 							"height": 2173
 						},
 						"after": null
 					}
 				},
 				{
-					"id": 10,
+					"id": 13,
 					"pointIndex": 12,
 					"beatIndex": 0,
-					"file": "0010.png",
-					"url": "http://127.0.0.1:32831/",
+					"file": "0013.png",
+					"url": "http://127.0.0.1:33081/",
 					"status": 200,
 					"box": null,
 					"before": null,
 					"scroll": null
 				},
 				{
-					"id": 11,
+					"id": 14,
 					"pointIndex": 12,
 					"beatIndex": 1,
-					"file": "0011.png",
-					"url": "http://127.0.0.1:32831/",
+					"file": "0014.png",
+					"url": "http://127.0.0.1:33081/",
 					"status": 200,
 					"box": {
 						"x": 339.515625,
@@ -52758,28 +53451,28 @@ var handlers = new Map([
 						"height": 20
 					},
 					"before": {
-						"file": "0011-before.png",
-						"url": "http://127.0.0.1:32831/"
+						"file": "0014-before.png",
+						"url": "http://127.0.0.1:33081/"
 					},
 					"scroll": null
 				},
 				{
-					"id": 12,
+					"id": 15,
 					"pointIndex": 13,
 					"beatIndex": 0,
-					"file": "0012.png",
-					"url": "http://127.0.0.1:32831/?overdue=1",
+					"file": "0015.png",
+					"url": "http://127.0.0.1:33081/?overdue=1",
 					"status": 200,
 					"box": null,
 					"before": null,
 					"scroll": null
 				},
 				{
-					"id": 13,
+					"id": 16,
 					"pointIndex": 14,
 					"beatIndex": 0,
-					"file": "0013.png",
-					"url": "http://127.0.0.1:32831/?view=unassigned",
+					"file": "0016.png",
+					"url": "http://127.0.0.1:33081/?view=unassigned",
 					"status": 200,
 					"box": null,
 					"before": null,

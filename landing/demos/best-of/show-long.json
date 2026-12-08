@@ -128,16 +128,18 @@
       "beats": [
         {
           "say": "A developer built three features with an AI coder.",
-          "chat": "ask"
+          "chat": "ask",
+          "hold": 1200
         },
         {
           "say": "The agent's summary is three pages. The team wants a demo instead.",
           "chat": "answer",
-          "hold": 400
+          "hold": 1400
         },
         {
           "say": "So the developer types slash recapp, and sends one link.",
-          "chat": "recapp"
+          "chat": "recapp",
+          "hold": 1000
         }
       ]
     },

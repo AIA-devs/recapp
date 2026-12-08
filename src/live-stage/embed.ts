@@ -18,6 +18,7 @@ export interface EmbedState {
   place: string | null;
   inStep: boolean;
   waiting: boolean;
+  turning: boolean;
   note: string | null;
   typed: string | null;
   aim: Aim | null;
@@ -48,7 +49,7 @@ export interface Aim {
   wanted?: number | null;
 }
 
-export const EMBED_OFF: EmbedState = Object.freeze({ frame: "off", control: false, problem: null, place: null, inStep: false, waiting: false, note: null, typed: null, aim: null, rest: null, copy: null, list: null, ended: null, offered: false, size: DESKTOP });
+export const EMBED_OFF: EmbedState = Object.freeze({ frame: "off", control: false, problem: null, place: null, inStep: false, waiting: false, turning: false, note: null, typed: null, aim: null, rest: null, copy: null, list: null, ended: null, offered: false, size: DESKTOP });
 
 export const TYPED_SHOWN = 18;
 
@@ -166,6 +167,7 @@ export type LiveCover = "picture" | "plain" | null;
 
 export function liveCover(state: EmbedState, picture: boolean): LiveCover {
   if (state.control || state.waiting) return null;
+  if (state.turning) return picture ? "picture" : "plain";
   const look = liveLook(state);
   if (look !== "catching-up" && look !== "loading") return null;
   return picture ? "picture" : "plain";
@@ -183,6 +185,19 @@ export function targetIndex(order: readonly number[], target: number | null): nu
 }
 
 export const START_PLACE = "/";
+
+function pathOf(place: string): string {
+  return place.split(/[?#]/)[0] ?? place;
+}
+
+export function turnsPage(steps: readonly { beat: Pick<Beat, "action">; url: string }[], index: number): boolean {
+  const step = steps[index];
+  if (!step) return false;
+  if (step.beat.action === "goto") return true;
+  const after = recordedPlace(step.url);
+  const before = index > 0 ? recordedPlace(steps[index - 1]?.url ?? "") : null;
+  return after !== null && before !== null && pathOf(after) !== pathOf(before);
+}
 
 export function recordedPlace(url: string): string | null {
   return url === "" || noPage(url) ? null : placeIn(url);

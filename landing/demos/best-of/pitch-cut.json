@@ -128,16 +128,18 @@
       "beats": [
         {
           "say": "A developer built three features with an AI coder.",
-          "chat": "ask"
+          "chat": "ask",
+          "hold": 1200
         },
         {
           "say": "The agent's summary is three pages. The team wants a demo instead.",
           "chat": "answer",
-          "hold": 400
+          "hold": 1400
         },
         {
           "say": "So the developer types slash recapp, and sends one link.",
-          "chat": "recapp"
+          "chat": "recapp",
+          "hold": 1000
         }
       ]
     },
@@ -251,14 +253,38 @@
           "text": "Here's the app: a support inbox for a coffee company."
         },
         {
-          "say": "This is a running copy of the app. Live, not a video."
+          "fill": {
+            "placeholder": "Search subject, customer or conversation"
+          },
+          "value": "refund",
+          "text": "Watch me use it. I type refund in the search."
+        },
+        {
+          "say": "Three tickets. The tabs count them: two open, one solved."
         },
         {
           "click": {
             "role": "link",
-            "name": "#1054 Charged twice for my November box"
+            "name": "#1038 Refund for a broken grinder"
           },
-          "text": "I'll open one for you: Priya's."
+          "text": "I open Nadia's ticket."
+        },
+        {
+          "select": {
+            "label": "Assignee"
+          },
+          "value": "Lena Fischer",
+          "text": "And I hand it to Lena, in billing."
+        },
+        {
+          "click": {
+            "role": "link",
+            "name": "Back to inbox"
+          },
+          "text": "And back to the inbox."
+        },
+        {
+          "say": "This is a running copy of the app. Live, not a video."
         }
       ]
     },
