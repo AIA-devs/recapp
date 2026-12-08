@@ -97,7 +97,7 @@
   },
   "points": [
     {
-      "title": "Your chat with Claude Code",
+      "title": "The developer's chat with Claude Code",
       "intro": true,
       "chat": {
         "look": "web",
@@ -122,45 +122,48 @@
         "worked": "Worked for 4m 52s · 130 tool uses",
         "answer": "## Search and filters\n\nThe inbox now has search, status tabs with counts, and a priority dropdown. I tested the server side with curl. I couldn't open a browser, so the page behavior (tabs, URL updates, back button, empty state) is untested.\n\n**What I checked with curl**\n- With no filters, the counts are 24 all, 11 open, 6 pending and 7 solved.\n- `q=refund` returns 3 tickets, and the tab counts are 2 open, 0 pending, 1 solved. One match is \"Refund for a broken grinder\". Another, \"Subscription renewed after I cancelled\", matches only through its conversation text.\n- `q=PRIYA raman` finds Priya's ticket, so search ignores case, and a customer name works.\n- `priority=urgent` gives 3 tickets, and the counts follow the priority.\n- `status=pending` lists the 6 pending tickets, and the counts still show all the statuses.\n- `q=zzzz` returns no tickets and zero counts.\n- `status=bogus` returns a 400 error.\n- The page HTML is served with the new controls.\n- I didn't test `status` combined with `q` or `priority`, because my shell wouldn't run a URL containing `&`. The code applies all three together.\n\n**How it works**\n- **Search:** it covers the subject, the customer's name and email, and every message in the conversation. Each word you type has to appear somewhere in the ticket, so `refund grinder` narrows the results.\n- **Server filtering:** `GET /api/tickets` now takes `q`, `status` and `priority`, and returns `{ tickets, counts }`. The filtering is in `store.js` and `server.js`.\n- **Counts:** they follow the search and the priority but not the status tab, so each tab shows what it would list.\n- **Address:** the search, status and priority are kept as `?q=…&status=…&priority=…`.\n  - The page restores them on load.\n  - The back and forward buttons restore them too.\n  - Typing in the search box updates the address without adding history entries. Changing a tab or the priority adds one.\n- **Nothing matches:** the list shows \"No tickets match these filters.\" with a **Clear filters** button.\n- **Other details:**\n  - Typing waits 200 ms before searching.\n  - A slow, older response can't overwrite a newer one.\n  - A bad `status` or `priority` in a shared link falls back to \"all\".\n  - The header line now says \"N tickets\", or \"N tickets found\" when filtering. It no longer says how many are open, because the Open tab shows that.\n\nI added no libraries. I stopped the server I started, and I didn't commit anything. The changes are in `store.js`, `server.js`, `public/app.js`, `public/index.html` and `public/styles.css`.\n\n## Assigning tickets\n\nYou can now assign tickets to people on the team. I tested the server side with curl, but I couldn't open a browser, so I haven't seen the screens. That means the inbox column, the tab layout and the ticket-page dropdown still need a quick look from you.\n\n**What it does**\n- **Ticket page:** there is an Assignee dropdown with \"Unassigned\" and the four team members, with \"(you)\" next to Maya. The change saves right away and shows \"Saved\".\n- **Inbox:** a new Owner column shows the assignee's initials in a colored circle. Hovering shows the full name, and unassigned tickets show \"—\". The column is hidden on narrow screens, as the customer and updated columns already are.\n- **Views:** a new row of tabs above the status tabs reads \"All tickets\", \"Mine\" and \"Unassigned\", each with a count. It works together with search, priority and status. The address keeps it as `?view=mine` or `?view=unassigned`.\n  - The status tab counts follow the chosen view.\n  - The view counts follow the chosen status.\n  - Both follow the search and the priority.\n- **Server:** assignments are saved on the server, and anyone who isn't on the team is refused with a 400 error.\n- **Starting point:** a ticket starts assigned to the last team member who answered it. Tickets only the customer has written to start unassigned. `npm run reset` restores this. A saved `data/inbox.json` from before this change gets the same starting point the first time it's read.\n\n**What I checked with curl**\n- After a reset, 3 tickets are Maya's, 10 are unassigned and the rest belong to Sam, Lena and Jordan. For example, #1038 starts with Sam, who answered it last, even though the customer wrote after.\n- The combination `q=refund`, `view=mine` and `status=open` returns only #1054 once it's assigned to Maya. The counts match: 1 open in the status tabs, and 2 / 1 / 0 for all / mine / unassigned.\n- Assigning to Maya works. Assigning to `mallory`, to `customer` or to a number returns 400. Assigning on a ticket that doesn't exist returns 404. A bad `view` value returns 400.\n- Testing found a bug: unassigning a ticket was silently undone on the next load, because the default assignee was refilled whenever the value was empty. I fixed it so only a missing value gets the default. Then I confirmed that #1038 stays unassigned across requests, and that a reset puts it back with Sam.\n- I didn't test an old `data/inbox.json` that has no assignee field, because I wasn't writing scratch files. That path shares the same default code the reset uses.\n\nThe server I started is stopped, and the inbox data is back at the seed. Nothing is committed. The earlier search and filter work is also still uncommitted.\n\n## Overdue tickets\n\nOverdue tickets are now marked, sorted to the top and filterable. I checked it with curl against the seed data, but I haven't opened it in a browser. The red badge, the Overdue toggle and the row tint are untested by eye.\n\n**How it works**\n- **Overdue rule:** the server works it out on every list request and stores nothing. A ticket is overdue when it's open, the customer wrote last, and that message is older than the limit for its priority (urgent 60 min, high 4 h, normal 24 h, low 48 h). The limits are in `ANSWER_WITHIN` in `store.js`.\n- **List:** each ticket comes back with `overdue` and `waitingMinutes`. Overdue tickets sort first, longest wait at the top, then the rest by latest activity. I chose longest-wait-first within the overdue group so the worst case is the first row.\n- **Row:** an overdue row gets a red badge like \"Overdue · waiting 6 h\", plus a faint tint.\n- **Filter:** an \"Overdue\" toggle sits beside Mine and Unassigned, with a count, and is kept in the address as `?overdue=1`. Click it again to turn it off. The count follows the search, priority, status and view, and the other tab counts now follow the Overdue filter.\n- **Clearing:** nothing is stored, so a reply clears the mark on the next load. \"Clear filters\" also resets this filter.\n\n**What I checked against the seed**\n- Exactly 5 tickets were overdue, and I confirmed each by hand against the limits:\n\n| Ticket | Priority | Waiting |\n|---|---|---|\n| #1038 | urgent | 40 h |\n| #1041 | high | 30 h |\n| #1045 | normal | 26 h |\n| #1050 | high | 6 h |\n| #1048 | urgent | 80 min |\n\n- Nearby tickets that should not be overdue were not:\n  - #1054 (urgent, 36 min), #1053 (high, about 2 h), #1052 and #1051 (normal, 1 h and 5 h), #1032 and #1031 (low, 4 h and 30 h).\n  - #1047, which the customer wrote last, but it's solved.\n- Search, priority and view all follow the filter. `priority=high` with `view=unassigned` and `overdue=1` returns #1041 and #1050, and `overdueCount` is 2. A search for \"delivery\" lists its two overdue hits first, and the Overdue count is 2.\n- I replied to #1048, which is urgent and was overdue. The next list no longer showed it, and the overdue count went from 5 to 4.\n- `overdue=yes` returns a 400 error.\n\n**Not checked**\n- Exact boundaries, such as 60 versus 61 minutes: the code uses \"longer than\", so exactly at the limit is still on time. A direct check wasn't approved here.\n- A low-priority ticket going overdue, since no seed ticket is that old.\n\nThe server is stopped and the inbox data is back at the seed. Nothing from this or the earlier steps is committed yet.",
         "command": "/recapp",
-        "hint": "recapp shows you the work on the live app, by voice",
-        "preparing": "Preparing your recap"
+        "hint": "recapp builds a live demo and returns a link",
+        "preparing": "Building the demo",
+        "link": "recapp.space/r/{id}"
       },
       "beats": [
         {
-          "say": "You asked an AI coder for three features.",
-          "chat": "ask"
+          "say": "A developer built three features with an AI coder.",
+          "chat": "ask",
+          "hold": 1200
         },
         {
-          "say": "It wrote back three pages. Nobody reads that.",
+          "say": "The agent's summary is three pages. The team wants a demo instead.",
           "chat": "answer",
-          "hold": 400
+          "hold": 1400
         },
         {
-          "say": "So you type slash recapp, and it shows you the work instead, live.",
-          "chat": "recapp"
+          "say": "So the developer types slash recapp, and sends one link.",
+          "chat": "recapp",
+          "hold": 2200
         }
       ]
     },
     {
-      "title": "Your report",
+      "title": "What's in this demo",
       "visual": {
         "template": "table",
         "data": {
           "id": "your-report",
-          "title": "Your report",
-          "summary": "What was asked of Claude Code, what came back, and what is still open, in the words of the business.",
+          "title": "What's in this demo",
+          "summary": "The three features in this demo, what each one gives the team, and what is still open.",
           "tables": [
             {
               "id": "requests",
-              "label": "Your requests",
+              "label": "The features",
               "columns": [
                 {
                   "id": "asked",
-                  "label": "You asked"
+                  "label": "The team asked"
                 },
                 {
                   "id": "got",
-                  "label": "You got"
+                  "label": "What's new"
                 },
                 {
                   "id": "open",
@@ -235,29 +238,60 @@
       },
       "beats": [
         {
-          "say": "I'm recapp. I read everything Claude Code did, and now I show it to you."
+          "say": "I'm recapp. I demo the new features to you, so the developer doesn't have to."
         },
         {
           "show": 0,
-          "text": "Three requests: two done, one with a case never tested."
+          "text": "Three features: two done, one with a case never tested."
         }
       ]
     },
     {
-      "title": "The real app",
+      "title": "A running copy of the app",
       "beats": [
         {
           "goto": "/",
-          "text": "Here's what it built: a support inbox for a coffee company."
+          "text": "Here's the app: a support inbox for a coffee company."
         },
         {
-          "say": "This is the real app, running in your browser. Not a video. Click any ticket.",
+          "fill": {
+            "placeholder": "Search subject, customer or conversation"
+          },
+          "value": "refund",
+          "text": "Watch me use it. I type refund in the search."
+        },
+        {
+          "say": "Three tickets. The tabs count them: two open, one solved."
+        },
+        {
+          "click": {
+            "role": "link",
+            "name": "#1038 Refund for a broken grinder"
+          },
+          "text": "I open Nadia's ticket."
+        },
+        {
+          "select": {
+            "label": "Assignee"
+          },
+          "value": "Lena Fischer",
+          "text": "And I hand it to Lena, in billing."
+        },
+        {
+          "click": {
+            "role": "link",
+            "name": "Back to inbox"
+          },
+          "text": "And back to the inbox."
+        },
+        {
+          "say": "This is a running copy of the app. Live, not a video. Click any ticket.",
           "turn": {
             "expect": "page",
             "hint": "Click any ticket in the inbox",
             "wait": 5000,
             "skip": 0,
-            "reacts": "You opened that yourself. It's the real app, and it's yours to click any time.",
+            "reacts": "You opened that yourself. It's a running copy of the app, and it's yours to click any time.",
             "place": "/tickets/",
             "mark": "a.ticket-row"
           }
@@ -279,13 +313,13 @@
             "hint": "Tell me what you'd change here",
             "wait": 4000,
             "skip": 2,
-            "reacts": "Noted, in your own words. It waits on your list of changes: when you send the list, it goes to Claude Code, the agent that built this.",
+            "reacts": "Noted, in your own words. It waits on your list: when you send it, it goes back to the developer as a ticket, with a screenshot.",
             "question": "Show full names in the Owner column",
             "mark": "a.ticket-row .overdue-badge"
           }
         },
         {
-          "say": "Listen to Maya, a founder."
+          "say": "Listen to Maya, a product manager."
         },
         {
           "viewer": "Hmm, red feels alarming. Can that label be amber?",
@@ -307,7 +341,7 @@
               "wait": 1000
             },
             {
-              "say": "It goes to Claude Code, the agent that built this, with the whole context. A few minutes later:"
+              "say": "It goes back to the developer as a ticket, with a screenshot. Once it's handled:"
             },
             {
               "progress": "working"
@@ -602,7 +636,7 @@
       "beats": [
         {
           "goto": "/",
-          "text": "That was one recap, of one job. Yours will show your own app."
+          "text": "That was one demo, from one code change. Yours will show your own app."
         },
         {
           "say": "Your turn: pick a question, or just ask.",
@@ -693,7 +727,7 @@
       "beats": [
         {
           "goto": "/",
-          "text": "No. This is the real app, running in your browser right now."
+          "text": "No. This is a running copy of the app, live in your browser right now."
         },
         {
           "fill": {
@@ -717,15 +751,15 @@
         "template": "flow",
         "data": {
           "id": "this-recap",
-          "title": "How this recap was made",
-          "summary": "What happened for this very recap: your three messages, the Claude Code thread, the copy of the agent, the brief, the show on the real app, and the changes that go back.",
+          "title": "How this demo was made",
+          "summary": "What happened for this demo: the developer's three requests, the Claude Code thread, the copy of the agent, the brief, the demo on a running copy of the app, and the requests going back as tickets.",
           "direction": "right",
           "nodes": [
             {
               "id": "you",
               "kind": "user",
               "label": "You",
-              "sublabel": "three messages",
+              "sublabel": "three requests",
               "note": "1. Search and filters for the inbox. 2. Assign tickets to someone on the team, with Mine and Unassigned views. 3. Mark tickets whose promised answer time has passed."
             },
             {
@@ -733,21 +767,21 @@
               "kind": "agent",
               "label": "Claude Code thread",
               "sublabel": "does the work",
-              "note": "The real, unedited thread: three messages and the agent's work after each, in just under five minutes. It checked everything with curl and never opened a page in a browser."
+              "note": "The real, unedited thread: three requests and the agent's work after each, in just under five minutes. It checked everything with curl and never opened a page in a browser."
             },
             {
               "id": "copy",
               "kind": "agent",
               "label": "A copy of the agent",
               "sublabel": "reads the whole thread",
-              "note": "When you type /recapp, recapp forks the same Claude Code session. Your thread is not touched, and the copy holds the whole conversation."
+              "note": "When the developer types /recapp, recapp forks the same Claude Code session. The thread is not touched, and the copy holds the whole conversation."
             },
             {
               "id": "brief",
               "kind": "file",
               "label": "The brief",
               "sublabel": "2 done, 1 partly",
-              "note": "Each of your requests with its status and how it was checked, the decisions made without asking you, and the risks.",
+              "note": "Each request with its status and how it was checked, the decisions the agent made on its own, and the risks.",
               "inside": {
                 "direction": "down",
                 "nodes": [
@@ -780,21 +814,21 @@
               "kind": "file",
               "label": "The show",
               "sublabel": "4 points, narrated",
-              "note": "Three messages, The real app, How the server does it, Ask me. Each point has narration, steps on the app and, where it helps, a diagram."
+              "note": "Three requests, A running copy of the app, How the server does it, Ask me. Each point has narration, steps on the app and, where it helps, a diagram."
             },
             {
               "id": "app",
               "kind": "client",
-              "label": "Your real app",
-              "sublabel": "running in your browser",
-              "note": "recapp starts the real app and plays the show on it. On this page it runs live in your own browser: click it and it's yours."
+              "label": "A running copy of the app",
+              "sublabel": "live in your browser",
+              "note": "recapp starts a running copy of the app and plays the demo on it. On this page it runs live in your own browser: click it and it's yours."
             },
             {
               "id": "changes",
               "kind": "file",
-              "label": "Your changes",
-              "sublabel": "back to the agent",
-              "note": "Say what should change. You review the list and send it, and each change goes to the coding agent that has the context for it."
+              "label": "Your requests back",
+              "sublabel": "back as tickets",
+              "note": "Say what should change. You review the list and send it, and each change goes back to the developer as a Jira or Linear ticket, with a screenshot."
             }
           ],
           "edges": [
@@ -843,7 +877,7 @@
                   "you",
                   "thread"
                 ],
-                "label": "3 messages",
+                "label": "3 requests",
                 "tone": "request"
               }
             ],
@@ -952,7 +986,7 @@
                   "changes",
                   "thread"
                 ],
-                "label": "sent back",
+                "label": "as a ticket",
                 "tone": "event"
               }
             ]
@@ -962,11 +996,11 @@
       "beats": [
         {
           "show": 0,
-          "text": "You sent Claude Code three messages, and it did the work."
+          "text": "The developer sent Claude Code three requests, and it did the work."
         },
         {
           "show": 1,
-          "text": "When you typed /recapp, a copy of that agent read the whole thread."
+          "text": "With one command, slash recapp, a copy of that agent read the whole thread."
         },
         {
           "show": 2,
@@ -978,11 +1012,11 @@
         },
         {
           "show": 4,
-          "text": "Then it wrote the show and played it on your real app."
+          "text": "Then it built this demo and returned a link. I play it on a running copy of the app."
         },
         {
           "show": 5,
-          "text": "And what you ask to change goes back to the agent that built it."
+          "text": "And what you ask to change goes back to the developer as a ticket."
         },
         {
           "say": "Click any box to look inside."
@@ -1004,16 +1038,16 @@
         "template": "table",
         "data": {
           "id": "three-messages",
-          "title": "You sent three messages",
-          "summary": "The three messages sent to Claude Code, what came back for each, and the status the brief gives it.",
+          "title": "Three requests, one demo",
+          "summary": "The three requests the developer sent to Claude Code, what came back for each, and its status in the demo.",
           "tables": [
             {
               "id": "requests",
-              "label": "Your requests",
+              "label": "The features",
               "columns": [
                 {
                   "id": "asked",
-                  "label": "You asked"
+                  "label": "The team asked"
                 },
                 {
                   "id": "got",
@@ -1031,7 +1065,7 @@
                     "asked": "Search and filters",
                     "got": "Server-side, kept in URL"
                   },
-                  "note": "Message 1. Search, status tabs with counts and a priority dropdown, filtered on the server and kept in the address. Done: checked with curl against the seed data."
+                  "note": "Request 1. Search, status tabs with counts and a priority dropdown, filtered on the server and kept in the address. Done: checked with curl against the seed data."
                 },
                 {
                   "id": "assign",
@@ -1039,7 +1073,7 @@
                     "asked": "Whose ticket is whose",
                     "got": "Owner column, Mine view"
                   },
-                  "note": "Message 2. An Assignee dropdown, an Owner column with initials, Mine and Unassigned views with counts. Done: checked with curl; a bug that undid an unassign was found and fixed."
+                  "note": "Request 2. An Assignee dropdown, an Owner column with initials, Mine and Unassigned views with counts. Done: checked with curl; a bug that undid an unassign was found and fixed."
                 },
                 {
                   "id": "overdue",
@@ -1047,7 +1081,7 @@
                     "asked": "Flag broken promises",
                     "got": "Overdue badge and filter"
                   },
-                  "note": "Message 3. Overdue worked out on the server, a red badge with the wait, overdue first, an Overdue filter. Partly done: the exact limits and a low-priority ticket going overdue were not tested."
+                  "note": "Request 3. Overdue worked out on the server, a red badge with the wait, overdue first, an Overdue filter. Partly done: the exact limits and a low-priority ticket going overdue were not tested."
                 }
               ]
             }
@@ -1103,15 +1137,15 @@
       },
       "beats": [
         {
-          "say": "For anyone who gives Claude Code big tasks and gets pages of text back."
+          "say": "For developers and teams that ship with AI coding tools."
         },
         {
           "show": 0,
-          "text": "A founder or a designer sees what's done and what wasn't checked, without reading code."
+          "text": "Product managers and designers see what's done and what wasn't checked, without reading code."
         },
         {
           "show": 1,
-          "text": "A developer gets the evidence, and can go inside every part."
+          "text": "Other engineers get the evidence, and the developer skips the demo meeting."
         }
       ]
     },
@@ -1136,46 +1170,46 @@
         "template": "table",
         "data": {
           "id": "what-you-pay",
-          "title": "What you pay for",
-          "summary": "What running recapp costs: recapp itself, the copy of the agent and the voice.",
+          "title": "How recapp is priced",
+          "summary": "How recapp is sold: a subscription, priced per developer.",
           "tables": [
             {
               "id": "costs",
-              "label": "Costs",
+              "label": "Seats",
               "columns": [
                 {
                   "id": "part",
-                  "label": "Part"
+                  "label": "Who"
                 },
                 {
                   "id": "paid",
-                  "label": "Paid with"
+                  "label": "What they take"
                 }
               ],
               "rows": [
                 {
                   "id": "recapp",
                   "cells": {
-                    "part": "recapp itself",
-                    "paid": "Free for now"
+                    "part": "Solo developer",
+                    "paid": "One seat"
                   },
-                  "note": "recapp is free for now and has no paid plans."
+                  "note": "A developer who works alone takes one seat."
                 },
                 {
                   "id": "copy",
                   "cells": {
-                    "part": "The copy of the agent",
-                    "paid": "Your own Claude Code"
+                    "part": "Team",
+                    "paid": "A seat per developer"
                   },
-                  "note": "The copy that prepares the recap and answers is Claude Code, on the same account your thread uses."
+                  "note": "A team takes a seat for each developer who creates demos. In a company the buyer is usually the head of engineering or product."
                 },
                 {
                   "id": "voice",
                   "cells": {
-                    "part": "The voice",
-                    "paid": "Your ElevenLabs key"
+                    "part": "Viewers",
+                    "paid": "Just the link"
                   },
-                  "note": "Optional. Without a key the show plays with subtitles and you type your questions."
+                  "note": "Product managers, designers and other engineers open the link: they watch, ask and send requests back."
                 }
               ]
             }
@@ -1195,7 +1229,7 @@
             "callout": [
               {
                 "at": "costs#voice",
-                "text": "Optional: subtitles work without it"
+                "text": "They open the link"
               }
             ]
           }
@@ -1204,11 +1238,14 @@
       "beats": [
         {
           "show": 0,
-          "text": "recapp itself is free for now."
+          "text": "recapp is a subscription, priced per developer."
         },
         {
           "show": 1,
-          "text": "The copy of the agent runs on your own Claude Code, and the voice on your own ElevenLabs key."
+          "text": "Working alone, you take one seat. A team takes one for each developer who creates demos."
+        },
+        {
+          "say": "There is no public price yet. Request access, and we'll write to you."
         }
       ]
     },
@@ -1217,25 +1254,27 @@
       "ask": "How do I get it?",
       "then": "install",
       "also": [
-        "how do i install it",
-        "where can i get it",
+        "how do i get access",
         "how do i try it",
         "how can i try it",
         "how do i use it",
-        "install",
-        "download",
-        "github",
-        "installing"
+        "where can i get it",
+        "request access",
+        "access",
+        "beta",
+        "waitlist",
+        "sign up",
+        "try"
       ],
       "beats": [
         {
-          "say": "Install recapp from GitHub. It runs on your machine, with your own Claude Code."
+          "say": "recapp is in private beta."
         },
         {
-          "say": "When Claude Code finishes a big task, type /recapp in the same chat."
+          "say": "Leave your work email, and we'll write to you about access for your team."
         },
         {
-          "say": "Here's the install button."
+          "say": "Here's the form."
         }
       ]
     },
@@ -1266,7 +1305,7 @@
             "role": "link",
             "name": "#1054 Charged twice for my November box"
           },
-          "text": "Done, right here on the real app."
+          "text": "Done, right here in the running app."
         }
       ]
     },
@@ -1296,31 +1335,7 @@
           "note": "Make the overdue badge orange"
         },
         {
-          "say": "When you send the list, each change goes back to the agent that built it."
-        }
-      ]
-    },
-    {
-      "title": "Does my code leave my machine?",
-      "ask": "Does my code leave my machine?",
-      "also": [
-        "is my code safe",
-        "where does my code go",
-        "is it local",
-        "does it run locally",
-        "what leaves my machine",
-        "privacy",
-        "secure",
-        "security",
-        "safe",
-        "private"
-      ],
-      "beats": [
-        {
-          "say": "recapp runs on your machine, and your recaps stay in a folder there."
-        },
-        {
-          "say": "Your thread goes to Anthropic, as it already does with Claude Code. With the voice on, what's spoken goes to ElevenLabs. Nothing else leaves."
+          "say": "When you send the list, each change goes back to the developer as a Jira or Linear ticket, with the screenshot."
         }
       ]
     },
@@ -1377,7 +1392,7 @@
       ],
       "beats": [
         {
-          "say": "Claude Code is an AI that writes software: it built this inbox. I'm recapp, and I show you what it did."
+          "say": "Claude Code is an AI coding agent: it built these features. I'm recapp, and I demo them to you."
         },
         {
           "say": "Today I work with Claude Code. Other coding agents come next."

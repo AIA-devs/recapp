@@ -11,6 +11,6 @@ window.RECAPP_PITCH = {
     { image: "/pitch/slides/09-status.png", alt: "Today: a working prototype. Pre-revenue and pre-launch, bootstrapped by the two founders. Product: a working prototype, built by the two founders since 27 November 2026. Usage: about 30 demos generated so far, on the founders’ own work. Users: a private beta; both founders use it in their work, and one or two teammates see the demos. USD 0 revenue, no paid pilots yet; no investors, not raising yet; next, the MVP and first design partners." },
     { image: "/pitch/slides/10-team.png", alt: "Two technical co-founders. Both have shipped AI agents to production; one was a voice agent, the core of recapp. Ivan Zhukau, co-founder and CEO: 7+ years of competitive programming, 3+ years as a software engineer, built alone an autonomous LLM agent for Harbour.Space. Andrei Kireyeu, co-founder and CTO: built a voice AI agent from scratch at an EdTech startup, led 3 engineers on a multi-agent AI sales assistant, senior full-stack AI engineer. Batumi, Georgia; founded in 2026; both founders use recapp in their own work." },
     { image: "/pitch/slides/11-program-goals.png", alt: "Six months with Plug and Play: from a working prototype to the first sales. Ship the MVP, sign the first design partners among small and mid-size B2B software companies, and turn design partners into the first paying customers. Not raising in the next three months; bootstrapped by the two founders; recapp.space." },
-    { demo: "a4ccaf69" }
+    { demo: "f479755f" }
   ]
 };

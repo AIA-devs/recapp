@@ -1,100 +1,84 @@
 # recapp: what it is, who it is for, how it works
 
-You gave a coding agent, Claude Code, a big task. It worked for an hour and answered with pages of text that nobody reads. You type /recapp as the next message in the same chat, and you get a recap: the agent that did the work walks you through it by voice, in a real browser, on the real running app. It clicks through what was built and draws diagrams when a picture says it better. You can interrupt at any moment, by voice or by typing, to ask, try the app yourself, or say what should change. recapp runs on your own machine with your own Claude Code, and it is free for now. Today it works with Claude Code only, and the app it shows has to run in a browser.
+A developer builds a feature with an AI coding agent, and then has to demo it: to product, to design, to other teams, in meeting after meeting. recapp's AI gives the demo instead of the developer. With one command, /recapp, it builds the demo from the code change and returns a link. The link opens a running copy of the app, where an AI voice guide clicks through the new feature and explains it. Viewers can interrupt with a question and get an answer, or ask for a case nobody planned, and the guide runs it in the app. Bugs and change requests go back to the developer as Jira or Linear tickets, with a screenshot. One link replaces the repeated demos and the follow-up calls.
 
 ## What recapp is
 
 - The name is recap plus app.
-- It is like a call with a senior developer who did the work. During a recap you can:
+- In one line: one link instead of a demo meeting.
+- It is a live demo, not a video. The app in the demo is a running copy of the real app, and the guide is an AI that speaks.
+- During a demo a viewer can:
   - ask anything, and get the answer shown on the app, not only told;
-  - ask it to do something on the app, such as "what happens if I search for refund?", and watch it happen;
-  - click the app yourself, or click a diagram and go inside it;
-  - say what you want changed, and the change goes back to the coding agent that has the context for it.
+  - ask the guide to do something on the app, such as "what happens if I search for refund?", and watch it happen;
+  - ask for a case nobody planned, such as a failed payment, and the guide runs it;
+  - click the app themselves, or click a diagram and go inside it;
+  - say what should change, and the request goes back to the developer as a ticket.
 
 ## Who it is for
 
-- Founders, designers and developers who work with Claude Code, in the terminal or on the web at claude.ai/code, and get large amounts of agent work back.
-- A developer uses it to review the work and see how it works inside.
-- A founder or a designer often cannot run the project or read the code. recapp runs it for them, shows it and explains it. They get a report on the work that was done, and they correct it by talking.
-- The main pain: people cannot understand what the agent gives back, so they ask it to explain again and again.
-- Why now, from a market report of November 2026: agents started more than 40% of pull requests on GitHub in September 2026, and one study found that 40% of agent pull requests were reviewed only by the person who started the agent.
+- Developers and software product teams that ship with AI coding tools. A developer who works alone can use it too.
+- The developer creates the demo with one command. Product managers, designers and other engineers watch it, ask questions and send requests back.
+- recapp starts with small and mid-size B2B software companies, where one developer already demos the same feature to several teams.
+- The problem, with its sources:
+  - On teams with heavy AI use, developers complete 66% more features (Faros AI Engineering Report, 2026). Each feature is still demoed by hand.
+  - A recording does not help, because a recording cannot answer questions: they come back as long chat threads or another call.
+  - Three in four developers answer questions they have already answered, and 47% spend 30 minutes or more a day answering questions (Stack Overflow survey, 2024).
 
-## What happens after you type /recapp
+## How it works
 
-1. The agent runs `recapp start` and gives you a link on your own machine, such as localhost port 4821. Open it: the page shows the preparation as it goes.
-2. When the thread finishes its turn, recapp makes a copy of it: a fork of the same Claude Code session. Your thread is not touched. The copy holds the whole conversation, so it knows what you asked and what was done.
-3. The copy writes the brief: each of your requests with its status (Done, Done differently, Partly done, Not done or Not verified) and how it was checked, the decisions the agent made without asking you, and the risks. Only what you wrote counts as a request.
-4. The copy writes the show: a few points, each with narration, steps in the browser, and an animated diagram where there is nothing to click, such as a rule on the server.
-5. recapp starts the real app on a free port, with the command the copy names. It drives a real browser through the show, takes a snapshot after every action, and then stops the app.
-6. With a voice set up, recapp records the narration.
-7. The show is ready. A normal thread takes a couple of minutes. A long night of work can take ten minutes or more.
-8. While you watch, the real app runs again in the player's frame and follows the show. Click it and the app is yours, in the state the show was in. "Back to the show" returns you.
-9. Questions go to the copy. It can read the code, look at the live app and act on it while you watch, and point at parts of a diagram. The answer is spoken, then the show goes on from the sentence you interrupted.
-10. When you ask for a change, the copy writes it down with the moment and a picture of the page, and changes nothing. You review the list, edit or remove items, and send it. You see the exact text each agent will get.
-11. Each change goes to a coding agent on your machine that has the context for it: usually the thread you recapped, sometimes another Claude Code session working in the same project, and a new agent when none fits. Afterwards you can get a recap of just those changes.
+1. When the feature is ready, the developer types /recapp in the chat with the coding agent. That is the one command.
+2. recapp makes a copy of the agent's session: a fork of the same thread. The developer's thread is not touched. The copy holds the whole conversation, so it knows what was asked and what was done.
+3. The copy writes the brief: each request with its status (Done, Done differently, Partly done, Not done or Not verified) and how it was checked, the decisions the agent made on its own, and the risks.
+4. The copy writes the demo: a few points, each with narration, steps in the browser, and an animated diagram where there is nothing to click, such as a rule on the server.
+5. recapp starts a running copy of the app and drives a real browser through the demo.
+6. recapp records the narration in an AI voice.
+7. The developer gets a link and sends it to colleagues, instead of booking a meeting with each team.
+8. A viewer opens the link. The app runs live in the player's frame and follows the demo. Click it and the app is yours, in the state the demo was in. "Back to the show" returns you.
+9. A viewer can interrupt at any moment, by voice or by typing. The guide answers by voice and shows the answer on the app, runs a case nobody planned, and can point at parts of a diagram. Then the demo goes on from the sentence that was interrupted.
+10. When a viewer reports a bug or asks for a change, the guide writes it down with the moment and a screenshot of the page. The viewer reviews the list, edits or removes items, and sends it.
+11. Each item goes back to the developer as a Jira or Linear ticket, with the screenshot attached.
 
-## What it costs to run
+## What it costs
 
-- recapp is free for now.
-- The work runs on your own Claude Code. The copy that prepares the recap and answers your questions is Claude Code, on the same Claude account your thread uses. recapp adds no charge of its own.
-- The voice uses ElevenLabs, with your own key: the narration and the transcription of your spoken questions go through your ElevenLabs account.
-- Every sentence is recorded once and kept, so playing a show again costs nothing. At most 12,000 characters are spoken per recap.
-- ElevenLabs is the only voice service built in. Other services and local voices are not built.
-- Without a voice key everything else still works, at no voice cost: the show plays with subtitles, and you type your questions.
+- recapp is a subscription, priced per developer.
+- A developer who works alone takes one seat.
+- A team takes a seat for each developer who creates demos. In a company the buyer is usually the head of engineering or product.
+- The viewers are product managers, designers and other engineers. They open the link.
+- There is no public price yet.
 
-## How to install it
+## How to get it
 
-You need Node 20 or newer and Claude Code. recapp is not on npm yet, so it is installed from its repository on GitHub:
+- recapp is in private beta. It is not open for self-serve sign-up, and there is nothing to download.
+- To ask for access, leave a work email in the form at the bottom of this page. The team writes back.
 
-```sh
-git clone https://github.com/AIA-devs/recapp.git
-cd recapp
-npm install
-npm run build
-npm link
-recapp install
-```
+## Where recapp is today
 
-- `recapp install` adds the /recapp skill to Claude Code. If a thread that was already open does not see it, start a new thread.
-- To turn on the voice, put your ElevenLabs key in the file `~/.recapp/elevenlabs.key`, readable by you only, and reload the page.
-- The code is public on GitHub. It has no licence yet.
+- A working prototype, built by the two founders since 27 November 2026.
+- About 30 demos generated so far, on the founders' own work.
+- Both founders use it in their own engineering work, and one or two teammates see the demos as a private beta.
+- recapp is pre-revenue and pre-launch: no paying customers, no paid pilots and no investors yet. Next come the MVP and the first design partners.
+- recapp is still being built, so not every part described here is ready for every team. The team says what is ready when it answers a request for access.
+- The founders are Ivan Zhukau, co-founder and CEO, and Andrei Kireyeu, co-founder and CTO. Both are based in Batumi, Georgia. recapp was founded in 2026.
 
-## What stays on your machine
+## What it works with, and what it cannot do yet
 
-- recapp runs locally: a process on your machine and a page on localhost. There is no account and no server run by recapp.
-- Recaps are kept in the folder `~/.recapp` on your machine. `recapp status` lists them.
-- The copy is Claude Code, so your thread and project go to Anthropic the same way they already do when you use Claude Code. Nothing new goes anywhere else.
-- With the voice on, the narration text and your spoken questions go to ElevenLabs under your key. The key never reaches the browser. What you say is not kept, unless you turn on a debug setting.
-- Changes happen only on your word. Your Claude Code permission rules apply, and an agent that carries out changes never runs with permissions bypassed.
-- By default only your own machine can open a recap. Another machine needs the link with a viewer key.
-
-## What it cannot do yet
-
-- Claude Code is the only agent supported. recapp sits above the agent, with an adapter for each, so others can follow; none is built yet.
-- It works with Claude Code threads on the same machine as recapp. The docs do not cover sessions that run in the cloud, such as Claude Code on the web.
-- The app has to run in a browser, over http. Native desktop apps and mobile apps are not supported. Apps served over https are not supported yet. An app whose pages use more than one port cannot go in the live frame.
+- Claude Code is the coding agent supported today. Other coding agents come next; none is built yet.
+- The app has to run in a browser. Native desktop apps and mobile apps are not supported.
 - A project with nothing to click gets narration and diagrams, without a live app.
 - The voice is tuned for English.
-- It can be wrong: it is the same agent telling you about its own work. So each request says how it was checked, "Not verified" is a status, and you can try the real app yourself instead of trusting the narration.
+- The guide can be wrong: it is built from the agent's own account of its work. So each request says how it was checked, "Not verified" is a status, and a viewer can try the running app instead of trusting the narration.
 
 ## How it is different
 
-- From a video or a screen recording: the show plays like a video, but the app is real and running. You can click it, interrupt, ask, and ask for changes.
-- From a written summary: the recap is built around your own requests and what came of each, with how each was checked, not around a list of code changes. It shows on the real app instead of telling, and it answers follow-up questions from the agent that holds the whole thread.
-- From tools that watch or supervise agents while they run: agent managers launch and watch parallel sessions, tracing tools serve the people who build agents, and approval checks stop an agent before it acts. recapp comes after the agent has finished. It explains the finished work, and it turns your corrections into the agent's next work.
-- From what coding agents give back today: pull requests, short summaries, screenshots and silent demo recordings. A market scan of November 2026 found no major coding agent that speaks to the person about its finished work; where voice appears, it carries instructions to the agent. A few small tools narrate over code changes, one way. None was found that combines the agent's own session with a narrated show on the real app that you can stop, question and correct.
-
-## The business
-
-- recapp is free for now. There are no paid plans.
-- There are possible ways to sell it later. None of them is built, and none is decided:
-  - a hosted version;
-  - a recap link that an agency sends to its client instead of a written report;
-  - a version that runs in a company's own cloud.
+- From a video or a screen recording, and from tools that make a narrated demo video from a pull request: a video cannot answer. recapp's guide runs the feature in a running copy of the app, answers questions and runs a case nobody planned.
+- From live AI demo agents built for sales: those are set up once per product and show buyers the released product. recapp builds a new demo from every code change, including features that are not released yet, for colleagues inside the company.
+- From a written summary of the change: the demo shows the feature on the app instead of describing it, and it answers follow-up questions.
+- The loop is closed: bugs and change requests go back to the developer as tickets, with a screenshot.
 
 ## About this page
 
-- The show on this page is a recap of a real Claude Code thread about an invented product, Hollow Oak Support. The notes about the demo have the details.
-- The app in the frame is the real app, running live in your own browser with data of its own. It is not a video: click it and use it.
-- There is no agent behind this page. A change you ask for here is noted in your list, but nothing is sent and nothing on the page changes. On your own machine, recapp would hand it to the coding agent that has the context for it.
-- On this page, answers come from Claude through an API, reading notes about the demo and about recapp. On your own machine, answers come from the copy of your own thread, which holds the whole conversation and can read the code.
+- The demo on this page was built from a real Claude Code thread about an invented product, Hollow Oak Support. The notes about the demo have the details.
+- The app in the frame is a running copy of that app, live in your own browser with data of its own. It is not a video: click it and use it.
+- Nothing on this page reaches a developer. A change you ask for here is noted in your list and collected as feedback for the recapp team; no ticket is created and nothing on the page changes.
+- On this page, answers come from Claude through an API, reading notes about the demo and about recapp.
+- The Privacy page says what this website receives. How the product handles a customer's code and data is not published yet; the team answers that when it replies to a request for access.

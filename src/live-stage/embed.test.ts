@@ -4,7 +4,7 @@ import { actionPace, segmentPace } from "../player/pace.js";
 import { screenBox, sideBoxes } from "../player/frame.js";
 import type { Beat } from "../presentation.js";
 import { DESKTOP, PHONE as PHONE_SIZE, TABLET } from "../viewport.js";
-import { actingTarget, copyResizesTo, sideChosen, framePlace, resizesTo, stepSize, frameKeepsFocus, frameTarget, openingOf, recordedPlace, passesKeyOn, viewerTakesPage, aimingAt, centreMs, stepTiming, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, frameScale, liveCover, liveLook, inStep, placeIn, planFrame, productAddress, productPath, productPlace, resumeOnPage, shownLive, targetIndex, typedTail, type EmbedState, listedAt, listPlace, optionIndex, LIST_ROW_PX, optionPoint, currentOption, listTimes } from "./embed.js";
+import { turnsPage, actingTarget, copyResizesTo, sideChosen, framePlace, resizesTo, stepSize, frameKeepsFocus, frameTarget, openingOf, recordedPlace, passesKeyOn, viewerTakesPage, aimingAt, centreMs, stepTiming, fieldValues, onFrameFailure, REVIVE_AFTER_MS, reviveDelay, stepMismatch, TimedOut, withinLimit, COPY_MOVE_CEILING_MS, COPY_MOVE_FLOOR_MS, COPY_RING_MS, copyCursorAt, copyMoveMs, drawnCursor, EMBED_OFF, frameScale, liveCover, liveLook, inStep, placeIn, planFrame, productAddress, productPath, productPlace, resumeOnPage, shownLive, targetIndex, typedTail, type EmbedState, listedAt, listPlace, optionIndex, LIST_ROW_PX, optionPoint, currentOption, listTimes } from "./embed.js";
 
 test("the frame is sent to the place inside the product, whatever origin the show recorded", () => {
   assert.equal(placeIn("http://localhost:40595/#request"), "/#request");
@@ -398,6 +398,9 @@ test("going back to the show on the live page never rewinds past a step the page
 
 test("while the frame catches up or loads, the stage shows the recorded picture of the moment over it, or a plain cover without one, and never the replay", () => {
   assert.equal(liveCover(READY, true), null);
+  assert.equal(liveCover({ ...READY, turning: true }, true), "picture", "a step that loads a page is covered by the recorded picture until the page is there");
+  assert.equal(liveCover({ ...READY, turning: true }, false), "plain");
+  assert.equal(liveCover({ ...READY, turning: true, control: true }, true), null);
   assert.equal(liveCover({ ...READY, inStep: false }, true), "picture");
   assert.equal(liveCover({ ...READY, inStep: false }, false), "plain");
   assert.equal(liveCover({ ...READY, frame: "loading" }, true), "picture");
@@ -405,4 +408,20 @@ test("while the frame catches up or loads, the stage shows the recorded picture 
   assert.equal(liveCover({ ...READY, inStep: false, control: true }, true), null, "the viewer's own page is never covered");
   assert.equal(liveCover({ ...READY, inStep: false, waiting: true }, true), null, "a page handed to the viewer is never covered");
   assert.equal(liveCover({ ...READY, frame: "failed" }, true), null);
+});
+
+test("a step turns the page when it opens an address or lands on another page than the step before it", () => {
+  const steps = [
+    { beat: { action: "goto" }, url: "http://127.0.0.1:4860/" },
+    { beat: { action: "fill" }, url: "http://127.0.0.1:4860/?q=refund" },
+    { beat: { action: "click" }, url: "http://127.0.0.1:4860/tickets/1038" },
+    { beat: { action: "click" }, url: "http://127.0.0.1:4860/tickets/1038" },
+    { beat: { action: "goto" }, url: "http://127.0.0.1:4860/tickets/1038" },
+  ] as const;
+  assert.equal(turnsPage(steps, 0), true);
+  assert.equal(turnsPage(steps, 1), false, "a search kept in the address stays on the page");
+  assert.equal(turnsPage(steps, 2), true);
+  assert.equal(turnsPage(steps, 3), false);
+  assert.equal(turnsPage(steps, 4), true, "opening the same address again loads the page again");
+  assert.equal(turnsPage(steps, 9), false);
 });

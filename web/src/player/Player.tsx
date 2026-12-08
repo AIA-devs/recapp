@@ -196,7 +196,7 @@ export function Player({ recap, embed = false }: { recap: RecapView; embed?: boo
 
   const introScreen = (
     <>
-      <IntroScreen view={introView} loading={controls ? loadingView(controls.images, controls.recordings) : null} paused={begun && state.status === "paused"} side={chatIntro && chatView.shown ? <ChatIntro scene={chatIntro.scene} view={chatView} onRun={() => jumpTo(chatView.runAt)} /> : null} onToggle={() => toggleShow.current()} onSkip={skipIntro} />
+      <IntroScreen view={introView} loading={controls ? loadingView(controls.images, controls.recordings) : null} paused={begun && state.status === "paused"} side={chatIntro && chatView.shown ? <ChatIntro scene={chatIntro.scene} view={chatView} link={chatIntro.scene.link ? chatIntro.scene.link.replace("{id}", recap.id) : null} onRun={() => jumpTo(chatView.runAt)} /> : null} onToggle={() => toggleShow.current()} onSkip={skipIntro} />
       {introView.shown && <RolePicker pick={roles.pick} onRole={roles.choose} />}
     </>
   );

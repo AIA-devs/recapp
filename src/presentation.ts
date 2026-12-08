@@ -64,6 +64,7 @@ export interface ChatScene {
   command: string;
   hint: string;
   preparing: string;
+  link?: string;
 }
 
 export interface Beat {

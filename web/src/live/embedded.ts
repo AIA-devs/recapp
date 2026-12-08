@@ -26,6 +26,7 @@ import {
   stepMismatch,
   stepSize,
   targetIndex,
+  turnsPage,
   typedTail,
   viewerTakesPage,
   withinLimit,
@@ -112,6 +113,7 @@ export class EmbeddedFrame {
   private copied = false;
   private moved = false;
   private playing = false;
+  private turning = false;
   private timing: StepTiming | null = null;
   private typing = "";
   private typedTimer: ReturnType<typeof setTimeout> | null = null;
@@ -506,6 +508,7 @@ export class EmbeddedFrame {
     const shown = this.playing && index === this.target;
     this.doing = index;
     this.typing = "";
+    this.turning = turnsPage(this.steps, index);
     this.set(this.state);
     const focused = document.activeElement;
     this.stepFocus = focused;
@@ -541,9 +544,18 @@ export class EmbeddedFrame {
       if (aimed?.options && aimed.wanted !== null && aimed.wanted !== undefined) this.rest = optionPoint(listPlace(aimed, aimed.options.length, this.size), aimed.wanted);
       else if (aimed) this.rest = centerOf(aimed);
       else if (done.box) this.rest = centerOf(done.box);
+      if (this.turning) {
+        await laidOut();
+        if (ticket !== this.loads) return;
+        this.turning = false;
+      }
       this.set({ ...this.state, place: page.place });
     } finally {
       if (this.doing === index) this.doing = null;
+      if (this.turning) {
+        this.turning = false;
+        this.set(this.state);
+      }
       this.giveFocusBack(focused);
       this.fadeTyped();
     }
@@ -780,6 +792,7 @@ export class EmbeddedFrame {
     const state: EmbedState = {
       ...next,
       inStep: next.frame === "ready" && inStep(this.seen()),
+      turning: this.turning,
       typed: this.typing === "" ? null : typedTail(this.typing),
       aim: this.aim,
       rest: this.rest,

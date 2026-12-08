@@ -26,10 +26,10 @@ function phased(text: string, chat: ChatPhase, hold?: number): Beat {
   return { ...say(text), chat, ...(hold ? { hold } : {}) };
 }
 
-function chatShow(beats: Beat[]) {
+function chatShow(beats: Beat[], scene: ChatScene = SCENE) {
   const presentation: Presentation = {
     points: [
-      { title: "Your chat", relatesTo: [], beats, visual: quiet, intro: true, chat: SCENE },
+      { title: "Your chat", relatesTo: [], beats, visual: quiet, intro: true, chat: scene },
       { title: "The board", relatesTo: [], beats: [goto, say("Here it is.")], visual: quiet },
     ],
   };
@@ -117,6 +117,34 @@ test("the command is typed with its menu open, then sent, and the recap is prepa
   assert.equal(leaving.skipTo, null);
   assert.ok(leaving.leave > 0.4 && leaving.leave < 0.6);
   assert.deepEqual(chatAt(chat, chat.end + CHAT_LEAVE_MS), NO_CHAT);
+});
+
+test("with a link in the scene, the preparing ends in the link, a pointer travels to it and presses it before the intro ends", () => {
+  const show = chatShow([phased("I wrote you pages.", "answer"), phased("So the developer types slash recapp, and sends one link.", "recapp", 2200)], { ...SCENE, link: "recapp.space/r/{id}" });
+  const chat = chatIntroOf(show);
+  assert.ok(chat);
+  const recapp = segmentOf(show, 0, 1);
+  const preparing = chatAt(chat, recapp.start + 1800);
+  assert.equal(preparing.commandSent, true);
+  assert.equal(preparing.link, false);
+  assert.ok((preparing.preparing ?? 0) > 0);
+  assert.equal(preparing.pointer, null);
+  const until = chat.end - CHAT_LEAVE_MS / 2;
+  const shown = chatAt(chat, until - 350 - 900 - 300);
+  assert.equal(shown.link, true);
+  assert.equal(shown.preparing, null);
+  assert.equal(shown.pointer, null);
+  assert.equal(shown.pressed, false);
+  const moving = chatAt(chat, until - 350 - 450);
+  assert.ok((moving.pointer ?? 0) > 0.4 && (moving.pointer ?? 1) < 0.6);
+  assert.equal(moving.pressed, false);
+  const pressed = chatAt(chat, until - 100);
+  assert.equal(pressed.pointer, 1);
+  assert.equal(pressed.pressed, true);
+  const leaving = chatAt(chat, chat.end + CHAT_LEAVE_MS / 2);
+  assert.equal(leaving.link, true);
+  assert.equal(leaving.pressed, true);
+  assert.equal(chatAt(chatIntroOf(chatShow(FULL)), recapp.end).link, false);
 });
 
 test("an invitation waits with a button that runs the command at once, and the show runs it by itself after the wait", () => {

@@ -1,0 +1,194 @@
+{
+  "agent": [
+    {
+      "file": "59303412fa1c60058f0f3f90feae737da597f64d8ee913e2b3dc4df5832fe425.mp3",
+      "durationMs": 1254,
+      "text": "Sure, I'll write that down.",
+      "words": [
+        {
+          "text": "Sure,",
+          "startMs": 0,
+          "endMs": 209
+        },
+        {
+          "text": "I'll",
+          "startMs": 232,
+          "endMs": 337
+        },
+        {
+          "text": "write",
+          "startMs": 372,
+          "endMs": 534
+        },
+        {
+          "text": "that",
+          "startMs": 557,
+          "endMs": 697
+        },
+        {
+          "text": "down.",
+          "startMs": 743,
+          "endMs": 1254
+        }
+      ]
+    },
+    {
+      "file": "b8bd1b966684fd4da25719a034f109805b4a8f1d2a9a4e9c95bf7cd04da5bc3e.mp3",
+      "durationMs": 4272,
+      "text": "It goes back to the developer as a ticket, with a screenshot. Once it's handled:",
+      "words": [
+        {
+          "text": "It",
+          "startMs": 0,
+          "endMs": 104
+        },
+        {
+          "text": "goes",
+          "startMs": 151,
+          "endMs": 313
+        },
+        {
+          "text": "back",
+          "startMs": 360,
+          "endMs": 499
+        },
+        {
+          "text": "to",
+          "startMs": 534,
+          "endMs": 580
+        },
+        {
+          "text": "the",
+          "startMs": 627,
+          "endMs": 697
+        },
+        {
+          "text": "developer",
+          "startMs": 720,
+          "endMs": 1172
+        },
+        {
+          "text": "as",
+          "startMs": 1207,
+          "endMs": 1277
+        },
+        {
+          "text": "a",
+          "startMs": 1323,
+          "endMs": 1358
+        },
+        {
+          "text": "ticket,",
+          "startMs": 1404,
+          "endMs": 1822
+        },
+        {
+          "text": "with",
+          "startMs": 1869,
+          "endMs": 2020
+        },
+        {
+          "text": "a",
+          "startMs": 2054,
+          "endMs": 2078
+        },
+        {
+          "text": "screenshot.",
+          "startMs": 2124,
+          "endMs": 2867
+        },
+        {
+          "text": "Once",
+          "startMs": 3250,
+          "endMs": 3471
+        },
+        {
+          "text": "it's",
+          "startMs": 3494,
+          "endMs": 3622
+        },
+        {
+          "text": "handled:",
+          "startMs": 3657,
+          "endMs": 4272
+        }
+      ]
+    },
+    {
+      "file": "a9ea16a3dc591623d668074408fe3985549ffc8e1e2821ef5e535fd6e636508d.mp3",
+      "durationMs": 1440,
+      "text": "Done. Look: amber.",
+      "words": [
+        {
+          "text": "Done.",
+          "startMs": 0,
+          "endMs": 383
+        },
+        {
+          "text": "Look:",
+          "startMs": 499,
+          "endMs": 766
+        },
+        {
+          "text": "amber.",
+          "startMs": 813,
+          "endMs": 1440
+        }
+      ]
+    }
+  ],
+  "viewer": [
+    {
+      "file": "875bc5e106165a13928c3825d1710d50369a56a521082b8b6501d40af7c97b96.mp3",
+      "durationMs": 3762,
+      "text": "Hmm, red feels alarming. Can that label be amber?",
+      "words": [
+        {
+          "text": "Hmm,",
+          "startMs": 0,
+          "endMs": 639
+        },
+        {
+          "text": "red",
+          "startMs": 1336,
+          "endMs": 1521
+        },
+        {
+          "text": "feels",
+          "startMs": 1568,
+          "endMs": 1823
+        },
+        {
+          "text": "alarming.",
+          "startMs": 1870,
+          "endMs": 2369
+        },
+        {
+          "text": "Can",
+          "startMs": 2427,
+          "endMs": 2566
+        },
+        {
+          "text": "that",
+          "startMs": 2613,
+          "endMs": 2729
+        },
+        {
+          "text": "label",
+          "startMs": 2775,
+          "endMs": 3007
+        },
+        {
+          "text": "be",
+          "startMs": 3065,
+          "endMs": 3147
+        },
+        {
+          "text": "amber?",
+          "startMs": 3205,
+          "endMs": 3762
+        }
+      ]
+    }
+  ]
+}
