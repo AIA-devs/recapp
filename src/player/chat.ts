@@ -10,6 +10,9 @@ const ANSWER_LAND_MS = 350;
 const COMMAND_WAIT_MS = 350;
 const COMMAND_MS_PER_CHAR = 120;
 const MENU_HOLD_MS = 450;
+const LINK_SHOWN_MS = 600;
+const POINTER_MOVE_MS = 900;
+const PRESS_MS = 350;
 
 export interface ChatPart {
   phase: ChatPhase;
@@ -38,6 +41,9 @@ export interface ChatView {
   menu: boolean;
   commandSent: boolean;
   preparing: number | null;
+  link: boolean;
+  pointer: number | null;
+  pressed: boolean;
   invite: boolean;
   runAt: number | null;
   leave: number;
@@ -56,6 +62,9 @@ export const NO_CHAT: ChatView = {
   menu: false,
   commandSent: false,
   preparing: null,
+  link: false,
+  pointer: null,
+  pressed: false,
   invite: false,
   runAt: null,
   leave: 0,
@@ -157,7 +166,18 @@ export function chatAt(intro: ChatIntro | null, time: number): ChatView {
       view.draft = "";
       view.commandSent = true;
       const until = intro.end - CHAT_LEAVE_MS / 2;
-      view.preparing = clamp01((time - recapp.start - sentAt) / Math.max(1, until - recapp.start - sentAt));
+      const from = recapp.start + sentAt;
+      if (scene.link) {
+        const pressAt = until - PRESS_MS;
+        const moveAt = pressAt - POINTER_MOVE_MS;
+        const linkAt = Math.max(from, moveAt - LINK_SHOWN_MS);
+        view.link = time >= linkAt;
+        view.preparing = view.link ? null : clamp01((time - from) / Math.max(1, linkAt - from));
+        view.pointer = view.link && time >= moveAt ? clamp01((time - moveAt) / POINTER_MOVE_MS) : null;
+        view.pressed = view.link && time >= pressAt;
+      } else {
+        view.preparing = clamp01((time - from) / Math.max(1, until - from));
+      }
     }
   }
   return view;

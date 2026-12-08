@@ -228,6 +228,7 @@ function chatOf(raw: unknown, where: string): ChatScene {
     command: text(chat.command ?? "/recapp", `${where}.command`),
     hint: text(chat.hint ?? "", `${where}.hint`, true),
     preparing: text(chat.preparing ?? "", `${where}.preparing`, true),
+    ...(chat.link === undefined ? {} : { link: text(chat.link, `${where}.link`) }),
   };
 }
 

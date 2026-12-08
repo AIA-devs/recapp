@@ -2,10 +2,17 @@ import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "rea
 import type { ChatView } from "../../../src/player/chat.js";
 import type { ChatScene } from "../../../src/presentation.js";
 import { keepFocus } from "./focus";
+import { CursorIcon } from "./icons";
 import { only } from "./Intro";
 import "./chat.css";
 
 const ANSWER_LEAD = 0.42;
+const POINTER_FROM = { x: 0.82, y: 0.94 };
+const POINTER_INTO_LINK_PX = 64;
+
+function eased(share: number): number {
+  return share < 0.5 ? 2 * share * share : 1 - (-2 * share + 2) ** 2 / 2;
+}
 
 function inline(text: string): ReactNode[] {
   return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((part, index) => {
@@ -74,7 +81,10 @@ function toolParts(line: string): { name: string; rest: string } {
   return found ? { name: found[1] ?? line, rest: found[2] ?? "" } : { name: line, rest: "" };
 }
 
-export function ChatIntro({ scene, view, onRun }: { scene: ChatScene; view: ChatView; onRun: () => void }) {
+export function ChatIntro({ scene, view, link, onRun }: { scene: ChatScene; view: ChatView; link: string | null; onRun: () => void }) {
+  const root = useRef<HTMLDivElement>(null);
+  const linked = useRef<HTMLSpanElement>(null);
+  const pointer = useRef<HTMLSpanElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const answer = useRef<HTMLDivElement>(null);
@@ -102,6 +112,19 @@ export function ChatIntro({ scene, view, onRun }: { scene: ChatScene; view: Chat
       bar.style.top = `${full > 0 ? (offset / full) * 100 : 0}%`;
       bar.parentElement?.toggleAttribute("data-shown", share < 1);
     }
+    const frame = root.current;
+    const target = linked.current;
+    const drawn = pointer.current;
+    if (frame && target && drawn && view.pointer !== null) {
+      const around = frame.getBoundingClientRect();
+      const to = target.getBoundingClientRect();
+      const fromX = around.width * POINTER_FROM.x;
+      const fromY = around.height * POINTER_FROM.y;
+      const toX = to.left - around.left + Math.min(to.width / 2, POINTER_INTO_LINK_PX);
+      const toY = to.top - around.top + to.height / 2;
+      const share = eased(view.pointer);
+      drawn.style.transform = `translate(${fromX + (toX - fromX) * share}px, ${fromY + (toY - fromY) * share}px)`;
+    }
   });
 
   const style = { "--chat-leave": view.leave } as CSSProperties;
@@ -109,7 +132,7 @@ export function ChatIntro({ scene, view, onRun }: { scene: ChatScene; view: Chat
   const tools = scene.work.slice(0, view.tools);
 
   return (
-    <div className="chat" data-testid="chat-intro" data-look={scene.look} data-leaving={view.leave > 0 || undefined} style={style}>
+    <div className="chat" ref={root} data-testid="chat-intro" data-look={scene.look} data-leaving={view.leave > 0 || undefined} style={style}>
       <div className="chat-window">
         <header className="chat-head">
           {terminal && <span className="chat-dots" aria-hidden="true"><i /><i /><i /></span>}
@@ -172,6 +195,15 @@ export function ChatIntro({ scene, view, onRun }: { scene: ChatScene; view: Chat
                 </span>
               </div>
             )}
+            {view.link && link && (
+              <div className="chat-ready" data-testid="chat-ready">
+                <span className="chat-recapp">recapp</span>
+                <span>The demo is ready</span>
+                <span className="chat-link" data-testid="chat-link" data-pressed={view.pressed || undefined} ref={linked}>
+                  {link}
+                </span>
+              </div>
+            )}
           </div>
           <div className="chat-scrollbar" aria-hidden="true">
             <span ref={thumb} />
@@ -206,6 +238,11 @@ export function ChatIntro({ scene, view, onRun }: { scene: ChatScene; view: Chat
           </div>
         </div>
       </div>
+      {view.pointer !== null && (
+        <span className="chat-pointer" data-testid="chat-pointer" data-pressed={view.pressed || undefined} ref={pointer} aria-hidden="true">
+          <CursorIcon />
+        </span>
+      )}
     </div>
   );
 }

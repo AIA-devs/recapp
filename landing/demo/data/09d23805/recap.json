@@ -1,6 +1,6 @@
 {
   "id": "09d23805",
-  "createdAt": "2026-12-08T00:07:40.415Z",
+  "createdAt": "2026-12-08T00:17:27.391Z",
   "session": {
     "agent": "claude-code",
     "sessionId": "",
@@ -17,64 +17,64 @@
       "status": "done",
       "note": "There are no pull or merge request links to read",
       "error": null,
-      "startedAt": "2026-12-08T00:07:40.419Z",
-      "finishedAt": "2026-12-08T00:07:40.423Z"
+      "startedAt": "2026-12-08T00:17:27.395Z",
+      "finishedAt": "2026-12-08T00:17:27.398Z"
     },
     {
       "name": "brief",
       "status": "done",
       "note": "Read in 0 s: 3 messages from the person; the recap is in English, as asked",
       "error": null,
-      "startedAt": "2026-12-08T00:07:40.425Z",
-      "finishedAt": "2026-12-08T00:07:40.448Z"
+      "startedAt": "2026-12-08T00:17:27.400Z",
+      "finishedAt": "2026-12-08T00:17:27.424Z"
     },
     {
       "name": "choice",
       "status": "done",
       "note": "Nobody had this page open, so it covers everything",
       "error": null,
-      "startedAt": "2026-12-08T00:07:40.449Z",
-      "finishedAt": "2026-12-08T00:07:40.471Z"
+      "startedAt": "2026-12-08T00:17:27.426Z",
+      "finishedAt": "2026-12-08T00:17:27.446Z"
     },
     {
       "name": "script",
       "status": "done",
       "note": "18 points, 42 beats, written in 0 s, 5 points ask for a visual",
       "error": null,
-      "startedAt": "2026-12-08T00:07:40.513Z",
-      "finishedAt": "2026-12-08T00:07:40.555Z"
+      "startedAt": "2026-12-08T00:17:27.522Z",
+      "finishedAt": "2026-12-08T00:17:27.597Z"
     },
     {
       "name": "visuals",
       "status": "done",
       "note": "5 visuals drawn in 0 s: point 2 (table, 1 step), point 5 (flow, 4 steps), point 10 (flow, 6 steps), point 11 (table, 2 steps), point 12 (table, 2 steps).",
       "error": null,
-      "startedAt": "2026-12-08T00:07:40.558Z",
-      "finishedAt": "2026-12-08T00:07:40.686Z"
+      "startedAt": "2026-12-08T00:17:27.604Z",
+      "finishedAt": "2026-12-08T00:17:28.035Z"
     },
     {
       "name": "app",
       "status": "done",
-      "note": "Started at http://127.0.0.1:46023/",
+      "note": "Started at http://127.0.0.1:44819/",
       "error": null,
-      "startedAt": "2026-12-08T00:07:40.449Z",
-      "finishedAt": "2026-12-08T00:07:41.072Z"
+      "startedAt": "2026-12-08T00:17:27.426Z",
+      "finishedAt": "2026-12-08T00:17:28.564Z"
     },
     {
       "name": "snapshots",
       "status": "done",
       "note": "16 snapshots",
       "error": null,
-      "startedAt": "2026-12-08T00:07:41.077Z",
-      "finishedAt": "2026-12-08T00:08:13.459Z"
+      "startedAt": "2026-12-08T00:17:28.570Z",
+      "finishedAt": "2026-12-08T00:18:00.857Z"
     },
     {
       "name": "narration",
       "status": "done",
       "note": "57 recordings, 57 from the cache, 3349 characters spoken; 0 lines of the agent's own recorded, 0 characters spoken",
       "error": null,
-      "startedAt": "2026-12-08T00:08:53.852Z",
-      "finishedAt": "2026-12-08T00:08:54.321Z"
+      "startedAt": "2026-12-08T00:19:01.008Z",
+      "finishedAt": "2026-12-08T00:19:01.681Z"
     }
   ],
   "requests": [
@@ -299,7 +299,7 @@
       }
     ]
   },
-  "copyId": "734b6ffd-4a7c-4495-8888-8fd129fe941a",
+  "copyId": "e56a352f-7eb9-4807-bb4b-b55fb6670ce6",
   "presentation": {
     "hands": {
       "signs": true,
@@ -341,7 +341,7 @@
             "query": "",
             "value": "",
             "chat": "recapp",
-            "hold": 1000
+            "hold": 2200
           }
         ],
         "visual": {
@@ -375,7 +375,8 @@
           "answer": "## Search and filters\n\nThe inbox now has search, status tabs with counts, and a priority dropdown. I tested the server side with curl. I couldn't open a browser, so the page behavior (tabs, URL updates, back button, empty state) is untested.\n\n**What I checked with curl**\n- With no filters, the counts are 24 all, 11 open, 6 pending and 7 solved.\n- `q=refund` returns 3 tickets, and the tab counts are 2 open, 0 pending, 1 solved. One match is \"Refund for a broken grinder\". Another, \"Subscription renewed after I cancelled\", matches only through its conversation text.\n- `q=PRIYA raman` finds Priya's ticket, so search ignores case, and a customer name works.\n- `priority=urgent` gives 3 tickets, and the counts follow the priority.\n- `status=pending` lists the 6 pending tickets, and the counts still show all the statuses.\n- `q=zzzz` returns no tickets and zero counts.\n- `status=bogus` returns a 400 error.\n- The page HTML is served with the new controls.\n- I didn't test `status` combined with `q` or `priority`, because my shell wouldn't run a URL containing `&`. The code applies all three together.\n\n**How it works**\n- **Search:** it covers the subject, the customer's name and email, and every message in the conversation. Each word you type has to appear somewhere in the ticket, so `refund grinder` narrows the results.\n- **Server filtering:** `GET /api/tickets` now takes `q`, `status` and `priority`, and returns `{ tickets, counts }`. The filtering is in `store.js` and `server.js`.\n- **Counts:** they follow the search and the priority but not the status tab, so each tab shows what it would list.\n- **Address:** the search, status and priority are kept as `?q=…&status=…&priority=…`.\n  - The page restores them on load.\n  - The back and forward buttons restore them too.\n  - Typing in the search box updates the address without adding history entries. Changing a tab or the priority adds one.\n- **Nothing matches:** the list shows \"No tickets match these filters.\" with a **Clear filters** button.\n- **Other details:**\n  - Typing waits 200 ms before searching.\n  - A slow, older response can't overwrite a newer one.\n  - A bad `status` or `priority` in a shared link falls back to \"all\".\n  - The header line now says \"N tickets\", or \"N tickets found\" when filtering. It no longer says how many are open, because the Open tab shows that.\n\nI added no libraries. I stopped the server I started, and I didn't commit anything. The changes are in `store.js`, `server.js`, `public/app.js`, `public/index.html` and `public/styles.css`.\n\n## Assigning tickets\n\nYou can now assign tickets to people on the team. I tested the server side with curl, but I couldn't open a browser, so I haven't seen the screens. That means the inbox column, the tab layout and the ticket-page dropdown still need a quick look from you.\n\n**What it does**\n- **Ticket page:** there is an Assignee dropdown with \"Unassigned\" and the four team members, with \"(you)\" next to Maya. The change saves right away and shows \"Saved\".\n- **Inbox:** a new Owner column shows the assignee's initials in a colored circle. Hovering shows the full name, and unassigned tickets show \"—\". The column is hidden on narrow screens, as the customer and updated columns already are.\n- **Views:** a new row of tabs above the status tabs reads \"All tickets\", \"Mine\" and \"Unassigned\", each with a count. It works together with search, priority and status. The address keeps it as `?view=mine` or `?view=unassigned`.\n  - The status tab counts follow the chosen view.\n  - The view counts follow the chosen status.\n  - Both follow the search and the priority.\n- **Server:** assignments are saved on the server, and anyone who isn't on the team is refused with a 400 error.\n- **Starting point:** a ticket starts assigned to the last team member who answered it. Tickets only the customer has written to start unassigned. `npm run reset` restores this. A saved `data/inbox.json` from before this change gets the same starting point the first time it's read.\n\n**What I checked with curl**\n- After a reset, 3 tickets are Maya's, 10 are unassigned and the rest belong to Sam, Lena and Jordan. For example, #1038 starts with Sam, who answered it last, even though the customer wrote after.\n- The combination `q=refund`, `view=mine` and `status=open` returns only #1054 once it's assigned to Maya. The counts match: 1 open in the status tabs, and 2 / 1 / 0 for all / mine / unassigned.\n- Assigning to Maya works. Assigning to `mallory`, to `customer` or to a number returns 400. Assigning on a ticket that doesn't exist returns 404. A bad `view` value returns 400.\n- Testing found a bug: unassigning a ticket was silently undone on the next load, because the default assignee was refilled whenever the value was empty. I fixed it so only a missing value gets the default. Then I confirmed that #1038 stays unassigned across requests, and that a reset puts it back with Sam.\n- I didn't test an old `data/inbox.json` that has no assignee field, because I wasn't writing scratch files. That path shares the same default code the reset uses.\n\nThe server I started is stopped, and the inbox data is back at the seed. Nothing is committed. The earlier search and filter work is also still uncommitted.\n\n## Overdue tickets\n\nOverdue tickets are now marked, sorted to the top and filterable. I checked it with curl against the seed data, but I haven't opened it in a browser. The red badge, the Overdue toggle and the row tint are untested by eye.\n\n**How it works**\n- **Overdue rule:** the server works it out on every list request and stores nothing. A ticket is overdue when it's open, the customer wrote last, and that message is older than the limit for its priority (urgent 60 min, high 4 h, normal 24 h, low 48 h). The limits are in `ANSWER_WITHIN` in `store.js`.\n- **List:** each ticket comes back with `overdue` and `waitingMinutes`. Overdue tickets sort first, longest wait at the top, then the rest by latest activity. I chose longest-wait-first within the overdue group so the worst case is the first row.\n- **Row:** an overdue row gets a red badge like \"Overdue · waiting 6 h\", plus a faint tint.\n- **Filter:** an \"Overdue\" toggle sits beside Mine and Unassigned, with a count, and is kept in the address as `?overdue=1`. Click it again to turn it off. The count follows the search, priority, status and view, and the other tab counts now follow the Overdue filter.\n- **Clearing:** nothing is stored, so a reply clears the mark on the next load. \"Clear filters\" also resets this filter.\n\n**What I checked against the seed**\n- Exactly 5 tickets were overdue, and I confirmed each by hand against the limits:\n\n| Ticket | Priority | Waiting |\n|---|---|---|\n| #1038 | urgent | 40 h |\n| #1041 | high | 30 h |\n| #1045 | normal | 26 h |\n| #1050 | high | 6 h |\n| #1048 | urgent | 80 min |\n\n- Nearby tickets that should not be overdue were not:\n  - #1054 (urgent, 36 min), #1053 (high, about 2 h), #1052 and #1051 (normal, 1 h and 5 h), #1032 and #1031 (low, 4 h and 30 h).\n  - #1047, which the customer wrote last, but it's solved.\n- Search, priority and view all follow the filter. `priority=high` with `view=unassigned` and `overdue=1` returns #1041 and #1050, and `overdueCount` is 2. A search for \"delivery\" lists its two overdue hits first, and the Overdue count is 2.\n- I replied to #1048, which is urgent and was overdue. The next list no longer showed it, and the overdue count went from 5 to 4.\n- `overdue=yes` returns a 400 error.\n\n**Not checked**\n- Exact boundaries, such as 60 versus 61 minutes: the code uses \"longer than\", so exactly at the limit is still on time. A direct check wasn't approved here.\n- A low-priority ticket going overdue, since no seed ticket is that old.\n\nThe server is stopped and the inbox data is back at the seed. Nothing from this or the earlier steps is committed yet.",
           "command": "/recapp",
           "hint": "recapp builds a live demo and returns a link",
-          "preparing": "Building the demo"
+          "preparing": "Building the demo",
+          "link": "recapp.space/r/{id}"
         }
       },
       {
@@ -2123,9 +2124,9 @@
   },
   "product": {
     "command": "cd landing/demos/support-inbox/app && node reset.js && HOST=127.0.0.1 node server.js",
-    "url": "http://127.0.0.1:46023/",
+    "url": "http://127.0.0.1:44819/",
     "portEnv": "PORT",
-    "port": 46023,
+    "port": 44819,
     "ownerChecked": true
   },
   "snapshots": [
@@ -2134,7 +2135,7 @@
       "pointIndex": 2,
       "beatIndex": 0,
       "file": "0000.png",
-      "url": "http://127.0.0.1:46023/",
+      "url": "http://127.0.0.1:44819/",
       "status": 200,
       "box": null,
       "before": null,
@@ -2145,7 +2146,7 @@
       "pointIndex": 2,
       "beatIndex": 2,
       "file": "0001.png",
-      "url": "http://127.0.0.1:46023/tickets/1054",
+      "url": "http://127.0.0.1:44819/tickets/1054",
       "status": 200,
       "box": {
         "x": 69,
@@ -2155,7 +2156,7 @@
       },
       "before": {
         "file": "0001-before.png",
-        "url": "http://127.0.0.1:46023/"
+        "url": "http://127.0.0.1:44819/"
       },
       "scroll": {
         "from": 0,
@@ -2174,7 +2175,7 @@
       "pointIndex": 2,
       "beatIndex": 3,
       "file": "0002.png",
-      "url": "http://127.0.0.1:46023/",
+      "url": "http://127.0.0.1:44819/",
       "status": 200,
       "box": {
         "x": 68,
@@ -2184,7 +2185,7 @@
       },
       "before": {
         "file": "0002-before.png",
-        "url": "http://127.0.0.1:46023/tickets/1054"
+        "url": "http://127.0.0.1:44819/tickets/1054"
       },
       "scroll": null
     },
@@ -2193,7 +2194,7 @@
       "pointIndex": 3,
       "beatIndex": 0,
       "file": "0003.png",
-      "url": "http://127.0.0.1:46023/",
+      "url": "http://127.0.0.1:44819/",
       "status": 200,
       "box": null,
       "before": null,
@@ -2204,7 +2205,7 @@
       "pointIndex": 5,
       "beatIndex": 0,
       "file": "0004.png",
-      "url": "http://127.0.0.1:46023/",
+      "url": "http://127.0.0.1:44819/",
       "status": 200,
       "box": null,
       "before": null,
@@ -2215,7 +2216,7 @@
       "pointIndex": 6,
       "beatIndex": 0,
       "file": "0005.png",
-      "url": "http://127.0.0.1:46023/",
+      "url": "http://127.0.0.1:44819/",
       "status": 200,
       "box": null,
       "before": null,
@@ -2226,7 +2227,7 @@
       "pointIndex": 6,
       "beatIndex": 1,
       "file": "0006.png",
-      "url": "http://127.0.0.1:46023/?overdue=1",
+      "url": "http://127.0.0.1:44819/?overdue=1",
       "status": 200,
       "box": {
         "x": 436.328125,
@@ -2236,7 +2237,7 @@
       },
       "before": {
         "file": "0006-before.png",
-        "url": "http://127.0.0.1:46023/"
+        "url": "http://127.0.0.1:44819/"
       },
       "scroll": null
     },
@@ -2245,7 +2246,7 @@
       "pointIndex": 7,
       "beatIndex": 0,
       "file": "0007.png",
-      "url": "http://127.0.0.1:46023/?priority=urgent",
+      "url": "http://127.0.0.1:44819/?priority=urgent",
       "status": 200,
       "box": null,
       "before": null,
@@ -2256,7 +2257,7 @@
       "pointIndex": 8,
       "beatIndex": 0,
       "file": "0008.png",
-      "url": "http://127.0.0.1:46023/",
+      "url": "http://127.0.0.1:44819/",
       "status": 200,
       "box": null,
       "before": null,
@@ -2267,7 +2268,7 @@
       "pointIndex": 8,
       "beatIndex": 1,
       "file": "0009.png",
-      "url": "http://127.0.0.1:46023/?q=decaf",
+      "url": "http://127.0.0.1:44819/?q=decaf",
       "status": 200,
       "box": {
         "x": 68,
@@ -2277,7 +2278,7 @@
       },
       "before": {
         "file": "0009-before.png",
-        "url": "http://127.0.0.1:46023/"
+        "url": "http://127.0.0.1:44819/"
       },
       "scroll": null
     },
@@ -2286,7 +2287,7 @@
       "pointIndex": 13,
       "beatIndex": 0,
       "file": "0010.png",
-      "url": "http://127.0.0.1:46023/",
+      "url": "http://127.0.0.1:44819/",
       "status": 200,
       "box": null,
       "before": null,
@@ -2297,7 +2298,7 @@
       "pointIndex": 13,
       "beatIndex": 2,
       "file": "0011.png",
-      "url": "http://127.0.0.1:46023/tickets/1054",
+      "url": "http://127.0.0.1:44819/tickets/1054",
       "status": 200,
       "box": {
         "x": 69,
@@ -2307,7 +2308,7 @@
       },
       "before": {
         "file": "0011-before.png",
-        "url": "http://127.0.0.1:46023/"
+        "url": "http://127.0.0.1:44819/"
       },
       "scroll": {
         "from": 0,
@@ -2326,7 +2327,7 @@
       "pointIndex": 14,
       "beatIndex": 0,
       "file": "0012.png",
-      "url": "http://127.0.0.1:46023/",
+      "url": "http://127.0.0.1:44819/",
       "status": 200,
       "box": null,
       "before": null,
@@ -2337,7 +2338,7 @@
       "pointIndex": 14,
       "beatIndex": 1,
       "file": "0013.png",
-      "url": "http://127.0.0.1:46023/",
+      "url": "http://127.0.0.1:44819/",
       "status": 200,
       "box": {
         "x": 339.515625,
@@ -2347,7 +2348,7 @@
       },
       "before": {
         "file": "0013-before.png",
-        "url": "http://127.0.0.1:46023/"
+        "url": "http://127.0.0.1:44819/"
       },
       "scroll": null
     },
@@ -2356,7 +2357,7 @@
       "pointIndex": 15,
       "beatIndex": 0,
       "file": "0014.png",
-      "url": "http://127.0.0.1:46023/?overdue=1",
+      "url": "http://127.0.0.1:44819/?overdue=1",
       "status": 200,
       "box": null,
       "before": null,
@@ -2367,7 +2368,7 @@
       "pointIndex": 16,
       "beatIndex": 0,
       "file": "0015.png",
-      "url": "http://127.0.0.1:46023/?view=unassigned",
+      "url": "http://127.0.0.1:44819/?view=unassigned",
       "status": 200,
       "box": null,
       "before": null,
@@ -2376,7 +2377,7 @@
   ],
   "failures": [],
   "timeline": {
-    "duration": 241242,
+    "duration": 242442,
     "viewport": {
       "width": 1280,
       "height": 800
@@ -2524,7 +2525,7 @@
         "beatIndex": 2,
         "kind": "say",
         "start": 9048,
-        "end": 13368,
+        "end": 14568,
         "snapshotId": null,
         "failed": false,
         "visualStep": null,
@@ -2589,8 +2590,8 @@
         "pointIndex": 1,
         "beatIndex": 0,
         "kind": "say",
-        "start": 14328,
-        "end": 18416,
+        "start": 15528,
+        "end": 19616,
         "snapshotId": null,
         "failed": false,
         "visualStep": -1,
@@ -2680,8 +2681,8 @@
         "pointIndex": 1,
         "beatIndex": 1,
         "kind": "show",
-        "start": 18416,
-        "end": 25664,
+        "start": 19616,
+        "end": 26864,
         "snapshotId": null,
         "failed": false,
         "visualStep": 0,
@@ -2791,8 +2792,8 @@
         "pointIndex": 2,
         "beatIndex": 0,
         "kind": "do",
-        "start": 26624,
-        "end": 29776,
+        "start": 27824,
+        "end": 30976,
         "snapshotId": 0,
         "failed": false,
         "visualStep": null,
@@ -2857,8 +2858,8 @@
         "pointIndex": 2,
         "beatIndex": 1,
         "kind": "say",
-        "start": 29776,
-        "end": 42376,
+        "start": 30976,
+        "end": 43576,
         "snapshotId": 0,
         "failed": false,
         "visualStep": null,
@@ -2958,8 +2959,8 @@
         "pointIndex": 2,
         "beatIndex": 2,
         "kind": "do",
-        "start": 42376,
-        "end": 46149,
+        "start": 43576,
+        "end": 47349,
         "snapshotId": 1,
         "failed": false,
         "visualStep": null,
@@ -3008,8 +3009,8 @@
         "pointIndex": 2,
         "beatIndex": 3,
         "kind": "do",
-        "start": 46149,
-        "end": 49309,
+        "start": 47349,
+        "end": 50509,
         "snapshotId": 2,
         "failed": false,
         "visualStep": null,
@@ -3049,8 +3050,8 @@
         "pointIndex": 2,
         "beatIndex": 4,
         "kind": "say",
-        "start": 49309,
-        "end": 55829,
+        "start": 50509,
+        "end": 57029,
         "snapshotId": 2,
         "failed": false,
         "visualStep": null,
@@ -3185,8 +3186,8 @@
         "pointIndex": 2,
         "beatIndex": 5,
         "kind": "say",
-        "start": 55829,
-        "end": 57869,
+        "start": 57029,
+        "end": 59069,
         "snapshotId": 2,
         "failed": false,
         "visualStep": null,
@@ -3231,8 +3232,8 @@
         "pointIndex": 2,
         "beatIndex": 6,
         "kind": "say",
-        "start": 57869,
-        "end": 61125,
+        "start": 59069,
+        "end": 62325,
         "snapshotId": 2,
         "failed": false,
         "visualStep": null,
@@ -3307,8 +3308,8 @@
         "pointIndex": 3,
         "beatIndex": 0,
         "kind": "do",
-        "start": 62085,
-        "end": 64085,
+        "start": 63285,
+        "end": 65285,
         "snapshotId": 3,
         "failed": false,
         "visualStep": null,
@@ -3353,8 +3354,8 @@
         "pointIndex": 3,
         "beatIndex": 1,
         "kind": "say",
-        "start": 64085,
-        "end": 71701,
+        "start": 65285,
+        "end": 72901,
         "snapshotId": 3,
         "failed": false,
         "visualStep": null,
@@ -3409,8 +3410,8 @@
         "pointIndex": 3,
         "beatIndex": 2,
         "kind": "say",
-        "start": 71701,
-        "end": 72717,
+        "start": 72901,
+        "end": 73917,
         "snapshotId": 3,
         "failed": false,
         "visualStep": null,
@@ -3440,8 +3441,8 @@
         "pointIndex": 4,
         "beatIndex": 0,
         "kind": "say",
-        "start": 73677,
-        "end": 75845,
+        "start": 74877,
+        "end": 77045,
         "snapshotId": 3,
         "failed": false,
         "visualStep": -1,
@@ -3501,8 +3502,8 @@
         "pointIndex": 4,
         "beatIndex": 1,
         "kind": "show",
-        "start": 75845,
-        "end": 79925,
+        "start": 77045,
+        "end": 81125,
         "snapshotId": 3,
         "failed": false,
         "visualStep": 0,
@@ -3572,8 +3573,8 @@
         "pointIndex": 4,
         "beatIndex": 2,
         "kind": "show",
-        "start": 79925,
-        "end": 82501,
+        "start": 81125,
+        "end": 83701,
         "snapshotId": 3,
         "failed": false,
         "visualStep": 1,
@@ -3628,8 +3629,8 @@
         "pointIndex": 4,
         "beatIndex": 3,
         "kind": "say",
-        "start": 82501,
-        "end": 91373,
+        "start": 83701,
+        "end": 92573,
         "snapshotId": 3,
         "failed": false,
         "visualStep": 1,
@@ -3689,8 +3690,8 @@
         "pointIndex": 4,
         "beatIndex": 4,
         "kind": "show",
-        "start": 91373,
-        "end": 95805,
+        "start": 92573,
+        "end": 97005,
         "snapshotId": 3,
         "failed": false,
         "visualStep": 2,
@@ -3770,8 +3771,8 @@
         "pointIndex": 4,
         "beatIndex": 5,
         "kind": "show",
-        "start": 95805,
-        "end": 99853,
+        "start": 97005,
+        "end": 101053,
         "snapshotId": 3,
         "failed": false,
         "visualStep": 3,
@@ -3851,8 +3852,8 @@
         "pointIndex": 5,
         "beatIndex": 0,
         "kind": "do",
-        "start": 100813,
-        "end": 104989,
+        "start": 102013,
+        "end": 106189,
         "snapshotId": 4,
         "failed": false,
         "visualStep": null,
@@ -3937,8 +3938,8 @@
         "pointIndex": 5,
         "beatIndex": 1,
         "kind": "say",
-        "start": 104989,
-        "end": 107797,
+        "start": 106189,
+        "end": 108997,
         "snapshotId": 4,
         "failed": false,
         "visualStep": null,
@@ -3993,8 +3994,8 @@
         "pointIndex": 5,
         "beatIndex": 2,
         "kind": "say",
-        "start": 107797,
-        "end": 108749,
+        "start": 108997,
+        "end": 109949,
         "snapshotId": 4,
         "failed": false,
         "visualStep": null,
@@ -4019,8 +4020,8 @@
         "pointIndex": 6,
         "beatIndex": 0,
         "kind": "do",
-        "start": 108749,
-        "end": 112861,
+        "start": 109949,
+        "end": 114061,
         "snapshotId": 5,
         "failed": false,
         "visualStep": null,
@@ -4090,8 +4091,8 @@
         "pointIndex": 6,
         "beatIndex": 1,
         "kind": "do",
-        "start": 112861,
-        "end": 116525,
+        "start": 114061,
+        "end": 117725,
         "snapshotId": 6,
         "failed": false,
         "visualStep": null,
@@ -4161,8 +4162,8 @@
         "pointIndex": 6,
         "beatIndex": 2,
         "kind": "say",
-        "start": 116525,
-        "end": 122405,
+        "start": 117725,
+        "end": 123605,
         "snapshotId": 6,
         "failed": false,
         "visualStep": null,
@@ -4282,8 +4283,8 @@
         "pointIndex": 7,
         "beatIndex": 0,
         "kind": "do",
-        "start": 123125,
-        "end": 126597,
+        "start": 124325,
+        "end": 127797,
         "snapshotId": 7,
         "failed": false,
         "visualStep": null,
@@ -4348,8 +4349,8 @@
         "pointIndex": 8,
         "beatIndex": 0,
         "kind": "do",
-        "start": 127317,
-        "end": 131365,
+        "start": 128517,
+        "end": 132565,
         "snapshotId": 8,
         "failed": false,
         "visualStep": null,
@@ -4439,8 +4440,8 @@
         "pointIndex": 8,
         "beatIndex": 1,
         "kind": "do",
-        "start": 131365,
-        "end": 134829,
+        "start": 132565,
+        "end": 136029,
         "snapshotId": 9,
         "failed": false,
         "visualStep": null,
@@ -4480,8 +4481,8 @@
         "pointIndex": 9,
         "beatIndex": 0,
         "kind": "show",
-        "start": 135549,
-        "end": 139405,
+        "start": 136749,
+        "end": 140605,
         "snapshotId": 9,
         "failed": false,
         "visualStep": 0,
@@ -4556,8 +4557,8 @@
         "pointIndex": 9,
         "beatIndex": 1,
         "kind": "show",
-        "start": 139405,
-        "end": 144093,
+        "start": 140605,
+        "end": 145293,
         "snapshotId": 9,
         "failed": false,
         "visualStep": 1,
@@ -4642,8 +4643,8 @@
         "pointIndex": 9,
         "beatIndex": 2,
         "kind": "show",
-        "start": 144093,
-        "end": 147885,
+        "start": 145293,
+        "end": 149085,
         "snapshotId": 9,
         "failed": false,
         "visualStep": 2,
@@ -4708,8 +4709,8 @@
         "pointIndex": 9,
         "beatIndex": 3,
         "kind": "show",
-        "start": 147885,
-        "end": 151741,
+        "start": 149085,
+        "end": 152941,
         "snapshotId": 9,
         "failed": false,
         "visualStep": 3,
@@ -4779,8 +4780,8 @@
         "pointIndex": 9,
         "beatIndex": 4,
         "kind": "show",
-        "start": 151741,
-        "end": 156237,
+        "start": 152941,
+        "end": 157437,
         "snapshotId": 9,
         "failed": false,
         "visualStep": 4,
@@ -4890,8 +4891,8 @@
         "pointIndex": 9,
         "beatIndex": 5,
         "kind": "show",
-        "start": 156237,
-        "end": 160077,
+        "start": 157437,
+        "end": 161277,
         "snapshotId": 9,
         "failed": false,
         "visualStep": 5,
@@ -4976,8 +4977,8 @@
         "pointIndex": 9,
         "beatIndex": 6,
         "kind": "say",
-        "start": 160077,
-        "end": 161797,
+        "start": 161277,
+        "end": 162997,
         "snapshotId": 9,
         "failed": false,
         "visualStep": 5,
@@ -5022,8 +5023,8 @@
         "pointIndex": 10,
         "beatIndex": 0,
         "kind": "say",
-        "start": 162517,
-        "end": 165517,
+        "start": 163717,
+        "end": 166717,
         "snapshotId": 9,
         "failed": false,
         "visualStep": -1,
@@ -5088,8 +5089,8 @@
         "pointIndex": 10,
         "beatIndex": 1,
         "kind": "show",
-        "start": 165517,
-        "end": 170397,
+        "start": 166717,
+        "end": 171597,
         "snapshotId": 9,
         "failed": false,
         "visualStep": 0,
@@ -5174,8 +5175,8 @@
         "pointIndex": 10,
         "beatIndex": 2,
         "kind": "show",
-        "start": 170397,
-        "end": 174125,
+        "start": 171597,
+        "end": 175325,
         "snapshotId": 9,
         "failed": false,
         "visualStep": 1,
@@ -5250,8 +5251,8 @@
         "pointIndex": 11,
         "beatIndex": 0,
         "kind": "show",
-        "start": 174845,
-        "end": 177869,
+        "start": 176045,
+        "end": 179069,
         "snapshotId": 9,
         "failed": false,
         "visualStep": 0,
@@ -5301,8 +5302,8 @@
         "pointIndex": 11,
         "beatIndex": 1,
         "kind": "show",
-        "start": 177869,
-        "end": 182941,
+        "start": 179069,
+        "end": 184141,
         "snapshotId": 9,
         "failed": false,
         "visualStep": 1,
@@ -5397,8 +5398,8 @@
         "pointIndex": 11,
         "beatIndex": 2,
         "kind": "say",
-        "start": 182941,
-        "end": 186261,
+        "start": 184141,
+        "end": 187461,
         "snapshotId": 9,
         "failed": false,
         "visualStep": 1,
@@ -5478,8 +5479,8 @@
         "pointIndex": 12,
         "beatIndex": 0,
         "kind": "say",
-        "start": 186981,
-        "end": 188765,
+        "start": 188181,
+        "end": 189965,
         "snapshotId": 9,
         "failed": false,
         "visualStep": null,
@@ -5519,8 +5520,8 @@
         "pointIndex": 12,
         "beatIndex": 1,
         "kind": "say",
-        "start": 188765,
-        "end": 191765,
+        "start": 189965,
+        "end": 192965,
         "snapshotId": 9,
         "failed": false,
         "visualStep": null,
@@ -5605,8 +5606,8 @@
         "pointIndex": 12,
         "beatIndex": 2,
         "kind": "say",
-        "start": 191765,
-        "end": 192653,
+        "start": 192965,
+        "end": 193853,
         "snapshotId": 9,
         "failed": false,
         "visualStep": null,
@@ -5636,8 +5637,8 @@
         "pointIndex": 13,
         "beatIndex": 0,
         "kind": "do",
-        "start": 193373,
-        "end": 197677,
+        "start": 194573,
+        "end": 198877,
         "snapshotId": 10,
         "failed": false,
         "visualStep": null,
@@ -5712,8 +5713,8 @@
         "pointIndex": 13,
         "beatIndex": 1,
         "kind": "say",
-        "start": 197677,
-        "end": 200741,
+        "start": 198877,
+        "end": 201941,
         "snapshotId": 10,
         "failed": false,
         "visualStep": null,
@@ -5778,8 +5779,8 @@
         "pointIndex": 13,
         "beatIndex": 2,
         "kind": "do",
-        "start": 200741,
-        "end": 204514,
+        "start": 201941,
+        "end": 205714,
         "snapshotId": 11,
         "failed": false,
         "visualStep": null,
@@ -5833,8 +5834,8 @@
         "pointIndex": 14,
         "beatIndex": 0,
         "kind": "do",
-        "start": 205234,
-        "end": 209282,
+        "start": 206434,
+        "end": 210482,
         "snapshotId": 12,
         "failed": false,
         "visualStep": null,
@@ -5899,8 +5900,8 @@
         "pointIndex": 14,
         "beatIndex": 1,
         "kind": "do",
-        "start": 209282,
-        "end": 212442,
+        "start": 210482,
+        "end": 213642,
         "snapshotId": 13,
         "failed": false,
         "visualStep": null,
@@ -5930,8 +5931,8 @@
         "pointIndex": 14,
         "beatIndex": 2,
         "kind": "say",
-        "start": 212442,
-        "end": 215634,
+        "start": 213642,
+        "end": 216834,
         "snapshotId": 13,
         "failed": false,
         "visualStep": null,
@@ -6016,8 +6017,8 @@
         "pointIndex": 14,
         "beatIndex": 3,
         "kind": "say",
-        "start": 215634,
-        "end": 220810,
+        "start": 216834,
+        "end": 222010,
         "snapshotId": 13,
         "failed": false,
         "visualStep": null,
@@ -6137,8 +6138,8 @@
         "pointIndex": 15,
         "beatIndex": 0,
         "kind": "do",
-        "start": 221530,
-        "end": 226538,
+        "start": 222730,
+        "end": 227738,
         "snapshotId": 14,
         "failed": false,
         "visualStep": null,
@@ -6223,8 +6224,8 @@
         "pointIndex": 16,
         "beatIndex": 0,
         "kind": "do",
-        "start": 227258,
-        "end": 230986,
+        "start": 228458,
+        "end": 232186,
         "snapshotId": 15,
         "failed": false,
         "visualStep": null,
@@ -6299,8 +6300,8 @@
         "pointIndex": 17,
         "beatIndex": 0,
         "kind": "say",
-        "start": 231706,
-        "end": 237074,
+        "start": 232906,
+        "end": 238274,
         "snapshotId": 15,
         "failed": false,
         "visualStep": null,
@@ -6410,8 +6411,8 @@
         "pointIndex": 17,
         "beatIndex": 1,
         "kind": "say",
-        "start": 237074,
-        "end": 240522,
+        "start": 238274,
+        "end": 241722,
         "snapshotId": 15,
         "failed": false,
         "visualStep": null,
@@ -6481,78 +6482,78 @@
     "points": [
       {
         "start": 0,
-        "end": 14328
+        "end": 15528
       },
       {
-        "start": 14328,
-        "end": 26624
+        "start": 15528,
+        "end": 27824
       },
       {
-        "start": 26624,
-        "end": 62085
+        "start": 27824,
+        "end": 63285
       },
       {
-        "start": 62085,
-        "end": 73677
+        "start": 63285,
+        "end": 74877
       },
       {
-        "start": 73677,
-        "end": 100813
+        "start": 74877,
+        "end": 102013
       },
       {
-        "start": 100813,
-        "end": 108749
+        "start": 102013,
+        "end": 109949
       },
       {
-        "start": 108749,
-        "end": 123125
+        "start": 109949,
+        "end": 124325
       },
       {
-        "start": 123125,
-        "end": 127317
+        "start": 124325,
+        "end": 128517
       },
       {
-        "start": 127317,
-        "end": 135549
+        "start": 128517,
+        "end": 136749
       },
       {
-        "start": 135549,
-        "end": 162517
+        "start": 136749,
+        "end": 163717
       },
       {
-        "start": 162517,
-        "end": 174845
+        "start": 163717,
+        "end": 176045
       },
       {
-        "start": 174845,
-        "end": 186981
+        "start": 176045,
+        "end": 188181
       },
       {
-        "start": 186981,
-        "end": 193373
+        "start": 188181,
+        "end": 194573
       },
       {
-        "start": 193373,
-        "end": 205234
+        "start": 194573,
+        "end": 206434
       },
       {
-        "start": 205234,
-        "end": 221530
+        "start": 206434,
+        "end": 222730
       },
       {
-        "start": 221530,
-        "end": 227258
+        "start": 222730,
+        "end": 228458
       },
       {
-        "start": 227258,
-        "end": 231706
+        "start": 228458,
+        "end": 232906
       },
       {
-        "start": 231706,
-        "end": 241242
+        "start": 232906,
+        "end": 242442
       }
     ],
-    "main": 108749,
+    "main": 109949,
     "pace": 1.25
   },
   "workdir": "/home/ivan_zhukau_work/.t3/worktrees/recapp/t3-8583a759-5aeb197c96012e6d",
