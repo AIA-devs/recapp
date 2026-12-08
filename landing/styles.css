@@ -563,6 +563,12 @@ a {
   color: var(--muted);
 }
 
+.legal-section a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 @media (min-width: 641px) {
   .landing .bar-inner {
     width: 100%;
