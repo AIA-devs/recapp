@@ -121,6 +121,7 @@ test("offers the catalog's templates for work with nothing to click, and keeps d
   assert.match(offered, /One point tells one mechanism/);
   assert.match(offered, /When none of them can, pick the closest one/);
   assert.match(offered, /place its steps between the beats, each with a short sentence said while it plays/);
+  assert.match(offered, /A picture of parts and how they connect is planned whole but builds up on screen: each part appears when the narration first gets to it and is lit while it is explained\. So tell such a point part by part, in the order the parts should appear/);
   assert.match(offered, /Set "step" to 0 on every beat and leave "visuals" as an empty list/);
   const plain = prompt(null, run("web_app"));
   assert.doesNotMatch(plain, /<templates>/);

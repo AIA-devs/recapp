@@ -6,6 +6,7 @@ import { languageRule, wrongLanguage } from "../pipeline/language.js";
 import { MAX_NARRATION_CHARACTERS } from "../pipeline/narration.js";
 import { CHAT_PHASES, type Beat, type ChatPhase, type Point, type PointScene, type Presentation, type SceneVisual, type ShowAnswer, type Turn, type VisualEntry } from "../presentation.js";
 import { turnFrom } from "../turns.js";
+import { revealedVisual, startsEmpty } from "./enter.js";
 import type { CatalogEntry, Issue, Library } from "./library.js";
 import { keptStaged } from "../staged.js";
 import type { RecapLength } from "../recap.js";
@@ -182,7 +183,7 @@ Answer with "points" as an empty list and one entry in "visuals" for each of the
 - "data": every field of the scene except "template" and "steps", as the schema and the example show, such as "title", "nodes" and "edges".
 - "steps": what changes, one step at a time. A step is a state: the picture at a step must make sense to someone who jumps straight to it.
 - "illustrative": true when the picture needs example data that the thread, the code and the commits do not have, such as a small made-up graph to show how a walk works; false otherwise. RECAPP then puts a visible "example" chip on the picture, and the narration must not present such a picture as measured.
-- "beats": all of the point's beats again, in order, with a "show" beat where each step plays. A show beat has kind "show", "step" the number of the step counted from 0, "text", and empty strings in the other fields. Its "text" is said aloud while the step plays and is its caption: one short sentence, in the voice of the one who built it, saying what happens in the step: what goes from where to where and why, or what changes and what it means, such as "The form posts the drop-off to my server, which takes one at a time". It starts with the step, so say it as the picture moves, not after. Keep it under twelve words: the picture holds its last state until the sentence is said. Never leave a step in which something moves or changes without its sentence. Show every step once, in order. The say beats around the show beats carry only what the steps' sentences leave out, such as what a step means for them: none leads into a step or repeats what its sentence says. Keep the do beats exactly as they are and keep the say beats, rewording one only where it has to match the picture or to leave out what a step's sentence now says. Set "step" to 0 on say and do beats.
+- "beats": all of the point's beats again, in order, with a "show" beat where each step plays. A show beat has kind "show", "step" the number of the step counted from 0, "text", and empty strings in the other fields. Its "text" is said aloud while the step plays and is its caption: one short sentence, in the voice of the one who built it, saying what happens in the step: what goes from where to where and why, or what changes and what it means, such as "The form posts the drop-off to my server, which takes one at a time", or, at a step that brings a part in, what that part is there for. It starts with the step, so say it as the picture moves, not after. Keep it under twelve words: the picture holds its last state until the sentence is said. Never leave a step in which something moves or changes without its sentence. Show every step once, in order. The say beats around the show beats carry only what the steps' sentences leave out, such as what a step means for them: none leads into a step or repeats what its sentence says. Keep the do beats exactly as they are and keep the say beats, rewording one only where it has to match the picture or to leave out what a step's sentence now says. Set "step" to 0 on say and do beats.
 
 What makes a good visual:
 - It shows the real thing this work built or changed. Name the parts as they are in the code, such as the route, the function and the file where data is kept, and give "ref" with the file for the parts you can point to. Mark what this work added or changed with "change".
@@ -190,16 +191,24 @@ What makes a good visual:
 - It is small enough to read at a glance: three to eight nodes, labels of at most 28 characters, packet labels of at most 18, ${stepRule(length)}. An algorithm may use up to sixteen nodes and up to twenty steps, with camera moves to keep it readable.
 - Every number said aloud is on the picture at the step whose sentence says it: as a badge, a cell, a callout, a value on an axis or a tile.
 - The picture never stands still for long. No stretch of about eight seconds of narration, some two sentences, plays over an unchanged picture: put a show beat between them, even if its step only moves the eye with "focus", "pulse", "callout" or "camera". The first show beat comes within the first two beats of the point.
-- Each step shows one change worth seeing: a request that travels along the edges ("send", with "tone" "response" for an answer and "error" for a refusal), a status or a badge that changes ("set"), what to look at ("focus"), or a short note pinned to an object ("callout").
+- Each step shows one change worth seeing: a request that travels along the edges ("send", with "tone" "response" for an answer and "error" for a refusal), a part that comes in ("enter"), a status or a badge that changes ("set"), what to look at ("focus"), or a short note pinned to an object ("callout").
 - Steps carry no "say": what you say goes into the show beats and the say beats, which are spoken, together with the rest of the show, within ${MAX_NARRATION_CHARACTERS.toLocaleString("en-US")} characters.
 - Every id a step names exists in "data". "focus", "pulse", "callout", "camera" and "send" name only objects that are visible at that step.
+
+A scheme builds up as you tell it. Plan the whole picture in "data", every part in its final place, but do not show it all at once: each part comes in at the moment the narration first talks about it, and is lit while that is said.
+- "enter" on a step: the ids of the parts its sentence brings in. RECAPP keeps each of them off the picture until that step, fades it in at its place there and lights it for that step, with its lines to the parts already on the picture, while the rest is dimmed. A step with its own "focus" lights what that names instead. A part enters once and then stays on the picture.
+- A line comes in by itself with its later end, and the parts of a group or a table come in with it. Enter a line on its own only where the narration reaches that connection after both its ends; to bring the parts of a group in one by one, enter the group with its first part.
+- Enter the parts of every flow, sequence, state diagram, tree and other picture of parts and how they connect, in the order the narration reaches them, parts named in one sentence together. Only the one or two parts the story starts from, such as where a request comes in, may be drawn from the start; or enter them at step 0 and make its show beat the first beat of the point, so that the picture is never empty while something is said.
+- The step that brings a part in can also show what it does: a packet sent through it flies once the part has appeared, and "set" gives it its status or badge.
+- A picture whose whole is the point is drawn whole from the start: a table or a chart of values, the graph an algorithm walks, a comparison of before and after.
+For example, { "enter": ["queue"], "send": [{ "path": ["api", "queue"], "label": "job" }] } brings the queue in with its arrow from the API as the narration reaches it, and sends the first job into it.
 
 The steps can also move the view and draw the eye. Use each only where it helps the viewer follow:
 - "camera": zoom to the objects the step talks about when the picture is too large to read at once, then "camera": "all" to go back to the whole picture. A picture is large when it has more than about eight nodes or rows, or when it is drawn beside the page, which gives it about half the width: a point with do beats is drawn beside the page, one without them alone. A small picture needs no camera moves: it is already drawn as large as the zoom goes. Every picture starts on the whole of it, so a step gives "camera" only to change the view.
 - "inside" and "open" (flow only): when the work happened inside one block and its inner parts matter, such as the functions inside one route, give that node an "inside" with those parts, show the block among the others first, open it with "open" and its id when the narration turns to its parts, and close it with "open": null when it comes back out. Opening and closing move the camera by themselves.
 - "mark": "added", "changed" or "removed" on what this work added, changed or removed, at the step where the narration gets to it. "change" in "data" marks it from the start instead.
 - "pulse": the one object a sentence is about.
-- "hide" and "show": build a large picture up gradually. Give the parts that come later "hidden": true in "data" and "show" them when the narration reaches them.
+- "hide": take a part off the picture where the story is done with it, such as the old path after a fix; "show" brings it back.
 - Never move the view in every step: one or two camera moves, or one opening and its closing, are enough for a visual.
 For example, { "camera": ["form", "api"], "focus": ["api"] } zooms to two nodes and { "camera": "all" } goes back; { "open": "api", "send": [{ "path": ["validate", "limit"], "label": "request" }] } goes inside the node "api", whose "inside" holds "validate" and "limit", and { "open": null } comes back out.
 
@@ -365,12 +374,20 @@ export function languageIssues(beats: Beat[], language: string | null): Issue[] 
   return [{ path: "beats", message: `The beats are written in ${wrote}, but this recap is in ${language}.`, hint: `Write all the prose in ${language}: the beats and the labels, titles and notes in the picture.` }];
 }
 
+export function emptyStartIssues(visual: SceneVisual, beats: Beat[]): Issue[] {
+  const first = beats.findIndex((beat) => beat.kind === "show");
+  if (first <= 0 || !startsEmpty(visual)) return [];
+  return [{ path: "beats[0]", message: `Every part of the picture enters with a step, so ${first === 1 ? "beat 1 plays" : `beats 1 to ${first} play`} over an empty picture.`, hint: 'Make the show beat of step 0 the first beat of the point, or leave the part the story starts from out of "enter" so that it is drawn from the start.' }];
+}
+
 export function entryIssues(entry: VisualEntry, library: Library, original: Beat[], language: string | null = null): { issues: Issue[]; warnings: Issue[] } {
-  const checked = library.validate(visualOf(entry));
+  const checked = revealedVisual(visualOf(entry), library);
+  entry.data = checked.visual.data;
+  entry.steps = checked.visual.steps;
   const steps = Array.isArray(entry.steps) ? entry.steps.length : 0;
   const kept = keptBeats(entry.beats, original);
   entry.beats = kept.beats;
-  return { issues: [...checked.issues, ...beatIssues(entry.beats, steps), ...kept.issues, ...languageIssues(entry.beats, language)], warnings: [...checked.warnings, ...quietIssues(entry.beats)] };
+  return { issues: [...checked.issues, ...beatIssues(entry.beats, steps), ...kept.issues, ...languageIssues(entry.beats, language)], warnings: [...checked.warnings, ...quietIssues(entry.beats), ...emptyStartIssues(checked.visual, entry.beats)] };
 }
 
 function entryOf(raw: unknown): VisualEntry | null {

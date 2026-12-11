@@ -7,7 +7,7 @@ import { recordFigureRequests } from "../figures/collect.js";
 import { figureRequestRule } from "../figures/rule.js";
 import { rawRequest } from "../figures/testing.js";
 import type { Beat, Point, Presentation, ShowAnswer, VisualEntry } from "../presentation.js";
-import { applyFill, bareLongPoints, beatIssues, fillNote, keptBeats, fillPrompt, fillVisuals, MAX_REPAIRS, MAX_VISUALS, maxVisuals, normalBeat, quietIssues, repairPrompt, selectWanted, SHORT_VISUALS, standIn, type Wanted } from "./fill.js";
+import { applyFill, bareLongPoints, beatIssues, emptyStartIssues, fillNote, keptBeats, fillPrompt, fillVisuals, MAX_REPAIRS, MAX_VISUALS, maxVisuals, normalBeat, quietIssues, repairPrompt, selectWanted, SHORT_VISUALS, standIn, type Wanted } from "./fill.js";
 import { LIBRARY_ROOT, openLibrary, type Library } from "./library.js";
 import { VOICE } from "../pipeline/instruction.js";
 
@@ -153,6 +153,55 @@ test("problems go back to the copy with the issue list, and a repaired visual is
   assert.match(repair, /^RECAPP checked the visuals/);
   assert.match(repair, /Point 1 \(flow\):\n- steps\[0\]\.focus\[0\]: No object with id "limt"\. Did you mean "limit"\?/);
   assert.match(repair, /Point 2 \(flow\):\n- beats\[2\]\.step: The visual has no step 5\. Steps are counted from 0\. This visual has steps 0 to 2\./);
+});
+
+test("a visual whose parts enter step by step is kept with the library's own fields, hidden until their steps", async () => {
+  const presentation: Presentation = { points: [point("Limit", "flow")] };
+  const building = entry(1, { steps: [{ enter: ["browser", "limit"], send: [{ path: ["browser", "limit"], label: "idea" }] }, { enter: ["store"], focus: ["store"] }, steps[2] as Record<string, unknown>] });
+  const copy = new FakeCopy([answer(building)]);
+  const result = await fillVisuals({ ask: copy.ask, library: await library(), wanted: wantedOf(presentation, 0), language: null });
+  assert.equal(result.asks, 1);
+  assert.deepEqual(result.dropped, []);
+  const visual = result.filled[0]?.scene.visual;
+  assert.ok(visual);
+  assert.deepEqual(
+    (visual.data.nodes as { id: string; hidden?: boolean }[]).map((node) => [node.id, node.hidden]),
+    [
+      ["browser", true],
+      ["limit", true],
+      ["store", true],
+    ],
+  );
+  assert.deepEqual(
+    visual.steps.map((step) => [step.enter, step.show, step.focus]),
+    [
+      [undefined, ["browser", "limit"], ["browser", "limit", "browser->limit"]],
+      [undefined, ["store"], ["store"]],
+      [undefined, undefined, undefined],
+    ],
+  );
+  assert.equal(result.filled[0]?.scene.stepMs.length, 3);
+  assert.ok(result.filled[0]?.warnings.some((issue) => issue.path === "beats[0]" && /empty picture/.test(issue.message)), "the first beat is said over an empty picture: worth fixing, and the visual is still kept");
+});
+
+test("a wrong enter goes back to the copy with the step and the place it was written in", async () => {
+  const presentation: Presentation = { points: [point("Limit", "flow")] };
+  const misspelled = entry(1, { steps: [{ enter: ["browser", "limt"] }, ...steps.slice(1)] });
+  const copy = new FakeCopy([answer(misspelled), answer(entry(1))]);
+  const result = await fillVisuals({ ask: copy.ask, library: await library(), wanted: wantedOf(presentation, 0), language: null });
+  assert.equal(result.asks, 2);
+  assert.match(copy.prompts[1] ?? "", /- steps\[0\]\.enter\[1\]: There is no object with id "limt" in "data"\. Enter only ids that "data" defines: "browser", "limit", "store", "browser->limit", "limit->store"\./);
+});
+
+test("a picture whose parts all enter warns when something is said before its first step", () => {
+  const entering = { template: "flow", data: { ...data, nodes: data.nodes.map((node) => ({ ...node, hidden: true })) }, steps };
+  const warned = emptyStartIssues(entering, [say("Posting is now limited."), say("Here is how."), show(0), show(1), show(2)]);
+  assert.deepEqual(
+    warned.map((issue) => [issue.path, issue.message]),
+    [["beats[0]", "Every part of the picture enters with a step, so beats 1 to 2 play over an empty picture."]],
+  );
+  assert.deepEqual(emptyStartIssues(entering, [show(0), say("Posting is now limited."), show(1), show(2)]), []);
+  assert.deepEqual(emptyStartIssues({ template: "flow", data, steps }, [say("Posting is now limited."), show(0), show(1), show(2)]), []);
 });
 
 test("only the visuals that still fail are asked for again", async () => {
@@ -330,6 +379,13 @@ test("the prompts carry the beats as written and the issues with their hints", a
   assert.match(text, /No stretch of about eight seconds of narration/);
   assert.match(text, /never invent a production number/);
   assert.match(text, /"illustrative": true when the picture needs example data/);
+  assert.match(text, /A scheme builds up as you tell it\. Plan the whole picture in "data", every part in its final place, but do not show it all at once: each part comes in at the moment the narration first talks about it, and is lit while that is said\./);
+  assert.match(text, /- "enter" on a step: the ids of the parts its sentence brings in\./);
+  assert.match(text, /Enter the parts of every flow, sequence, state diagram, tree and other picture of parts and how they connect, in the order the narration reaches them/);
+  assert.match(text, /A picture whose whole is the point is drawn whole from the start/);
+  assert.match(text, /\{ "enter": \["queue"\], "send": \[\{ "path": \["api", "queue"\], "label": "job" \}\] \}/);
+  assert.match(text, /or, at a step that brings a part in, what that part is there for/);
+  assert.doesNotMatch(text, /build a large picture up gradually/);
   assert.doesNotMatch(text, /a caption of what changes on screen in at most eight words/);
   const repair = repairPrompt([
     {
