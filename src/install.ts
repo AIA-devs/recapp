@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const SKILL_NAME = "recapp";
-const FALLBACK = "tell the user that RECAPP is not set up and that `node dist/cli.js install` in the RECAPP folder sets it up";
+const FALLBACK = "tell the user that RECAPP is not set up and that the Install section of github.com/AIA-devs/recapp sets it up";
 const TEMPLATE = fileURLToPath(new URL("../skills/recapp/SKILL.md", import.meta.url));
 export const TEMPLATE_DIR = dirname(TEMPLATE);
 const CLI = fileURLToPath(new URL("./cli.js", import.meta.url));
@@ -23,7 +23,7 @@ function quoted(value: string): string {
 
 export function renderSkill(template: string, node = process.execPath, cli = CLI, agent: SkillAgent = "claude-code"): string {
   const start = agent === "codex" ? "start --agent codex" : "start";
-  const fallback = agent === "codex" ? FALLBACK.replace("cli.js install", "cli.js install --agent codex") : FALLBACK;
+  const fallback = agent === "codex" ? FALLBACK.replace("sets it up", "sets it up, with --agent codex") : FALLBACK;
   const text = agent === "codex"
     ? template
       .replace(/^argument-hint:.*\n/m, "")

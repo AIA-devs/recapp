@@ -3,6 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { accessSync, constants, existsSync, mkdirSync, openSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, delimiter, dirname, join, resolve } from "node:path";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { adapterFor, agentNames, detectSession, namedSession } from "./agents/index.js";
@@ -298,21 +299,41 @@ async function browserProblem(): Promise<string | null> {
   }
 }
 
+function playwrightCli(): string | null {
+  try {
+    return join(dirname(createRequire(import.meta.url).resolve("playwright/package.json")), "cli.js");
+  } catch {
+    return null;
+  }
+}
+
+function downloadBrowser(cli: string): boolean {
+  if (process.env.PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD) return false;
+  console.log("\nDownloading Chromium for Playwright, the browser RECAPP records the show in. This happens once.");
+  return spawnSync(process.execPath, [cli, "install", "chromium"], { stdio: "inherit" }).status === 0;
+}
+
 async function setupHints(): Promise<void> {
   const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
   if (!onPath("recapp")) {
+    const command = existsSync(join(root, ".git"))
+      ? `run npm link in ${root}. If the command is still not found after that, add npm's folder for commands to your PATH:
+  echo 'export PATH="$(npm prefix -g)/bin:$PATH"' >> ~/.bashrc
+then open a new shell.`
+      : "install it with npm install -g recapp.";
     console.log(`
 The recapp command is not on your PATH. The RECAPP skill can run this copy directly.
-For recapp status, recapp stop and the rest, run npm link in ${root}. If the command is still not found after that, add npm's folder for commands to your PATH:
-  echo 'export PATH="$(npm prefix -g)/bin:$PATH"' >> ~/.bashrc
-then open a new shell.`);
+For recapp status, recapp stop and the rest, ${command}`);
   }
-  const problem = await browserProblem();
+  const cli = playwrightCli();
+  let problem = await browserProblem();
+  if (problem && cli && downloadBrowser(cli)) problem = await browserProblem();
   if (problem) {
+    const fix = cli ? `${process.execPath} ${cli} install --with-deps chromium` : "npx playwright install --with-deps chromium";
     console.log(`
 Chromium for Playwright does not start, so RECAPP cannot record the show (${problem}).
-Run this in ${root}:
-  npx playwright install --with-deps chromium`);
+Run this to install it with the system libraries it needs (on Linux it asks for sudo):
+  ${fix}`);
   }
 }
 
@@ -375,7 +396,7 @@ async function update(args: string[]): Promise<void> {
   const { values } = parseArgs({ args, options: { "after-build": { type: "boolean", default: false } } });
   if (values["after-build"]) return afterUpdate();
   if (!existsSync(join(ROOT_DIR, ".git"))) {
-    fail(`${ROOT_DIR} is not a git clone, so recapp update cannot update it. Update RECAPP the way you installed it, then run recapp install.`);
+    fail(`${ROOT_DIR} is not a git clone, so recapp update cannot update it. RECAPP from npm updates with:\n  npx recapp@latest install\nor, for the recapp command, npm install -g recapp@latest and then recapp install.`);
   }
   const tracked = spawnSync("git", ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"], { cwd: ROOT_DIR, encoding: "utf8" });
   if (tracked.status !== 0) {

@@ -27,34 +27,72 @@ Type `/recapp` in Claude Code or `$recapp` in Codex. A voice walks you through w
 - **Go deeper into one part.** Select an object in a diagram and press “Recap this,” or ask for a recap by voice. The Recaps tab shows the tree of visual explanations, including live demos where the product can show the part in action.
 - **Say what should change.** "Make that button bigger" is written down with the moment and a picture of the page. Nothing is changed until you review the list and send it. Then each change goes to the coding agent on your machine that has the context for it, or to a new one, and you can recap just those changes.
 
+## Free and Team
+
+| | Free, open source | Team |
+|---|---|---|
+| Who it's for | You, on your own machine | Your colleagues, from a link |
+| What it does | Recaps what your coding agent built: the voice, your real app on screen, questions, changes sent back to your agent | A link anyone on the team opens without installing anything, with a hosted voice guide that answers their questions |
+| Bugs and change requests | Go to the coding agent on your machine | Go to Jira or Linear as tickets, with a screenshot |
+| Runs on | Your Claude Code or Codex | RECAPP's servers |
+| Price | Free, [Apache-2.0](LICENSE) | A subscription priced per developer. In early access: [request access](https://www.recapp.space) |
+
+Everything in this repository is the free version.
+
 ## Install
 
-You need Node 20 or newer and either Claude Code or a signed-in Codex CLI with `codex exec fork` support. Install RECAPP from this repository.
+You need Node 20 or newer and either Claude Code or a signed-in Codex CLI with `codex exec fork` support.
+
+```sh
+npx recapp install
+```
+
+This downloads RECAPP, adds the `/recapp` skill to Claude Code, and downloads Chromium, the browser RECAPP records the show in, if it is not there yet. If a thread that was already open does not see the skill, start a new one.
+
+For Codex, run `npx recapp install --agent codex` to install the `$recapp` skill. Use it in your Codex thread with the same arguments as the Claude Code examples below. To recap a saved Codex thread from your shell, run `recapp start --agent codex --session <id>` in its project directory.
+
+On Linux, if Chromium still does not start, it lacks system libraries. The install prints the command that installs them; it asks for sudo.
+
+For the `recapp` command itself (`recapp status`, `recapp stop` and the rest), install it globally instead:
+
+```sh
+npm install -g recapp
+recapp install
+```
+
+`/recapp` works without it.
+
+### From source
+
+To work on RECAPP itself, install it from a clone:
 
 ```sh
 git clone https://github.com/AIA-devs/recapp.git
 cd recapp
 npm install
-npx playwright install --with-deps chromium
 npm run build
 node dist/cli.js install
 ```
 
-The Playwright line downloads the browser RECAPP records the show in; on Linux `--with-deps` also installs the system libraries it needs, and asks for sudo. `node dist/cli.js install` adds the `/recapp` skill to Claude Code and checks that the browser starts. If a thread that was already open does not see the skill, start a new one.
-
-For Codex, run `node dist/cli.js install --agent codex` to install the `$recapp` skill. Use it in your Codex thread with the same arguments as the Claude Code examples below. To recap a saved Codex thread from your shell, run `recapp start --agent codex --session <id>` in its project directory.
-
-For the `recapp` command itself (`recapp status`, `recapp stop` and the rest), run `npm link`. If the shell then says `recapp: command not found`, npm's folder for commands is not on your PATH:
+For the `recapp` command from the clone, run `npm link`. If the shell then says `recapp: command not found`, npm's folder for commands is not on your PATH:
 
 ```sh
 echo 'export PATH="$(npm prefix -g)/bin:$PATH"' >> ~/.bashrc
 ```
 
-and open a new shell. `/recapp` works without it.
+and open a new shell.
 
 ## Update
 
-One command, in the RECAPP folder:
+From npm, run the install again with the latest version:
+
+```sh
+npx recapp@latest install
+```
+
+or `npm install -g recapp@latest` and then `recapp install`. Then run `recapp stop` (or `npx recapp stop`), so that the next `/recapp` starts the new version.
+
+From a clone, one command in the RECAPP folder:
 
 ```sh
 node dist/cli.js update
@@ -144,3 +182,7 @@ The browser lets a page use the microphone only on `localhost` or https. If RECA
 
 - [docs/REFERENCE.md](docs/REFERENCE.md): every detail of the player, the voice, configuration, access from other machines and development.
 - [docs/PLAN.md](docs/PLAN.md): what is being built next.
+
+## License
+
+[Apache-2.0](LICENSE)

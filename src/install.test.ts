@@ -22,7 +22,7 @@ async function temporary(): Promise<string> {
 function cli(args: string[], cwd: string, configDir: string): { code: number | null; out: string } {
   const result = spawnSync(process.execPath, [CLI, ...args], {
     cwd,
-    env: { ...process.env, CLAUDE_CONFIG_DIR: configDir, RECAPP_HOME: join(configDir, "..", "recapp-state") },
+    env: { ...process.env, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1", CLAUDE_CONFIG_DIR: configDir, RECAPP_HOME: join(configDir, "..", "recapp-state") },
     encoding: "utf8",
   });
   return { code: result.status, out: `${result.stdout}${result.stderr}` };
@@ -41,7 +41,7 @@ test("the skill tells the agent to run recapp start, with this RECAPP as the fal
   assert.match(text, /Run `recapp start` in the project directory/);
   assert.ok(text.includes(`If the command is not found, run \`${process.execPath} ${CLI} start\`, and if that is not found either, tell the user`));
   assert.ok(!text.includes("npx"));
-  const fallback = "tell the user that RECAPP is not set up and that `node dist/cli.js install` in the RECAPP folder sets it up";
+  const fallback = "tell the user that RECAPP is not set up and that the Install section of github.com/AIA-devs/recapp sets it up";
   assert.equal(
     renderSkill(`If not found, ${fallback}.`, "/opt/my node/bin/node", "/r/cli.js"),
     `If not found, run \`'/opt/my node/bin/node' /r/cli.js start\`, and if that is not found either, ${fallback}.`,

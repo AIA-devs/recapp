@@ -326,6 +326,27 @@ a {
   text-wrap: balance;
 }
 
+.plans {
+  padding-top: 0;
+}
+
+.plans-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.plans-code {
+  color: var(--ink);
+}
+
+.plans-action {
+  margin: 20px 0 0;
+}
+
+.button.plans-outline {
+  border-color: var(--line-strong);
+  text-decoration: none;
+}
+
 .cta {
   display: flex;
   flex-direction: column;

@@ -4,7 +4,7 @@ description: Start RECAPP for this thread. It prepares a recap of the work done 
 argument-hint: "[short|full] [run] [pull or merge request link] [what to cover and how]"
 ---
 
-Run `recapp start` in the project directory. If the command is not found, tell the user that RECAPP is not set up and that `node dist/cli.js install` in the RECAPP folder sets it up.
+Run `recapp start` in the project directory. If the command is not found, tell the user that RECAPP is not set up and that the Install section of github.com/AIA-devs/recapp sets it up.
 
 What the user wrote after /recapp: $ARGUMENTS
 
