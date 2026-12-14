@@ -2,6 +2,24 @@
   "name": "recapp",
   "version": "0.0.1",
   "description": "Talk through what your coding agents built instead of reading it.",
+  "license": "Apache-2.0",
+  "homepage": "https://www.recapp.space",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AIA-devs/recapp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/AIA-devs/recapp/issues"
+  },
+  "keywords": [
+    "claude-code",
+    "codex",
+    "coding-agent",
+    "recap",
+    "demo",
+    "voice",
+    "playwright"
+  ],
   "type": "module",
   "bin": {
     "recapp": "dist/cli.js"
@@ -19,6 +37,7 @@
     "node": ">=20"
   },
   "scripts": {
+    "prepublishOnly": "npm run build",
     "build": "npm run build:server && npm run build:web",
     "build:server": "tsc -p tsconfig.json && chmod +x dist/cli.js",
     "build:web": "tsc -p web/tsconfig.json && vite build web --logLevel warn",
